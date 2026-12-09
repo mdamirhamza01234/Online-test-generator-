@@ -482,7 +482,7 @@ var MKR={exec:function(t){var q=/^\s*[*\u2217\u2606\u2020]?\s*(Q\.?\s*)?(\d{1,3}
   if(!q[1]&&!/[.)]/.test(q[3])&&!/^[A-Z][a-z]+\s+[a-z]{2,}/.test(q[4]))return null;
   return [q[0],q[2],q[4]]}};
 var KEYROW=/^\s*(?:\d{1,3}\s+){5,}\d{1,3}\s*$/;
-function mkExec(tx){if(KEYROW.test(tx))return null;var m=MK.exec(tx);if(m)return m;var b=/^\s*[*\u2217\u2606\u2020]?\s*Q(?:\.\s*|\s+)(\d{1,3})\s*$/i.exec(tx);return b?[b[0],b[1],""]:null}
+function mkExec(tx){if(KEYROW.test(tx))return null;var m=MK.exec(tx);if(m)return m;var b=/^\s*[*\u2217\u2606\u2020]?\s*Q(?:\.\s*|\s+)(\d{1,3})\s*$/i.exec(tx);if(b)return [b[0],b[1],""];/* v29-36: solution label printed without the dot: "102   (2)" */var nd=/^\s*(\d{1,3})\s{1,12}(\(\s*[1-4A-Da-d]\s*\))\s*$/.exec(tx);return nd?[nd[0],nd[1],nd[2]]:null}
 var MK=MKS,SKIP=[false,false],GX=null,SGX=null,SSKIP=[false,false],SEPS=false;
 /* own column/divider setting of the solution PDF (may differ from the question PDF) */
 function pieces2(pages,cols,a,b){if(!SEPS)return pieces(pages,cols,a,b);var g=GX,k=SKIP;GX=SGX;SKIP=SSKIP;try{return pieces(pages,cols,a,b)}finally{GX=g;SKIP=k}}
@@ -1433,13 +1433,20 @@ function getMeta(pages,cols,names){
   var m=/\b(\d{1,2})\s*[-\/.]\s*(\d{1,2})\s*[-\/.]\s*(\d{4})\b/.exec(txt);
   if(m)out.date=("0"+m[1]).slice(-2)+"-"+("0"+m[2]).slice(-2)+"-"+m[3];
   var h=/(\d+(?:\.\d+)?)\s*(?:hours?|hrs?)\b/i.exec(txt),mn=/(?:time|duration)[^\d\n]{0,20}(\d{2,3})\s*(?:min|minutes)/i.exec(txt)||/(\d{2,3})\s*(?:min|minutes)\b/i.exec(txt);
-  var hm=/(\d+(?:\.\d+)?)\s*(?:hours?|hrs?)\.?\s*(?:and\s*)?(\d{1,2})\s*(?:min|minutes)/i.exec(flat);if(hm)out.mins=Math.round(+hm[1]*60)+(+hm[2]);else if(mn)out.mins=+mn[1];else if(h)out.mins=Math.round(+h[1]*60);
+  var hm=/(\d+(?:\.\d+)?)\s*(?:hours?|hrs?)\.?\s*(?:and\s*)?(\d{1,2})\s*(?:min|minutes)/i.exec(flat);
+  /* v29-36: some PDFs hide an old "DURATION : 90 Minutes" text under the real one - collect every "duration N min", prefer the one that agrees with "N hours", otherwise the LAST one (drawn on top) */
+  var dAll=[],dre=/(?:time|duration)[^\d\n]{0,20}(\d{2,3})\s*(?:min|minutes)/ig,dm;while((dm=dre.exec(flat)))dAll.push(+dm[1]);
+  if(hm)out.mins=Math.round(+hm[1]*60)+(+hm[2]);else if(dAll.length){var hh=h?Math.round(+h[1]*60):0;out.mins=(hh&&dAll.indexOf(hh)>=0)?hh:dAll[dAll.length-1]}else if(mn)out.mins=+mn[1];else if(h)out.mins=Math.round(+h[1]*60);
   var pm=/correct[^.]{0,40}?(\d+(?:\.\d+)?)\s*marks?/i.exec(flat)||/\+\s*(\d+(?:\.\d+)?)\s*marks?/i.exec(flat);
   if(pm)out.pos=+pm[1];
   var nm=/(\d+(?:\.\d+)?)\s*marks?\s*(?:will\s*be\s*|is\s*|are\s*)?(?:deducted|negative)/i.exec(flat)||/(?:wrong|incorrect|negative)[^.]{0,50}?[-\u2212\u2013]\s*(\d+(?:\.\d+)?)/i.exec(flat)||/[-\u2212\u2013]\s*(\d+(?:\.\d+)?)\s*marks?/i.exec(flat);
+  if(!nm&&/deduct/i.test(flat))nm=/(\d+(?:\.\d+)?)\s*marks?\s*(?:will|shall|is|are)\s*be\b/i.exec(flat);
   if(nm)out.neg=+nm[1];var wn=/\b(one|two|half)\s+marks?\s+(?:will\s+be\s+|is\s+|are\s+)?deducted/i.exec(flat);if(wn)out.neg={one:1,two:2,half:0.5}[wn[1].toLowerCase()];
   var hd=all.slice(0,10).filter(function(t){return t.length>=6&&t.length<=80&&!/^\W*(?:instructions?|important)/i.test(t)&&!/^\d+\s*[.)]/.test(t)&&!/^\s*(?:name|roll|date|time|marks|max)\b/i.test(t)});
   if(hd.length){out.title=hd[0];if(hd[1])out.sub=hd[1]}
+  /* v29-36: cover with separate big words ("MASTERY" / "2.4" / "TEST SERIES") -> one title "MASTERY TEST SERIES 2.4" */
+  var nl=-1;for(var ri=0;ri<Math.min(all.length,8);ri++)if(/^\d+(?:\.\d+)?$/.test(all[ri].trim())){nl=ri;break}
+  if(nl>=0&&hd.length>=2&&/test|series|exam/i.test(hd[1])&&hd[0].length<20){out.title=hd[0]+" "+hd[1]+" "+all[nl].trim();out.sub="__SYL__"}
   names.forEach(function(nm){
     var re=new RegExp("^\\W*"+nm.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"\\s*[:\\-\u2013\u2014]\\s*(.{6,})$","i");
     for(var i=0;i<all.length;i++){var mm=re.exec(all[i]);if(mm&&!/^\s*section\b/i.test(mm[1])){var t=mm[1],j=i+1;
@@ -1451,6 +1458,7 @@ function getMeta(pages,cols,names){
     if(!l.stop)return;var mm=/^\W*(physics|chemistry|botany|zoology|biology|mathematics|maths)\b/i.exec(l.text);
     if(mm){var n=mm[1].toLowerCase();n=n==="maths"?"Mathematics":n.charAt(0).toUpperCase()+n.slice(1);if(out.names.indexOf(n)<0)out.names.push(n)}})})});
   if(!out.names.length)out.names=Object.keys(out.topics);
+  if(out.sub==="__SYL__"){var tv=Object.keys(out.topics).map(function(k){return out.topics[k]});out.sub=(tv.length&&tv.every(function(t){return /full\s*syllabus/i.test(t)}))?"FULL SYLLABUS TEST":"TEST SERIES"}
   if(out.names.indexOf("Botany")>=0||out.names.indexOf("Zoology")>=0)out.names=out.names.filter(function(n){return n!=="Biology"});
   return out;
 }
@@ -2663,9 +2671,11 @@ function mfMsg(t,bad){var m=$("mfMsg");m.textContent=t||"";m.style.color=bad?"#b
 function mfSecs(){return secsGet(R.n)}
 function mfType(n){if(!$("jeeOn").checked)return "s";return jeeTypes(mfSecs(),R.n)[n-1]||"s"}
 function mfAnsOf(n){if($("jeeOn").checked){var m=jeeKeyFrom($("jkey").value),v=m[n]!==undefined?m[n]:(R.raw&&R.raw[n-1]);return v?String(v):""}return R.ans[n-1]||0}
+function mfHasFig(F,i){return !!(F&&F[i]&&F[i].length)}
 function mfMissing(n,step){var o=[],i=n-1;
-  if(step==="q"){if(R.q[i]===BLANK)o.push("en");if(R.qh&&R.qh[i]===BLANK)o.push("hi")}
-  else if(step==="s"){if(R.s[i]===BLANK)o.push("en");if(R.sh&&!R.solOne&&R.sh[i]===BLANK)o.push("hi")}
+  /* v29-36: a piece kept as one clean PICTURE (garbled maths -> picture fallback) has empty text but a figure; that is NOT missing */
+  if(step==="q"){if(R.q[i]===BLANK&&!mfHasFig(R.qf,i))o.push("en");if(R.qh&&R.qh[i]===BLANK&&!mfHasFig(R.qfh,i))o.push("hi")}
+  else if(step==="s"){if(R.s[i]===BLANK&&!mfHasFig(R.sf,i))o.push("en");if(R.sh&&!R.solOne&&R.sh[i]===BLANK&&!mfHasFig(R.sfh,i))o.push("hi")}
   else if(!mfAnsOf(n))o.push("en");
   return o}
 function mfIssues(n){var o=[];if(mfMissing(n,"q").length)o.push("question");if(mfMissing(n,"s").length)o.push("solution");if(mfMissing(n,"a").length)o.push("answer");return o}
