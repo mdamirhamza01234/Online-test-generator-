@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Full Chemfig Engine Pack — OCR Mock Tool</title>
+</head>
+<body>
+<h1>Full Chemfig Engine Pack</h1>
+<p>This upload pack connects the OCR Mock Tool to a real LaTeX/PGF-TikZ renderer with the Chemfig package, rather than approximating structures with a custom SVG parser.</p>
+<p><b>Examples to test in the mock tool:</b></p>
+<ul>
+<li><code>\chemfig{*6(=-=-=-)}</code></li>
+<li><code>\chemfig{CH_3-CH_2-OH}</code></li>
+<li><code>\chemfig{[:-30]*6(=-=(-CH_3)-=(-OH)-)}</code></li>
+<li><code>\chemfig{C(-[2]H)(-[6]H)=O}</code></li>
+<li><code>\schemestart \chemfig{A} \arrow{->[\text{reagent}]} \chemfig{B} \schemestop</code></li>
+</ul>
+<p><b>Network note:</b> the full TeX/WebAssembly engine and Chemfig package are loaded from the project's hosted runtime on first use. Internet access is required on first render; the runtime and package files may then be cached by the browser. This upload file itself is small and does not contain the full TeX Live engine.</p>
+
+<script id="cfjs">
+(function () {
+  "use strict";
+
+  /*
+   * Full renderer adapter:
+   * - Uses the actual Chemfig LaTeX package via mp-tikz-wasm.
+   * - No hand-written molecule parser, so Chemfig's own syntax, bond options,
+   *   branches, ring syntax, atom formatting, stereochemistry and reaction
+   *   macros are interpreted by TeX/Chemfig.
+   * - This adapter is designed for the OCR tool's cfInline() pipeline.
+   */
+  var ENGINE_URL = "https://eschatolog.ist/software/mp-tikz-wasm/dist/auto.js";
+  var ENGINE_BASE = "https://eschatolog.ist/software/mp-tikz-wasm/dist/";
+  var started = false;
+  var queued = [];
+  var scanObserver = null;
+
+  function makeDiagram(source, reaction) {
+    var node = document.createElement("tikz-diagram");
+    node.setAttribute("data-packages", "chemfig");
+    node.setAttribute("data-border", "2pt");
+    node.setAttribute("data-replace", "");
+    node.setAttribute("data-show-console", "");
+    node.className = reaction ? "chemfig-full-reaction" : "chemfig-full-structure";
+    node.textContent = source;
+    return node;
+  }
+
+  function balancedEnd(s, openIndex) {
+    var depth = 0, brace = false, escaped = false;
+    for (var i = openIndex; i < s.length; i++) {
+      var c = s.charAt(i);
+      if (escaped) { escaped = false; continue; }
+      if (c === "\\") { escaped = true; continue; }
+      if (c === "{") depth++;
+      else if (c === "}") {
+        depth--;
+        if (depth === 0) return i + 1;
+      }
+    }
+    return -1;
+  }
+
+  function findChemfigEnd(s, from) {
+    var re = /\\chemfig(?:\s*\[[^\]]*\])?\s*\{/g;
+    re.lastIndex = from;
+    var m = re.exec(s);
+    if (!m) return -1;
+    var brace = s.indexOf("{", m.index);
+    return balancedEnd(s, brace);
+  }
+
+  function replaceInTextNode(node) {
+    if (!node || node.nodeType !== 3 || !node.parentNode) return;
+    var parent = node.parentElement;
+    if (!parent || parent.closest("script,style,textarea,code,pre,.chemfig-full-structure,.chemfig-full-reaction")) return;
+    var source = node.nodeValue || "";
+    if (!/\\(?:chemfig|schemestart)\b/.test(source)) return;
+
+    var first = source.search(/\\(?:chemfig|schemestart)\b/);
+    if (first < 0) return;
+    var frag = document.createDocumentFragment();
+    var cursor = 0;
+    var changed = false;
+
+    while (cursor < source.length) {
+      var chemAt = source.indexOf("\\chemfig", cursor);
+      var rxAt = source.indexOf("\\schemestart", cursor);
+      var next = -1;
+      if (chemAt >= 0 && rxAt >= 0) next = Math.min(chemAt, rxAt);
+      else next = Math.max(chemAt, rxAt);
+      if (next < 0) break;
+
+      frag.appendChild(document.createTextNode(source.slice(cursor, next)));
+
+      if (source.slice(next, next + 12) === "\\schemestart") {
+        var stopAt = source.indexOf("\\schemestop", next + 12);
+        if (stopAt >= 0) {
+          var endRx = stopAt + "\\schemestop".length;
+          var rxSource = source.slice(next, endRx);
+          frag.appendChild(makeDiagram(rxSource, true));
+          cursor = endRx;
+          changed = true;
+          continue;
+        }
+      }
+
+      var endChem = findChemfigEnd(source, next);
+      if (endChem > next) {
+        var chemSource = source.slice(next, endChem);
+        frag.appendChild(makeDiagram(chemSource, false));
+        cursor = endChem;
+        changed = true;
+      } else {
+        // Keep malformed or incomplete source intact rather than silently dropping it.
+        frag.appendChild(document.createTextNode(source.slice(next, next + 8)));
+        cursor = next + 8;
+      }
+    }
+
+    if (!changed) return;
+    frag.appendChild(document.createTextNode(source.slice(cursor)));
+    node.parentNode.replaceChild(frag, node);
+  }
+
+  function scan(root) {
+    if (!root) return;
+    if (root.nodeType === 3) {
+      replaceInTextNode(root);
+      return;
+    }
+    if (root.nodeType !== 1 && root.nodeType !== 9 && root.nodeType !== 11) return;
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode: function (n) {
+        var p = n.parentElement;
+        return p && !p.closest("script,style,textarea,code,pre,.chemfig-full-structure,.chemfig-full-reaction")
+          ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+      }
+    });
+    var list = [];
+    while (walker.nextNode()) list.push(walker.currentNode);
+    list.forEach(replaceInTextNode);
+  }
+
+  function loadEngine() {
+    if (started) return;
+    started = true;
+    var s = document.createElement("script");
+    s.type = "module";
+    s.src = ENGINE_URL;
+    s.setAttribute("data-base", ENGINE_BASE);
+    s.setAttribute("data-worker", "off");
+    s.setAttribute("data-prefetch", "on");
+    s.setAttribute("data-log", "warn");
+    s.onerror = function () {
+      console.error("Full Chemfig engine could not load. Check internet access and the runtime host.");
+      document.querySelectorAll("tikz-diagram.chemfig-full-structure, tikz-diagram.chemfig-full-reaction").forEach(function (el) {
+        if (!el.querySelector("svg")) {
+          el.setAttribute("data-engine-error", "true");
+          el.style.cssText = "display:inline-block;border:1px solid #b42318;padding:4px;color:#b42318";
+          el.textContent = "Chemfig engine load failed — internet/runtime unavailable. Source: " + el.textContent;
+        }
+      });
+    };
+    document.head.appendChild(s);
+  }
+
+  function boot() {
+    scan(document.body);
+    loadEngine();
+    if (scanObserver) scanObserver.disconnect();
+    scanObserver = new MutationObserver(function (records) {
+      records.forEach(function (r) {
+        if (r.addedNodes) Array.prototype.forEach.call(r.addedNodes, function (n) {
+          if (n.nodeType === 1 || n.nodeType === 3) scan(n);
+        });
+      });
+    });
+    if (document.body) scanObserver.observe(document.body, { childList: true, subtree: true });
+  }
+
+  // Expose a small compatibility surface for the host tool.
+  window.CHEMFIG_RENDER = function (source) { return makeDiagram(source, /\\schemestart/.test(source)); };
+  window.CHEMFIG_SCAN = scan;
+  window.CHEMFIG_ENGINE = "real-chemfig-via-mp-tikz-wasm";
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot, { once: true });
+  else boot();
+})();
+</script>
+
+<style id="cfcss">
+tikz-diagram.chemfig-full-structure,
+tikz-diagram.chemfig-full-reaction {
+  display: inline-block;
+  vertical-align: middle;
+  max-width: 100%;
+  overflow: visible;
+  margin: 0 .08em;
+  line-height: 1.2;
+}
+tikz-diagram.chemfig-full-structure svg,
+tikz-diagram.chemfig-full-reaction svg {
+  display: inline-block;
+  max-width: 100%;
+  height: auto;
+  overflow: visible;
+}
+</style>
+</body>
+</html>

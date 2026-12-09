@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chemfig-equation-file (ChemFig-lite engine)</title>
+<style id="cfcss">.cfsvg{display:inline-block;vertical-align:middle;max-width:100%;height:auto;color:inherit}</style>
+<style>
+body{margin:0;font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:#f2f4f8;color:#1f2937}
+header{padding:16px 20px;background:#0b1f3a;color:#fff}header h1{margin:0;font-size:19px}header p{margin:4px 0 0;font-size:13px;opacity:.85}
+main{max-width:760px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:14px}
+.card{background:#fff;border:1px solid #dbe1ea;border-radius:10px;padding:16px}
+.card h2{font-size:15px;margin:0 0 10px}
+textarea{width:100%;min-height:70px;font:15px/1.4 ui-monospace,Menlo,Consolas,monospace;padding:8px;border:1px solid #dbe1ea;border-radius:6px;box-sizing:border-box}
+#out{min-height:110px;display:flex;align-items:center;justify-content:center;font-size:18px;background:#fff;border:1px dashed #c3ccda;border-radius:8px;margin-top:10px;padding:10px;overflow:auto}
+.ex{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.ex button{font:inherit;font-size:13px;padding:6px 10px;border:1px solid #1d4ed8;background:#fff;color:#1d4ed8;border-radius:16px;cursor:pointer}
+code{background:#eef1f6;padding:1px 5px;border-radius:4px;font-size:13px}
+table{border-collapse:collapse;font-size:13.5px;width:100%}td{border:1px solid #dbe1ea;padding:6px 8px;vertical-align:top}
+#err{color:#b42318;font-size:13.5px;margin-top:8px;min-height:18px}
+</style>
+</head>
+<body>
+<header><h1>Chemfig-equation-file</h1><p>ChemFig-lite engine v1 &mdash; OCR mock tool mein Settings (gear) &rarr; "Chemfig file" par upload karo. Yeh page sirf test/preview ke liye bhi chalta hai.</p></header>
+<main>
+<div class="card">
+  <h2>Try it</h2>
+  <textarea id="src" spellcheck="false">\chemfig{*6(-=-=(-OH)-=)}</textarea>
+  <div id="err"></div>
+  <div id="out"></div>
+  <div class="ex" id="ex"></div>
+</div>
+<div class="card">
+  <h2>Syntax (chemfig jaisa)</h2>
+  <table>
+  <tr><td><code>-</code> <code>=</code> <code>~</code></td><td>single, double, triple bond. <code>H_3C-CH_2-OH</code>, <code>HC~CH</code></td></tr>
+  <tr><td><code>-[2]</code> <code>-[:30]</code> <code>-[::60]</code></td><td>bond ka angle: <code>[N]</code> = N&times;45&deg; (0=right, 1=upper-right, 2=up ...), <code>[:30]</code> = 30&deg;, <code>[::60]</code> = pichhle bond se 60&deg; ghoom kar. Doosra number = lambai: <code>-[:30,1.5]</code></td></tr>
+  <tr><td><code>( ... )</code></td><td>branch: <code>CH_3-C(=[1]O)-OH</code></td></tr>
+  <tr><td><code>*6( ... )</code></td><td>ring (3 se 12 vertex): benzene <code>*6(=-=-=-)</code>, phenol <code>*6(-=-=(-OH)-=)</code>, ring par substituent bina angle ke bahar ki taraf jaata hai. Ring se jodna: <code>H_3C-*6(=-=-=-)</code>, ring mein atom: <code>*6(-=N-=-=)</code></td></tr>
+  <tr><td><code>&lt;</code> <code>&gt;</code> <code>&lt;:</code> <code>&gt;:</code></td><td>wedge / hashed wedge. <code>&lt;</code> = start par patla, end par mota. <code>&gt;</code> = start par mota, end par patla</td></tr>
+  <tr><td><code>_</code> <code>^</code></td><td>subscript / superscript (charge): <code>NH_3^+</code>, <code>SO_4^{2-}</code></td></tr>
+  </table>
+  <p style="font-size:13px;color:#5a6a7e;margin:10px 0 0">Mock test ke question / option / solution text mein <code>\chemfig{...}</code> ya <code>$\chemfig{...}$</code> likho, structure ban jaayega. Abhi supported nahi: <code>\chemabove</code>, lewis dots, reaction arrows (arrows ke liye <code>\ce{A ->[cond] B}</code> use karo).</p>
+</div>
+</main>
+<script id="cfjs">
+/* ChemFig-lite engine: chemfig-style code -> inline SVG.  No dependencies.  window.CHEMFIG.svg(code) */
+(function(g){
+var FS=16,L=34,D2R=Math.PI/180;
+function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}
+function r1(x){return Math.round(x*10)/10}
+
+/* ---------------- parser ---------------- */
+function parse(src){
+  var s=String(src).replace(/\r/g,""),i=0,nodes=[],edges=[],rings=[];
+  function err(m){throw new Error(m+" (pos "+i+")")}
+  function node(label,x,y){var n={id:nodes.length,label:label||"",x:x,y:y};nodes.push(n);return n}
+  function ws(){while(i<s.length&&/\s/.test(s.charAt(i)))i++}
+  function dirv(a){return [Math.cos(a*D2R),Math.sin(a*D2R)]}
+  function closeBrace(p){var d=0,k;for(k=p;k<s.length;k++){var c=s.charAt(k);if(c==="{")d++;else if(c==="}"){d--;if(d===0)return k}}err("missing }")}
+  function isBondCh(c){return "-=~<>".indexOf(c)>=0}
+  function bondAt(){
+    var c=s.charAt(i);if(!isBondCh(c))return null;
+    var t=c;i++;
+    if((c==="<"||c===">")&&(s.charAt(i)===":"||s.charAt(i)==="|")){t+=s.charAt(i);i++}
+    var o=null;
+    if(s.charAt(i)==="["){var j=s.indexOf("]",i);if(j<0)err("missing ]");o=s.slice(i+1,j);i=j+1}
+    return {t:t,o:o};
+  }
+  /* bond options: [angle,length,...]  angle: N (=N*45deg) | :deg | ::deg (relative to previous bond) */
+  function angOf(b,st){
+    var f=(b.o||"").split(","),a=(f[0]||"").trim(),len=parseFloat(f[1]);
+    var res={ang:null,len:isNaN(len)?1:len},m;
+    if(a===""){res.ang=(st.out!=null?st.out:0)}
+    else if((m=/^::(-?[\d.]+)$/.exec(a)))res.ang=(st.prev||0)+parseFloat(m[1]);
+    else if((m=/^:(-?[\d.]+)$/.exec(a)))res.ang=parseFloat(m[1]);
+    else if(/^-?\d+$/.test(a))res.ang=parseInt(a,10)*45;
+    else res.ang=(st.out!=null?st.out:0);
+    return res;
+  }
+  function labelStart(){var c=s.charAt(i);return c!==""&&!isBondCh(c)&&c!==")"&&!(c==="("&&isBondCh(s.charAt(i+1)))&&!(c==="*"&&/\d/.test(s.charAt(i+1)))&&!/\s/.test(c)}
+  function readLabel(){
+    var st=i,depth=0;
+    while(i<s.length){
+      var c=s.charAt(i);
+      if(c==="^"||c==="_"){i++;if(s.charAt(i)==="{")i=closeBrace(i)+1;else i++;continue}
+      if(c==="{"){i=closeBrace(i)+1;continue}
+      if(c==="\\"){i++;while(/[A-Za-z]/.test(s.charAt(i)))i++;continue}
+      if(c==="("){if(isBondCh(s.charAt(i+1))&&depth===0)break;depth++;i++;continue}
+      if(c===")"){if(depth>0){depth--;i++;continue}break}
+      if(isBondCh(c)&&depth===0)break;
+      if(c==="*"&&/\d/.test(s.charAt(i+1)))break;
+      i++;
+    }
+    return s.slice(st,i).replace(/\s+/g,"");
+  }
+  function edge(a,b,t,ring,dirAng){edges.push({a:a,b:b,t:t,ring:ring||null,ang:dirAng})}
+
+  function ring(from,inAng,len){
+    i++;var m=/^\d+/.exec(s.slice(i));if(!m)err("ring size");
+    var n=parseInt(m[0],10);i+=m[0].length;
+    if(n<3||n>12)err("ring size");
+    if(s.charAt(i)==="[")  {var j=s.indexOf("]",i);i=j+1}
+    if(s.charAt(i)!=="(")err("( expected after ring");
+    i++;
+    var R=L/(2*Math.sin(Math.PI/n)),cx,cy,ph0,V=[],k;
+    if(from){var d=dirv(inAng),sx=from.x+L*len*d[0],sy=from.y+L*len*d[1];cx=sx+R*d[0];cy=sy+R*d[1];ph0=inAng+180}
+    else{cx=0;cy=0;ph0=210}
+    for(k=0;k<n;k++){var ph=ph0+360*k/n;V.push(node("",cx+R*Math.cos(ph*D2R),cy+R*Math.sin(ph*D2R)));V[k].rad=ph}
+    if(from)edge(from,V[0],"-",null,inAng);
+    ws();if(labelStart())V[0].label=readLabel();
+    var v=0;
+    for(;;){
+      ws();var c=s.charAt(i);
+      if(c===""||c===")")break;
+      if(c==="("){i++;chain(V[v],{out:V[v].rad,prev:V[v].rad});ws();if(s.charAt(i)!==")")err(") expected");i++;continue}
+      var b=bondAt();if(!b)err("unexpected '"+c+"' in ring");
+      var w=(v+1)%n;edge(V[v],V[w],b.t,{cx:cx,cy:cy});v=w;ws();
+      if(labelStart())V[v].label=readLabel();
+    }
+    if(s.charAt(i)!==")")err(") expected");i++;
+    rings.push({cx:cx,cy:cy,n:n,V:V});
+    return V[0];
+  }
+  function chain(cur,st){
+    for(;;){
+      ws();var c=s.charAt(i);
+      if(c===""||c===")")return cur;
+      if(c==="("&&isBondCh(s.charAt(i+1))){
+        i++;chain(cur,{out:st.out,prev:st.prev});ws();if(s.charAt(i)!==")")err(") expected");i++;continue;
+      }
+      var b=bondAt();
+      if(b){
+        var a=angOf(b,st);ws();
+        if(!cur)cur=node("",0,0);
+        var d=dirv(a.ang);
+        if(s.charAt(i)==="*"&&/\d/.test(s.charAt(i+1))){
+          cur=ring(cur,a.ang,a.len);st.prev=a.ang;st.out=null;continue;
+        }
+        var n=node("",cur.x+L*a.len*d[0],cur.y+L*a.len*d[1]);
+        if(labelStart())n.label=readLabel();
+        edge(cur,n,b.t,null,a.ang);
+        cur=n;st.prev=a.ang;st.out=null;continue;
+      }
+      if(c==="*"&&/\d/.test(s.charAt(i+1))){cur=ring(null,0,1);st.out=null;continue}
+      if(labelStart()){
+        var lb=readLabel();
+        if(!cur)cur=node(lb,0,0);else{ /* label glued to the current atom (e.g. after a ring or branch) */ cur.label+=lb }
+        continue;
+      }
+      err("unexpected '"+c+"'");
+    }
+  }
+  chain(null,{out:null,prev:0});
+  if(i<s.length)err("unbalanced )");
+  if(!nodes.length)err("empty");
+  return {nodes:nodes,edges:edges,rings:rings};
+}
+
+/* ---------------- labels ---------------- */
+function cw(ch){if(/[A-Z]/.test(ch))return .68*FS;if(/[a-z]/.test(ch))return .55*FS;if(/\d/.test(ch))return .56*FS;if(/[+\u2212\-=]/.test(ch))return .6*FS;return .42*FS}
+function runsOf(label){
+  var out=[],k=0,cur="";
+  function flush(){if(cur){out.push({t:cur,k:""});cur=""}}
+  while(k<label.length){
+    var c=label.charAt(k);
+    if(c==="_"||c==="^"){
+      flush();var kind=c==="_"?"sub":"sup",txt;k++;
+      if(label.charAt(k)==="{"){var d=0,j;for(j=k;j<label.length;j++){if(label.charAt(j)==="{")d++;else if(label.charAt(j)==="}"){d--;if(d===0)break}}txt=label.slice(k+1,j);k=j+1}
+      else{txt=label.charAt(k);k++}
+      txt=txt.replace(/[{}]/g,"").replace(/-/g,"\u2212");
+      if(txt)out.push({t:txt,k:kind});
+    }else if(c==="{"||c==="}"){k++}
+    else if(c==="\\"){k++;while(/[A-Za-z]/.test(label.charAt(k)))k++}
+    else{cur+=c;k++}
+  }
+  flush();return out;
+}
+function layoutLabel(label){
+  var runs=runsOf(label),x=0,els=[],el=null,pos=[];
+  runs.forEach(function(r){
+    var sc=r.k?0.72:1,x0=x,k;
+    for(k=0;k<r.t.length;k++){
+      var ch=r.t.charAt(k),w=cw(ch)*sc;
+      if(!r.k){
+        if(/[A-Z]/.test(ch)){el={sym:ch,x0:x,x1:x+w};els.push(el)}
+        else if(/[a-z]/.test(ch)&&el&&el.x1===x){el.sym+=ch;el.x1=x+w}
+        else el=null;
+      }
+      x+=w;
+    }
+    pos.push({r:r,x0:x0,x1:x,sc:sc});
+  });
+  var an=els[0];
+  if(els.length>=2&&els[0].sym==="H")an=els[1];
+  var ac=an?(an.x0+an.x1)/2:x/2;
+  return {runs:pos,w:x,ac:ac,lx0:-ac,lx1:x-ac};
+}
+
+/* ---------------- drawing ---------------- */
+function build(code){
+  var G=parse(code),N=G.nodes;
+  N.forEach(function(n){
+    n.px=n.x;n.py=-n.y;
+    if(n.label){n.lay=layoutLabel(n.label);if(!n.lay.runs.length)n.lay=null}
+    else n.lay=null;
+  });
+  var paths=[],polys=[],texts=[],bx0=1e9,by0=1e9,bx1=-1e9,by1=-1e9;
+  function box(x,y){if(x<bx0)bx0=x;if(x>bx1)bx1=x;if(y<by0)by0=y;if(y>by1)by1=y}
+  function line(x1,y1,x2,y2){paths.push("M"+r1(x1)+" "+r1(y1)+"L"+r1(x2)+" "+r1(y2));box(x1,y1);box(x2,y2)}
+  var GAP=2.5;
+  function endPt(n,dx,dy,toward){ /* offset along the bond from node n; toward=+1 leaving n along (dx,dy) */
+    if(!n.lay)return 0;
+    var horiz=Math.abs(dy)<=0.36*Math.abs(dx);
+    if(horiz){
+      var sx=dx*toward>0?(n.lay.lx1+GAP):(-n.lay.lx0+GAP);
+      return Math.abs(sx/dx);
+    }
+    return 0.62*FS+ (Math.abs(dy)>0.9?0.12*FS:0);
+  }
+  G.edges.forEach(function(e){
+    var a=e.a,b=e.b,dx=b.px-a.px,dy=b.py-a.py,len=Math.hypot(dx,dy);
+    if(len<1)return;
+    var ux=dx/len,uy=dy/len;
+    var sa=endPt(a,ux,uy,1),sb=endPt(b,ux,uy,-1);
+    if(sa+sb>len-3){var f=(len-3)/(sa+sb);sa*=f;sb*=f}
+    var x1=a.px+ux*sa,y1=a.py+uy*sa,x2=b.px-ux*sb,y2=b.py-uy*sb;
+    var nx=-uy,ny=ux,t=e.t,ch=t.charAt(0);
+    if(ch==="-"){line(x1,y1,x2,y2)}
+    else if(ch==="="){
+      if(e.ring){
+        var mx=(a.px+b.px)/2,my=(a.py+b.py)/2,cx=e.ring.cx,cy=-e.ring.cy;
+        var sg=((cx-mx)*nx+(cy-my)*ny)>=0?1:-1,off=5.2,sh=0.14*len;
+        line(x1,y1,x2,y2);
+        line(x1+ux*sh+nx*sg*off,y1+uy*sh+ny*sg*off,x2-ux*sh+nx*sg*off,y2-uy*sh+ny*sg*off);
+      }else{
+        var o=2.6;line(x1+nx*o,y1+ny*o,x2+nx*o,y2+ny*o);line(x1-nx*o,y1-ny*o,x2-nx*o,y2-ny*o);
+      }
+    }else if(ch==="~"){
+      var o3=4.2;line(x1,y1,x2,y2);line(x1+nx*o3,y1+ny*o3,x2+nx*o3,y2+ny*o3);line(x1-nx*o3,y1-ny*o3,x2-nx*o3,y2-ny*o3);
+    }else{ /* wedge: "<" narrow at start, wide at end ; ">" wide at start, narrow at end ; ":" = hashed */
+      var wide=3.6,w1=ch==="<"?0:wide,w2=ch==="<"?wide:0;
+      if(t.charAt(1)===":"){
+        var k,K=7;
+        for(k=0;k<=K;k++){var q=k/K,px=x1+(x2-x1)*q,py=y1+(y2-y1)*q,w=(w1+(w2-w1)*q)||0.4;line(px+nx*w,py+ny*w,px-nx*w,py-ny*w)}
+      }else{
+        polys.push("M"+r1(x1+nx*w1)+" "+r1(y1+ny*w1)+"L"+r1(x2+nx*w2)+" "+r1(y2+ny*w2)+"L"+r1(x2-nx*w2)+" "+r1(y2-ny*w2)+"L"+r1(x1-nx*w1)+" "+r1(y1-ny*w1)+"Z");
+        box(x1,y1);box(x2,y2);
+      }
+    }
+  });
+  N.forEach(function(n){
+    box(n.px,n.py);
+    if(!n.lay)return;
+    var by=n.py+0.35*FS,ox=n.px-n.lay.ac;
+    n.lay.runs.forEach(function(p){
+      var y=by+(p.r.k==="sub"?0.26*FS:(p.r.k==="sup"?-0.42*FS:0)),fs=FS*p.sc;
+      texts.push('<text x="'+r1(ox+p.x0)+'" y="'+r1(y)+'" font-size="'+r1(fs)+'">'+esc(p.r.t)+'</text>');
+    });
+    box(ox,n.py-0.75*FS);box(ox+n.lay.w,n.py+0.75*FS);
+  });
+  var pad=7,vx=bx0-pad,vy=by0-pad,vw=bx1-bx0+2*pad,vh=by1-by0+2*pad;
+  return {paths:paths,polys:polys,texts:texts,vx:vx,vy:vy,vw:vw,vh:vh};
+}
+function svg(code){
+  try{
+    var m=build(code);
+    return '<svg class="cfsvg" xmlns="http://www.w3.org/2000/svg" viewBox="'+r1(m.vx)+" "+r1(m.vy)+" "+r1(m.vw)+" "+r1(m.vh)+'" width="'+r1(m.vw/FS)+'em" height="'+r1(m.vh/FS)+'em" style="vertical-align:middle;max-width:100%;height:auto;overflow:visible" role="img" aria-label="chemical structure">'
+      +'<g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">'+(m.paths.length?'<path d="'+m.paths.join("")+'"/>':"")+'</g>'
+      +(m.polys.length?'<path d="'+m.polys.join("")+'" fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/>':"")
+      +'<g fill="currentColor" stroke="none" font-family="Arial,Helvetica,sans-serif">'+m.texts.join("")+'</g></svg>';
+  }catch(e){return null}
+}
+/* text helper for the mock test: finds \chemfig{...} (also wrapped in $...$) and returns [{t:"text"},{c:"code"}] */
+function split(text){
+  var out=[],s=String(text),p=0,k;
+  while((k=s.indexOf("\\chemfig",p))>=0){
+    var j=k+8;while(s.charAt(j)===" ")j++;
+    if(s.charAt(j)==="["){var q=s.indexOf("]",j);if(q<0)break;j=q+1}
+    if(s.charAt(j)!=="{"){out.push({t:s.slice(p,j)});p=j;continue}
+    var d=0,e=-1,m;for(m=j;m<s.length;m++){var c=s.charAt(m);if(c==="{")d++;else if(c==="}"){d--;if(d===0){e=m;break}}}
+    if(e<0)break;
+    var a=k,b=e+1;
+    if(/\$\s*$/.test(s.slice(p,a))&&/^\s*\$/.test(s.slice(b))){a=s.slice(0,a).replace(/\$\s*$/,"").length;b+=s.slice(b).match(/^\s*\$/)[0].length}
+    if(a>p)out.push({t:s.slice(p,a)});
+    out.push({c:s.slice(j+1,e)});
+    p=b;
+  }
+  if(p<s.length)out.push({t:s.slice(p)});
+  return out;
+}
+g.CHEMFIG={svg:svg,parse:parse,split:split,version:"1.0"};
+})(typeof window!=="undefined"?window:this);
+if(typeof module!=="undefined")module.exports=(typeof window!=="undefined"?window:this).CHEMFIG;
+
+</script>
+<script>
+(function(){
+  var src=document.getElementById("src"),out=document.getElementById("out"),err=document.getElementById("err");
+  var EX=[["Benzene","\\chemfig{*6(=-=-=-)}"],["Phenol","\\chemfig{*6(-=-=(-OH)-=)}"],["Toluene","\\chemfig{*6(-=-=(-CH_3)-=)}"],["Ethanol","\\chemfig{H_3C-CH_2-OH}"],["Acetic acid","\\chemfig{H_3C-C(=[1]O)-OH}"],["Ethyne","\\chemfig{HC~CH}"],["Nitrobenzene","\\chemfig{*6(-=-=(-N(=[1]O)-[7]O^-)-=)}"],["Pyridine","\\chemfig{*6(-=N-=-=)}"],["Zig-zag","\\chemfig{CH_3-[:30]CH_2-[:-30]CH_2-[:30]COOH}"],["Wedge","\\chemfig{C(<[:60]F)(>:[:-60]Cl)(-[:180]H)-Br}"]];
+  function draw(){
+    var parts=CHEMFIG.split(src.value),h="",bad="";
+    parts.forEach(function(p){
+      if(p.c!=null){var s=CHEMFIG.svg(p.c);if(s)h+=s;else{h+="<code>"+p.c.replace(/</g,"&lt;")+"</code>";try{CHEMFIG.parse(p.c)}catch(e){bad=e.message}}}
+      else h+=p.t.replace(/&/g,"&amp;").replace(/</g,"&lt;");
+    });
+    out.innerHTML=h;err.textContent=bad?"Error: "+bad:"";
+  }
+  var ex=document.getElementById("ex");
+  EX.forEach(function(e){var b=document.createElement("button");b.type="button";b.textContent=e[0];b.onclick=function(){src.value=e[1];draw()};ex.appendChild(b)});
+  src.addEventListener("input",draw);draw();
+})();
+</script>
+</body>
+</html>
