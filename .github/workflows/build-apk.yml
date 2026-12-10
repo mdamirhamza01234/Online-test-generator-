@@ -28,7 +28,7 @@ jobs:
 
       - name: Arrange web files into www/ (all libs bundled, nothing fetched from CDN)
         env:
-          VERCEL_URL: ${{ vars.VERCEL_URL }}
+          VERCEL_URL: ${{ vars.VERCEL_URL || 'https://mock-test-generator-blue.vercel.app' }}
         run: |
           mkdir -p www/libs
           cp index.html KaTeX-equation-file-v3.html chemfig-equation-file.html mock-template-file.html times-new-roman.zip www/
