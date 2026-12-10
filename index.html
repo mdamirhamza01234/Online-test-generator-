@@ -553,12 +553,37 @@ async function scan(doc,cols,p0,p1){
       if(fs>85)return;if(Math.abs(tr[1])>0.3*fs)return; /* giant watermark letters in the text layer are not content */
       if(top>H*0.92&&(/^[-–—]?\s*\d{1,3}\s*[-–—]?$/.test(t)||/^\d{1,3}\s*\/\s*\d{1,3}$/.test(t)||/^[-–—]$/.test(t)||/^\[\d+\]$/.test(t)||/^page\b/i.test(t))){
         /* a real page number is centred / in a corner / alone on its line; digits of a table row at the bottom of a column are content */
-        var itw=it.width||0,ctr=Math.abs(x+itw/2-W/2)<W*0.05||x<W*0.09||x+itw>W*0.91,alone=!tc.items.some(function(o){return o!==it&&o.str.trim()&&Math.abs((H-o.transform[5])-(H-it.transform[5]))<4});
+        var itw=it.width||0,ctr=Math.abs(x+itw/2-W/2)<W*0.05||x<W*0.09||x+itw>W*0.91,alone=!tc.items.some(function(o){return o!==it&&o.str.trim()&&Math.abs(o.transform[5]-it.transform[5])<(/^\s*\d{1,3}\s*$/.test(t)?30:4)&&(!/^\s*\d{1,3}\s*$/.test(t)||Math.abs(o.transform[4]-it.transform[4])<80)});
         if(/^page\b/i.test(t)||ctr||alone){foot=Math.min(foot,top-3);return}
       }
       if(top<H*0.04&&!LBT.some(function(z){return Math.abs(z-top)<4})){hb=Math.max(hb,top+fs*1.2);return}
       its.push({x:x,top:top,s:it.str,w:it.width||0,fs:fs,o:oi});
     });
+    /* v-accent: a vector arrow drawn as its own glyph (Symbol font "rho") ABOVE a letter belongs to that letter: F -> \vec{F}.
+       Doing it here, before lines are grouped, stops the accent from becoming a separate line that is glued to the previous question. */
+    var accT=[];
+    (function(){
+      var isA=function(z){return z.s&&/^[\u03c1\uf072\u20d7\u02c6]$/.test(z.s.trim())};
+      var acc=its.filter(isA);if(!acc.length)return;
+      var gone=[],add=[];
+      acc.forEach(function(a){
+        var aw=a.w||a.fs*0.5,cx=a.x+aw/2,best=null,bd=1e9;
+        its.forEach(function(z){if(z===a||gone.indexOf(z)>=0||isA(z)||!z.s||!/[A-Za-z]/.test(z.s))return;
+          var zw=z.w||z.s.length*z.fs*0.5,dt=z.top-a.top;
+          if(dt<0.3*z.fs||dt>1.6*z.fs)return;
+          if(a.fs<0.8*z.fs)return;
+          if(cx<z.x-0.15*z.fs||cx>z.x+zw+0.15*z.fs)return;
+          if(dt<bd){bd=dt;best=z}});
+        if(!best)return;
+        var z=best,len=z.s.length,w=z.w||len*z.fs*0.5,cw=w/len,i=Math.max(0,Math.min(len-1,Math.floor((cx-z.x)/w*len)));
+        if(!/[A-Za-z]/.test(z.s.charAt(i))){var j,bj=-1;for(j=0;j<len;j++)if(/[A-Za-z]/.test(z.s.charAt(j))&&(bj<0||Math.abs(j-i)<Math.abs(bj-i)))bj=j;i=bj}
+        if(i<0)return;
+        var cp=function(o){var r={},k;for(k in z)r[k]=z[k];for(k in o)r[k]=o[k];return r};
+        gone.push(a);gone.push(z);
+        if(i>0)add.push(cp({s:z.s.slice(0,i),w:cw*i}));
+        add.push(cp({s:z.s.charAt(i)+(/^[\u02c6]$/.test(a.s.trim())?"\u0302":"\u20d7"),x:z.x+cw*i,w:cw}));
+        if(i<len-1)add.push(cp({s:z.s.slice(i+1),x:z.x+cw*(i+1),w:cw*(len-i-1)}))});
+      if(gone.length){accT=acc.filter(function(a){return gone.indexOf(a)>=0}).map(function(a){return {x:a.x,top:a.top}});its=its.filter(function(z){return gone.indexOf(z)<0}).concat(add)}})();
     var sx=null,lx0=W*0.046,rx1=W*0.954,cands=[];
     if(cols===2&&its.length>=10){
       var B=600,cov=new Array(B).fill(0);
@@ -610,7 +635,7 @@ async function scan(doc,cols,p0,p1){
       L=L.filter(function(l){return l.text});
       cl.push(L);
     }
-    var pgo={W:W,H:H,foot:foot,head:hb?Math.max(hb+4,H*0.058):H*0.02,cl:cl,sx:sx,its:its,cands:cands};
+    var pgo={W:W,H:H,foot:foot,head:hb?Math.max(hb+4,H*0.058):H*0.02,cl:cl,sx:sx,its:its,cands:cands,accT:accT};
     pages.push(pgo);
     if(typeof prog==="function")prog(p0+(p1-p0)*p/doc.numPages);
   }
@@ -795,7 +820,7 @@ function stripFooters(pages){
   var isFoot=function(pi,l){var k=nk(l),seen={},n=0;
     foot.forEach(function(f){if(f.k===k&&Math.abs(f.t-l.top)<=3&&!seen[f.p]){seen[f.p]=1;n++}});return n>=need};
   pages.forEach(function(pg,pi){pg.cl.forEach(function(L,c){pg.cl[c]=L.filter(function(l){
-    if((l.top>pg.H*0.78||l.top<pg.H*0.12)&&!isLabel(l.text)&&isFoot(pi,l)){if(l.top>pg.H*0.5)pg.foot=Math.min(pg.foot,l.top-8.5);return false}
+    if((l.top>pg.H*0.78||l.top<pg.H*0.12)&&!isLabel(l.text)&&isFoot(pi,l)){if(l.top>pg.H*0.5)pg.foot=Math.min(pg.foot,l.top-8.5);else if(l.top<pg.H*0.12&&pg.head!=null)pg.head=Math.max(pg.head,l.top+8.5);return false}
     return true})})});
 }
 function later(l,a){return l.p>a.p||(l.p===a.p&&(l.c>a.c||(l.c===a.c&&l.top>a.top)))}
@@ -1008,10 +1033,12 @@ function chunkize(pages,cols,marks,tag,other,p0,p1,useEnd){
     if(l.instr)return;
     if(l[tag]){
       var y=l.top,mv=[];if(l.synY!=null)y=l.synY+2.5;
+      /* an accent glyph (vector arrow) drawn above the first line of this question belongs to it, not to the question above */
+      (function(){var pg=pages[l.p],A=pg&&pg.accT;if(!A)return;A.forEach(function(a){if(a.top<l.top-0.5&&l.top-a.top<=16&&(cols!==2||pg.sx==null||((a.x<pg.sx)===(l.c===0)))&&a.top-1<y)y=a.top-1})})();
       /* question text can sit a few points above its number: give those lines to this question */
       while(cur&&cur.lines.length>1){
         var x=cur.lines[cur.lines.length-1];
-        if(x.p===l.p&&x.c===l.c&&l.top-x.top>=0&&l.top-x.top<=7&&!x.stop){y=Math.min(y,x.top);mv.unshift(x);cur.lines.pop()}else break;
+        if(x.p===l.p&&x.c===l.c&&l.top-x.top>=0&&(l.top-x.top<=7||(l.top-x.top<=16&&/^[\s\u03c1\uf072\u2192\u02c6^\u20d7\u27f6]+$/.test(x.text||"")))&&!x.stop){y=Math.min(y,x.top);mv.unshift(x);cur.lines.pop()}else break;
       }
       if(cur)cur.end={p:l.p,c:l.c,y:y-2.5};
       cur={n:l[tag],start:{p:l.p,c:l.c,y:y-2.5},end:null,lines:mv.concat([l]),mtext:(mkExec(l.text)||[])[2]||"",pg:pages,cn:cols};out.push(cur);return;
@@ -3261,6 +3288,8 @@ function accentFix(s){
   for(var q=0;q<parts.length;q++){var m=q%2===1,t=parts[q],W=function(x){return m?x:"$"+x+"$"};
     t=t.replace(new RegExp("(^|[^A-Za-z\\\\\\\\])([ijk])\\s*(?:\\^\\{\\s*[\\u02C6\\u0302\\^]\\s*\\}|[\\u02C6\\u0302]|\\^"+NOEXP+")","g"),function(_,a,c){return a+W(HAT[c])});
     t=t.replace(/\u00EE/g,W(HAT.i)).replace(/\u0135/g,W(HAT.j)).replace(/k\u0302/g,W(HAT.k)).replace(/i\u0302/g,W(HAT.i)).replace(/j\u0302/g,W(HAT.j));
+    t=t.replace(/([A-Za-z])((?:_\{[^}]*\}|_[0-9A-Za-z]|\^\{[^}]*\})+)\u20D7/g,function(_,c,sb){return m?"\\vec{"+c+"}"+sb:W("\\vec{"+c+"}"+sb)});
+    t=t.replace(/([A-Za-z])\u20D7/g,function(_,c){return W("\\vec{"+c+"}")}).replace(/([A-Za-z])\u0302/g,function(_,c){return W("\\hat{"+c+"}")});
     if(m){
       t=t.replace(/([A-Za-z])\s*\^\{\s*(?:\u2192|\u20D7|\u27F6|\\rightarrow|\\to|\\longrightarrow)\s*\}/g,"\\vec{$1}");
       t=t.replace(/([A-Za-z])\u20D7/g,"\\vec{$1}");
@@ -4609,7 +4638,7 @@ var OM=(function(){
   /* v29-5: vector arrow. Many PDFs draw a-vector / b-vector as a separate tiny glyph (read as "rho" or an arrow) sitting
      ABOVE the letter. Join it with the letter below it -> \vec{a}. */
   function vecPass(its){
-    var AR=/^[\u03c1\u2192\u20d7\u27f6\u20d1]$/,ARM=/^[\u03c1\u2192\u20d7\u27f6\u20d1]{2,}$/;
+    var AR=/^[\u03c1\uf072\u02c6\u2192\u20d7\u27f6\u20d1]$/,ARM=/^[\u03c1\uf072\u02c6\u2192\u20d7\u27f6\u20d1]{2,}$/;
     /* v29-25: several arrow glyphs glued in one item ("rho rho") -> one item per arrow */
     var sp=[];its.forEach(function(z){var t=z.s&&z.s.trim();
       if(t&&ARM.test(t)){var n=t.length,w=(z.w||z.fs*0.5*n)/n,k;for(k=0;k<n;k++){var o={},q;for(q in z)o[q]=z[q];o.s=t.charAt(k);o.x=z.x+w*k;o.w=w;sp.push(o)}}
@@ -4618,10 +4647,19 @@ var OM=(function(){
     var arr=its.filter(function(z){return z.s&&AR.test(z.s.trim())});
     if(!arr.length)return its;
     var drop=[],out=[];
+    /* a clearly SMALLER rho right after a digit / letter is the degree sign (0 rho C), never a vector arrow */
+    arr=arr.filter(function(a){
+      if(!/^[\u03c1\uf072]$/.test(a.s.trim()))return true;
+      var aw=a.w||a.fs*0.5,deg=its.some(function(z){if(z===a||!z.s||!/[0-9A-Za-z]$/.test(z.s.trim()))return false;
+        var zw=z.w||z.s.length*z.fs*0.5,gap=a.x-(z.x+zw);
+        return z.fs>1.2*a.fs&&gap<0.5*z.fs&&a.x>=z.x-0.4*z.fs&&Math.abs(z.base-a.base)<1.1*z.fs});
+      if(deg){a.s="\u00b0";return false}return true});
     arr.forEach(function(a){
       var aw=a.w||a.fs*0.5,cx=a.x+aw/2,best=null,bd=1e9;
       its.forEach(function(z){if(z===a||drop.indexOf(z)>=0||!z.s||AR.test(z.s.trim()))return;
         var dy=z.base-a.base;if(dy<-0.3*z.fs||dy>3*z.fs)return;
+        /* a plain arrow (reaction / "then" arrow) is a real symbol unless it floats clearly ABOVE a letter */
+        if(!/^[\u03c1\uf072\u02c6\u20d7]$/.test(a.s.trim())&&(dy<0.35*z.fs||dy>1.15*z.fs))return;
         var zw=z.w||z.s.length*z.fs*0.5;
         /* arrow drawn on the same baseline must really overlap the letter (a normal rho / arrow stands NEXT to it) */
         if(dy<0.3*z.fs){if(cx<z.x||cx>z.x+zw)return}
@@ -4635,7 +4673,7 @@ var OM=(function(){
       var cw=w/len,pre=z.s.slice(0,i),post=z.s.slice(i+1);
       drop.push(a);drop.push(z);
       if(pre)out.push({s:pre,x:z.x,w:cw*i,base:z.base,fs:z.fs,top:z.top});
-      out.push({s:"\u0001\\vec{"+z.s.charAt(i)+"}\u0002",x:z.x+cw*i,w:cw,base:z.base,fs:z.fs,top:z.top});
+      out.push({s:z.s.charAt(i)+(a.s.trim()==="\u02c6"?"\u0302":"\u20d7"),x:z.x+cw*i,w:cw,base:z.base,fs:z.fs,top:z.top});
       if(post)out.push({s:post,x:z.x+cw*(i+1),w:cw*(len-i-1),base:z.base,fs:z.fs,top:z.top})});
     var rest=its.filter(function(z){return drop.indexOf(z)<0}).concat(out);
     /* v29-25: a floating "rho" that found no letter and has no neighbour on its own baseline is an accent glyph, never a real rho -> drop it */
@@ -5627,6 +5665,12 @@ function omDeFoot(out){
   var ks=Object.keys(out);if(ks.length<4)return;
   var key=function(l){return l.replace(/\d+/g,"#").replace(/\s+/g," ").trim().toLowerCase()};
   var ok=function(l){l=String(l).trim();return l&&l.length<=45&&l.indexOf("$")<0&&l.charAt(0)!=="\xa6"&&l.charAt(0)!=="\u2039"&&!/^\(?\s*[1-4A-Da-d]\s*[).]/.test(l)&&l.indexOf("=")<0};
+  /* running page header with maths glue ("Full Syllabus 11th", sometimes read as an arrow over text) */
+  var HDR=/(?:\$\\x[a-z]+\{[^$]*?Full[^$]*?Syllabus[^$]*\}\$|Full\s*(?:\\text\{\s*\})?\s*Syllabus(?:\s*\$?\s*11\^?\{?\s*(?:th)?\}?\$?)?)/gi,hn=0;
+  ks.forEach(function(k){if(/Full[\s}\\{a-z]*Syllabus/i.test(String(out[k])))hn++});
+  if(hn>=3)ks.forEach(function(k){var t=String(out[k]);if(!/Full[\s}\\{a-z]*Syllabus/i.test(t))return;
+    t=t.replace(HDR,"").replace(/[ \t]+\n/g,"\n").replace(/\n{2,}/g,"\n").trim();out[k]=t});
+  ks.forEach(function(k){if(typeof out[k]==='string'&&out[k].indexOf('^{^{')>=0)out[k]=out[k].replace(/\^\{\^\{\\circ\}\}/g,'^{\\circ}')});
   var cnt={},cnt0={};
   ks.forEach(function(k){var L=String(out[k]).split("\n"),n=L.length;if(n<2)return;
     [L[n-1],n>2?L[n-2]:null].forEach(function(a){if(a!=null&&ok(a)){var q=key(a);cnt[q]=(cnt[q]||0)+1}});
