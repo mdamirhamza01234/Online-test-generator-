@@ -1,0 +1,8 @@
+{
+  "appId": "com.neet.testgenerator",
+  "appName": "Test Generator",
+  "webDir": "www",
+  "backgroundColor": "#0b1220",
+  "server": { "androidScheme": "https" },
+  "android": { "backgroundColor": "#0b1220", "adjustMarginsForEdgeToEdge": "auto" }
+}

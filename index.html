@@ -7226,5 +7226,31 @@ function solBest(pages,cols,from,after){
   document.addEventListener("click",function(ev){var b=ev.target&&ev.target.closest?ev.target.closest("button"):null;if(b&&IDS.indexOf(b.id)>=0)anchor(b)},true);
 })();
 </script>
+<script>
+/* APK / hosted mode: auto-load the equation packs + font that sit next to index.html, so nothing has to be uploaded by hand.
+   Also lets the Android app save the generated mock (blob download) and share it. */
+(function(){
+  var FILES=[["kxFile","KaTeX-equation-file-v3.html","text/html","KXPACK"],["cfFile","chemfig-equation-file.html","text/html","CFPACK"],["tpFile","mock-template-file.html","text/html","MOCKTEMPLATE"],["ftFile","times-new-roman.zip","application/zip","FONTPACK"]];
+  function feed(id,blob,name,type){var inp=document.getElementById(id);if(!inp)return;var f=new File([blob],name,{type:type}),dt=new DataTransfer();dt.items.add(f);inp.files=dt.files;inp.dispatchEvent(new Event("change",{bubbles:true}))}
+  async function run(){
+    for(var i=0;i<FILES.length;i++){var F=FILES[i];
+      try{if(window[F[3]])continue;var r=await fetch(F[1]);if(!r.ok)continue;var b=await r.blob();if(b.size<500)continue;feed(F[0],b,F[1],F[2]);await new Promise(function(z){setTimeout(z,150)})}catch(e){}}
+  }
+  if(document.readyState==="complete")setTimeout(run,300);else window.addEventListener("load",function(){setTimeout(run,300)});
+  var cap=window.Capacitor;
+  if(cap&&cap.isNativePlatform&&cap.isNativePlatform()){
+    document.addEventListener("click",function(ev){
+      var a=ev.target&&ev.target.closest?ev.target.closest("a[download]"):null;
+      if(!a||!/^blob:/.test(a.href||""))return;
+      ev.preventDefault();ev.stopPropagation();
+      var P=cap.Plugins||{},name=(a.download||"file").replace(/[^\w.\- ]+/g,"_");
+      fetch(a.href).then(function(r){return r.blob()}).then(function(b){return new Promise(function(res){var fr=new FileReader();fr.onload=function(){res(String(fr.result).split(",")[1])};fr.readAsDataURL(b)})}).then(function(b64){
+        return P.Filesystem.writeFile({path:name,data:b64,directory:"DOCUMENTS",recursive:true})}).then(function(w){
+        try{alert("Saved: Documents/"+name)}catch(e){}
+        return P.Share&&P.Share.share({title:name,url:w.uri,dialogTitle:"Mock test file"})}).catch(function(e){try{alert("Save nahi hua: "+(e&&e.message||e))}catch(_){}});
+    },true);
+  }
+})();
+</script>
 </body>
 </html>

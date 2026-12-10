@@ -1,0 +1,14 @@
+{
+  "name": "online-test-generator",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "@capacitor/android": "latest",
+    "@capacitor/cli": "latest",
+    "@capacitor/core": "latest",
+    "@capacitor/filesystem": "latest",
+    "@capacitor/share": "latest",
+    "pdfjs-dist": "3.11.174",
+    "pdf-lib": "1.17.1"
+  }
+}
