@@ -6807,13 +6807,16 @@ function omDeFoot(out){
   /* ---- Gemini AI fill: the boxed area is sent as a picture, only the CURRENT question's boxes are filled ---- */
   try{TX.ai=!!localStorage.getItem('om_ai_on')}catch(e){}
   function aiKey(){try{return (localStorage.getItem('om_gemini_key')||'').trim()}catch(e){return ''}}
-  var AIRULE="Rules: write maths as LaTeX inside single dollar signs like $\\frac{a}{b}$, $v^{2}$, $\\sqrt{3}$, $\\vec{A}$, $\\hat{i}$, $\\theta$, $\\pi$, $10^{-3}$, $\\mathrm{m\\,s^{-1}}$ (degree: $^{\\circ}$). Chemical formulas: $\\mathrm{H_2SO_4}$, reactions with $\\rightarrow$ or $\\rightleftharpoons$. Copy every word, number, sign and unit EXACTLY as printed in the picture (do not solve, do not correct, do not translate). Do not describe diagrams; skip the figure itself. No markdown, no question number, no option labels like (1).";
+  var AIRULE="You are an expert OCR for Indian NEET/JEE physics, chemistry and maths papers. Read the picture CAREFULLY, word by word and symbol by symbol, and do not skip anything. Rules: write ALL maths as LaTeX inside single dollar signs. A letter with an arrow or bar drawn above it is a VECTOR: write $\\vec{A}$, $\\vec{R}$, $\\vec{v}$ (never plain A). A hat means $\\hat{i}$. Magnitude bars: $|\\vec{A}|$, $|\\vec{A}+\\vec{B}|$, $|\\vec{R}|=6$. Equations stay complete, e.g. $\\vec{R}=\\vec{A}+\\vec{B}$. Other examples: $\\frac{a}{b}$, $v^{2}$, $\\sqrt{3}$, $\\theta$, $\\pi$, $10^{-3}$, $\\mathrm{m\\,s^{-1}}$, degrees $135^{\\circ}$, subscripts $v_{1}$. Chemical formulas: $\\mathrm{H_2SO_4}$, reactions with $\\rightarrow$ or $\\rightleftharpoons$. Plain words stay outside the dollar signs. Copy every word, number, sign and unit EXACTLY as printed (do not solve, correct or translate; keep Hindi as is). Skip the diagram itself. No markdown, no question number, no option labels like (1).";
   var AIMODEL="gemini-2.5-flash";
   /* streaming call: onText(fullTextSoFar) is called on every chunk, so the boxes fill live */
   async function aiStream(b64,prompt,onText){
     var key=aiKey();if(!key)throw new Error("Pehle ⚙ Settings mein Gemini API key daalo (Save dabao).");
-    var body={contents:[{parts:[{text:prompt},{inline_data:{mime_type:"image/jpeg",data:b64}}]}],generationConfig:{temperature:0,thinkingConfig:{thinkingBudget:0}}};
+    var body={contents:[{parts:[{text:prompt},{inline_data:{mime_type:"image/jpeg",data:b64}}]}],generationConfig:{temperature:0,mediaResolution:"MEDIA_RESOLUTION_HIGH",thinkingConfig:{thinkingBudget:768}}};
     var r=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+AIMODEL+":streamGenerateContent?alt=sse&key="+encodeURIComponent(key),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+    if(r.status===400){/* older model / unsupported option: retry plain */
+      var b2=JSON.parse(JSON.stringify(body));delete b2.generationConfig.mediaResolution;
+      r=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+AIMODEL+":streamGenerateContent?alt=sse&key="+encodeURIComponent(key),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b2)})}
     if(!r.ok){var j=await r.json().catch(function(){return {}});throw new Error((j.error&&j.error.message)||("Gemini error "+r.status))}
     var full="",buf="";
     function eat(line){line=line.trim();if(line.indexOf("data:")!==0)return;try{var o=JSON.parse(line.slice(5)),c=((o.candidates||[])[0]||{}).content;
