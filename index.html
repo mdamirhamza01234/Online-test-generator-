@@ -6807,7 +6807,7 @@ function omDeFoot(out){
   /* ---- Gemini AI fill: the boxed area is sent as a picture, only the CURRENT question's boxes are filled ---- */
   try{TX.ai=!!localStorage.getItem('om_ai_on')}catch(e){}
   function aiKey(){try{return (localStorage.getItem('om_gemini_key')||'').trim()}catch(e){return ''}}
-  var AIRULE="You are an expert OCR for Indian NEET/JEE physics, chemistry and maths papers. Read the picture CAREFULLY, word by word and symbol by symbol, and do not skip anything. Rules: write ALL maths as LaTeX inside single dollar signs. A letter with an arrow or bar drawn above it is a VECTOR: write $\\vec{A}$, $\\vec{R}$, $\\vec{v}$ (never plain A). A hat means $\\hat{i}$. Magnitude bars: $|\\vec{A}|$, $|\\vec{A}+\\vec{B}|$, $|\\vec{R}|=6$. Equations stay complete, e.g. $\\vec{R}=\\vec{A}+\\vec{B}$. Other examples: $\\frac{a}{b}$, $v^{2}$, $\\sqrt{3}$, $\\theta$, $\\pi$, $10^{-3}$, $\\mathrm{m\\,s^{-1}}$, degrees $135^{\\circ}$, subscripts $v_{1}$. Chemical formulas: $\\mathrm{H_2SO_4}$, reactions with $\\rightarrow$ or $\\rightleftharpoons$. Plain words stay outside the dollar signs. Copy every word, number, sign and unit EXACTLY as printed (do not solve, correct or translate; keep Hindi as is). Skip the diagram itself. No markdown, no question number, no option labels like (1).";
+  var AIRULE="You are an expert OCR for Indian NEET/JEE physics, chemistry and maths papers. Read the picture CAREFULLY, word by word and symbol by symbol, and do not skip anything. Rules: write ALL maths as LaTeX inside single dollar signs. A letter with an arrow or bar drawn above it is a VECTOR: write $\\vec{A}$, $\\vec{R}$, $\\vec{v}$ (never plain A). A hat means $\\hat{i}$. Magnitude bars: $|\\vec{A}|$, $|\\vec{A}+\\vec{B}|$, $|\\vec{R}|=6$. Equations stay complete, e.g. $\\vec{R}=\\vec{A}+\\vec{B}$. Other examples: $\\frac{a}{b}$, $v^{2}$, $\\sqrt{3}$, $\\theta$, $\\pi$, $10^{-3}$, $\\mathrm{m\\,s^{-1}}$, degrees $135^{\\circ}$, subscripts $v_{1}$. Chemical formulas: $\\mathrm{H_2SO_4}$, reactions with $\\rightarrow$ or $\\rightleftharpoons$. NEVER put ordinary words (and, is, then, respectively ...) inside dollar signs - close the $ before the word and reopen after it. Units with their number go in ONE math span with the exponent kept: $2\\,\\mathrm{m\\,s^{-2}}$, $5\\,\\mathrm{kg}$, ($g=10\\,\\mathrm{m\\,s^{-2}}$). Example of a perfect line: The accelerations are $\\vec{a}_{1}$ and $\\vec{a}_{2}$ respectively. Then the value of $|\\vec{a}_{1}-\\vec{a}_{2}|$ is: ($g=10\\,\\mathrm{m\\,s^{-2}}$). Plain words stay outside the dollar signs. Small superscripts/subscripts such as the -2 in m s^-2 are easy to miss: look for them. Copy every word, number, sign and unit EXACTLY as printed (do not solve, correct or translate; keep Hindi as is). Skip the diagram itself. No markdown, no question number, no option labels like (1).";
   var AIMODEL="gemini-2.5-flash";
   /* streaming call: onText(fullTextSoFar) is called on every chunk, so the boxes fill live */
   async function aiStream(b64,prompt,onText){
@@ -6826,7 +6826,19 @@ function omDeFoot(out){
       if(buf)eat(buf)}
     else{(await r.text()).split("\n").forEach(eat)}
     if(!full.trim())throw new Error("Gemini ne kuch nahi likha (area saaf select karo).");return full}
-  function aiClean(t){return String(t||"").replace(/```[a-z]*/g,"").replace(/\\\(|\\\)/g,"$").replace(/\\\[|\\\]/g,"$$").trim()}
+  /* a math span must not contain ordinary words (the model sometimes writes $a_1 and a_2 respectively$): move the words out of the dollars */
+  var AIFN=/^(sin|cos|tan|cot|sec|cosec|csc|log|ln|exp|max|min|lim|sinh|cosh|tanh|det|mod|arg|deg|rad|sup|inf)$/;
+  function aiSpan(m,body){
+    body=body.replace(/(?<![\\A-Za-z])m\s*s\^\{?(-\d)\}?/g,"\\mathrm{m\\,s^{$1}}").replace(/(\d)\s*\\mathrm/g,"$1\\,\\mathrm");m="$"+body+"$";
+    var out=[],cur="",toks=body.split(/(\\[A-Za-z]+(?:\{[^{}]*\})*|\s+)/),hasWord=false,i;
+    var isW=function(w){return /^[A-Za-z]{3,}$/.test(w)&&!AIFN.test(w)&&!/^(?:kg|mol|cos)$/.test(w)};
+    for(i=0;i<toks.length;i++)if(isW(toks[i])){hasWord=true;break}
+    if(!hasWord)return m;
+    function flush(){if(/\S/.test(cur)&&/[^\s,.;:]/.test(cur))out.push("$"+cur.trim()+"$");else out.push(cur);cur=""}
+    toks.forEach(function(t){if(isW(t)){flush();out.push(t)}else cur+=t});flush();
+    return out.join(" ").replace(/\s+([,.;:])/g,"$1").replace(/\s{2,}/g," ").trim()}
+  function aiClean(t){t=String(t||"").replace(/```[a-z]*/g,"").replace(/\\\(|\\\)/g,"$").replace(/\\\[|\\\]/g,"$").trim();
+    try{t=t.replace(/\$([^$\n]+)\$/g,aiSpan)}catch(e){}return t}
   function aiParts(t){var o={q:"",o:["","","",""]},m=/\[\[(Q|1|2|3|4)\]\]/g,x,last=null,pos=0;
     function put(k,v){v=aiClean(v);if(k==="Q")o.q=v;else o.o[+k-1]=v.replace(/\s*\n+\s*/g," ")}
     while((x=m.exec(t))){if(last!==null)put(last,t.slice(pos,x.index));last=x[1];pos=m.lastIndex}
