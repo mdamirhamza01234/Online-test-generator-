@@ -966,8 +966,8 @@ function getInstr(pages,cols){
   var KW=/\b(candidates?|OMR|invigilators?|ball\s*-?\s*point|answer\s*sheet|test\s*booklet|question\s*booklet|rough\s*work|calculators?|log\s*tables?|mobile|electronic\s+device|examination\s+hall|exam\s+hall|admit\s+card|hall\s+ticket|marking\s+scheme|negative\s+marking|each\s+correct|unfair\s+means|tear|fold|darken\s+the\s+bubbles?|fill\w*\s+(?:the\s+)?bubbles?|(?:half|over)\s*-?\s*filled|whiteners?|use\s+pencils?|stray\s+mark|tick\s+mark|cross\s+mark)\b/i;
   var lim=Math.min(pages.length,6),items=[],found=false;
   function seg(p,c){return pages[p]&&pages[p].cl[c]?pages[p].cl[c]:[]}
-  /* pass 1 */
-  for(var p=0;p<lim;p++)for(var c=0;c<cols;c++){
+  /* pass 1 (v3.9.9.x: only the first 3 pages - a body line like "in the same direction" must never start an instruction list in the middle of the paper) */
+  for(var p=0;p<Math.min(lim,3);p++)for(var c=0;c<cols;c++){
     var L=seg(p,c);
     for(var i=0;i<L.length;i++){
       var t=L[i].text;if(L[i].instr)continue;
@@ -3782,6 +3782,8 @@ var OM=(function(){
     cand.forEach(function(c){var m=c.under[0],fs=m.fs,l=lines.filter(function(q){return Math.abs(q.base-m.base)<=0.6*fs})[0];
       if(l)l.c.push(c);else lines.push({base:m.base,fs:fs,c:[c]})});
     var drop=[],dropB=[],add=[];
+    /* v3.9.9.x: bottom line first - a denominator line picks up the numerator line above its fraction bar before that one is turned into its own (cut) picture */
+    lines.sort(function(a,b){return b.base-a.base});
     lines.forEach(function(L){
       var fs=L.fs,li=its.filter(function(z){return drop.indexOf(z)<0&&z.base>=L.base-0.8*fs&&z.base<=L.base+0.6*fs});
       if(!li.length)return;
@@ -3790,7 +3792,7 @@ var OM=(function(){
       ob.forEach(function(b){top=Math.min(top,b.y-1)});
       /* v29-37: numerators sitting ABOVE a fraction bar of this line belong to the line picture (they were cut off and leaked into the question text) */
       var nu=its.filter(function(z){return drop.indexOf(z)<0&&li.indexOf(z)<0&&/\S/.test(z.s)&&ob.some(function(b){var cx=z.x+z.w/2;return cx>=b.x0-1&&cx<=b.x1+1&&z.base<=b.y+1.5&&z.base>=b.y-1.8*fs})});
-      if(nu.length){nu.forEach(function(z){li.push(z);top=Math.min(top,z.base-0.95*z.fs-1)})}
+      if(nu.length){nu.forEach(function(z){li.push(z);top=Math.min(top,z.base-0.95*z.fs-1);x0=Math.min(x0,z.x-3);x1=Math.max(x1,z.x+z.w+3)});ob.forEach(function(b){x0=Math.min(x0,b.x0-2);x1=Math.max(x1,b.x1+2)})}
       var id=++OVRN;OVRM[id]={x0:x0,x1:x1,y0:top-3,y1:L.base+0.4*fs,fs:fs};
       li.forEach(function(z){drop.push(z)});ob.forEach(function(b){dropB.push(b)});
       add.push({s:"\u2039ovr:"+id+"\u203a",x:x0,w:x1-x0,base:L.base,fs:fs,top:L.base-0.95*fs})});
@@ -5239,13 +5241,21 @@ async function extractTasks(doc,tasks,label,p0,p1){
       if(!fewTextPage&&ARW.length>=2&&rxnMode()!=="off"){try{RXN=rxnBlock(ARW,mine,pc)}catch(e){RXN=null}}
       if(RXN){mine=mine.filter(function(z){return !(z.base>=RXN.y0&&z.base<=RXN.y1)});bars=bars.filter(function(b){return !(b.y>=RXN.y0&&b.y<=RXN.y1)});ARW=[];elsF=elsF.filter(function(e){return !((e.y0+e.y1)/2>=RXN.y0&&(e.y0+e.y1)/2<=RXN.y1)})}
       /* v29-37: ruling lines that are PART OF A DRAWING (ring bond, double bond) are not fraction / complement bars of the text below it */
-      if(useFig&&!fewTextPage&&!gr.bg&&bars.length){try{var _pf=OM.figBoxes(elsF,pc,false);if(_pf.length)bars=bars.filter(function(b){return !_pf.some(function(g){return !g.img&&b.y>=g.y0-1&&b.y<=g.y1+1&&b.x0>=g.x0-2&&b.x1<=g.x1+2})})}catch(eb){}}
+      if(useFig&&!fewTextPage&&!gr.bg&&bars.length){try{var _pf=OM.figBoxes(elsF,pc,false);if(_pf.length)bars=bars.filter(function(b){if(b.x1-b.x0>=8&&mine.some(function(z){var cx=z.x+z.w/2;return cx>=b.x0-3&&cx<=b.x1+3&&z.base<=b.y+1&&z.base>=b.y-1.6*z.fs&&/\S/.test(z.s)})&&mine.some(function(z){var cx=z.x+z.w/2;return cx>=b.x0-3&&cx<=b.x1+3&&z.base>b.y&&z.base<=b.y+2*z.fs&&/\S/.test(z.s)}))return true; /* fraction bar: text right above and below */ return !_pf.some(function(g){return !g.img&&b.y>=g.y0-1&&b.y<=g.y1+1&&b.x0>=g.x0-2&&b.x1<=g.x1+2})})}catch(eb){}}
       var figs=[],optTop=1e9,lastM={},pfi=[],pfp=[];
       /* the option block (1)..(4) must stay TEXT: find its top, never let a figure swallow it */
       mine.forEach(function(z){var m=/^\(\s*([1-4A-Da-d])\s*\)/.exec(z.s.trim());if(!m)return;var c=m[1],n=/\d/.test(c)?+c:c.toUpperCase().charCodeAt(0)-64;if(!lastM[n]||z.base>lastM[n].base)lastM[n]=z});
       if(lastM[1]&&lastM[2]&&lastM[3]&&lastM[4])optTop=Math.min(lastM[1].base,lastM[2].base,lastM[3].base,lastM[4].base)-0.9*Math.max(lastM[1].fs,lastM[2].fs,lastM[3].fs,lastM[4].fs);
       if(useFig&&!fewTextPage&&!gr.bg){try{figs=OM.figBoxes(elsF,pc,OM.HDR.test(raw))}catch(e){figs=[]}}
       if(RXN)figs=figs.filter(function(g){return !(g.y0>=RXN.y0-3&&g.y1<=RXN.y1+3)});
+      /* v3.9.9.x: a fraction bar with real text right above AND right below it (+ radical strokes) is a drawn FORMULA, not a figure */
+      if(figs.length&&mine.length){figs=figs.filter(function(g){
+        if(g.img||g.y1-g.y0>3.4*(lastM[1]?lastM[1].fs:11)||!g.m)return true;
+        var fsx=lastM[1]?lastM[1].fs:11;
+        return !g.m.some(function(e){if(e.img||e.y1-e.y0>1.8||e.x1-e.x0<12)return false;var by=(e.y0+e.y1)/2;
+          var up=mine.some(function(z){var cx=z.x+z.w/2;return cx>=e.x0-3&&cx<=e.x1+3&&z.base<=by+1&&z.base>=by-1.5*fsx&&z.s.trim()});
+          var dn=mine.some(function(z){var cx=z.x+z.w/2;return cx>=e.x0-3&&cx<=e.x1+3&&z.base>by&&z.base<=by+1.9*fsx&&z.s.trim()});
+          return up&&dn})})}
       /* v12: graphs / diagrams standing beside the option markers (1)..(4) belong to THAT option (split when merged) */
       var SB=null;if(useFig&&!fewTextPage&&!gr.bg&&lastM[1]&&lastM[2]&&lastM[3]&&lastM[4]){try{SB=structBands(elsF,pc,lastM,mine,figs)}catch(e){console.warn("structBands",e)}}
       if(SB)figs=SB;else if(figs.length&&lastM[1]&&lastM[2]&&lastM[3]&&lastM[4]){try{figs=optFigPass(figs,lastM,mine,elsF)}catch(e){console.warn("optfig",e)}}
@@ -5421,6 +5431,11 @@ function structBands(elsF,pc,lastM,mine,figsIn){
   mine.forEach(function(z){if(isMk(z)||z.x<mx-2)return;var k=bandOf(z.base-0.3*z.fs);if(k>=0)chr[k]+=z.s.replace(/\s+/g,"").length});
   var ok=0;for(i=0;i<4;i++)if(cnt[i]>=10&&chr[i]<=45)ok++;
   if(ok<2)return null;
+  /* v3.9.9.x: tall fractions / roots such as (sqrt3+1)v^2 / 7sqrt2 pi R are drawn as small bars + radical strokes next to real text:
+     every option has text AND all drawn pieces are equation-sized -> these are maths options (optEqPass), not molecule drawings */
+  (function(){var C0=clus(E,5,2).filter(function(c){return c.x0>=mx-2&&bandOf((c.y0+c.y1)/2)>=0});
+    if(C0.length&&C0.every(function(c){return c.y1-c.y0<=2.4*fs&&c.x1-c.x0<=8*fs})&&chr.every(function(v){return v>=6})&&cnt.every(function(v){return v>0}))ok=-1})();
+  if(ok<0)return null;
   function clus(arr,gx,gy){
     var P=arr.map(function(_,k){return k});function f(x){while(P[x]!==x){P[x]=P[P[x]];x=P[x]}return x}
     for(i=0;i<arr.length;i++)for(j=i+1;j<arr.length;j++){var a=arr[i],b=arr[j];
@@ -5599,7 +5614,7 @@ function optEqPass(txt,pf,pfp,pfi,lastM,mine,bars,els,figs,pc,crop,p,mode){
     for(j=s+1;j<L.length;j++)if(/^\s*\(\s*[1-4]\s*\)/.test(L[j])){e=j;break}
     var optT=L.slice(s,e).join(" ");if(optT.indexOf("\u2039fig:")>=0)continue;
     /* rows of the previous (question) line start at the left margin: ignore them */
-    var rowsBad={};mine.forEach(function(z){if(z.base<lo||z.base>hi||Math.abs(z.base-m.base)<=0.5*fs)return;if(z.x<m.x+mw+1&&!isMk(z))rowsBad[Math.round(z.base)]=z.base});
+    var rowsBad={};mine.forEach(function(z){if(z.base<lo||z.base>hi||Math.abs(z.base-m.base)<=0.5*fs)return;if(z.x<m.x+Math.min(mw+1,0.4*mw+3)&&!isMk(z))rowsBad[Math.round(z.base)]=z.base});
     var skipRow=function(z){return Object.keys(rowsBad).some(function(k){return Math.abs(rowsBad[k]-z.base)<=0.5*fs})};
     var its=mine.filter(function(z){return z.base>=lo&&z.base<=hi&&z.x>=m.x+mw-1&&!isMk(z)&&!skipRow(z)});
     var bb=bars.filter(function(b){return b.y>=lo&&b.y<=hi&&b.x0>=m.x+mw-1&&!(Object.keys(rowsBad).some(function(k){return Math.abs(rowsBad[k]-b.y)<=0.5*fs}))});
@@ -5840,7 +5855,7 @@ function omDeFoot(out){
   gear.innerHTML="<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z'/><circle cx='12' cy='12' r='3'/></svg>";
   document.body.appendChild(gear);
   var ov=document.createElement("div");ov.id="thOv";ov.hidden=true;
-  ov.innerHTML="<div id='thBox'><div id='eqHold'></div><h3>Test theme</h3><p>Random (default) = student jab bhi test kholega, naya rang + naya design dikhega. Ya koi ek rang chunein (rang fix rahega). Design har bar badalta rahega.</p><div id='thGrid'></div>"
+  ov.innerHTML="<div id='thBox'><div id='eqHold'></div><div id='aiHold'><h3>Gemini AI (question review ke liye)</h3><p>Review karte waqt jo question tool ne sahi nahi likha, use box se select karke AI tick lagao aur Auto-fill dabao &mdash; Gemini picture dekhkar sirf us question ka text / option / LaTeX bhar dega. Free key: aistudio.google.com/apikey. Key sirf is device ke browser mein save hoti hai.</p><div class='thRow'><label for='aiKey'>Gemini API key</label><input id='aiKey' type='password' autocomplete='off' placeholder='AIza...'></div><div class='thRow'><label for='aiModel'>Model</label><input id='aiModel' placeholder='gemini-2.5-flash'></div><hr style='border:0;border-top:1px solid #dbe1ea;margin:16px 0'></div><h3>Test theme</h3><p>Random (default) = student jab bhi test kholega, naya rang + naya design dikhega. Ya koi ek rang chunein (rang fix rahega). Design har bar badalta rahega.</p><div id='thGrid'></div>"
    +"<div class='thRow'><label for='thCol'>Custom rang</label><input type='color' id='thCol' value='#1d4ed8'></div>"
    +"<div class='thRow'><label for='thOrg'>Coaching / naam</label><input id='thOrg' maxlength='60' placeholder='(optional) test ke upar dikhega'></div>"
    +"<div id='thPrev'>Preview<span>Start Test</span></div>"
@@ -5861,13 +5876,13 @@ function omDeFoot(out){
     var pv=document.getElementById("thPrev");pv.style.background="linear-gradient(135deg,"+t.a+" 0%,"+t.b+" 58%,"+t.c+" 100%)";pv.firstChild.nodeValue=(document.getElementById("thOrg").value||"Preview");
     pv.querySelector("span").style.background=t.p;
   }
-  function open(){cur=load();if(!cur.p)cur.p=resolve(cur).p;document.getElementById("thCol").value=resolve(cur).p;document.getElementById("thOrg").value=cur.org||"";draw();ov.hidden=false}
+  function open(){try{document.getElementById('aiKey').value=localStorage.getItem('om_gemini_key')||'';document.getElementById('aiModel').value=localStorage.getItem('om_gemini_model')||''}catch(e){}cur=load();if(!cur.p)cur.p=resolve(cur).p;document.getElementById("thCol").value=resolve(cur).p;document.getElementById("thOrg").value=cur.org||"";draw();ov.hidden=false}
   gear.onclick=open;
   document.getElementById("thClose").onclick=function(){ov.hidden=true};
   ov.addEventListener("click",function(e){if(e.target===ov)ov.hidden=true});
   document.getElementById("thCol").oninput=function(){cur.id="custom";cur.p=this.value;draw()};
   document.getElementById("thOrg").oninput=function(){cur.org=this.value;draw()};
-  document.getElementById("thSave").onclick=function(){
+  document.getElementById("thSave").onclick=function(){try{var _k=document.getElementById('aiKey').value.trim(),_m=document.getElementById('aiModel').value.trim();localStorage.setItem('om_gemini_key',_k);localStorage.setItem('om_gemini_model',_m)}catch(e){}
     cur.org=document.getElementById("thOrg").value;
     try{localStorage.setItem(KEY,JSON.stringify(cur))}catch(e){}
     ov.hidden=true;var s=document.getElementById("st");if(s)s.textContent="Theme save ho gaya ("+(cur.id==="random"?"Random":cur.id==="custom"?"Custom":resolve(cur).n)+"). Ab jo test generate hoga usme ye lagega (Random = har baar khulne par naya).";
@@ -6618,6 +6633,7 @@ function omDeFoot(out){
       if(x[0]==="sol"){mfStep("s");return}if(x[0]==="qst"){mfStep("q");return}TX.tg=x[0];drawTg()})});
     var r2=row();
     [["text","Text"],["img","Img"],["fig","vSVG","v"],["fig","tSVG","t"]].forEach(function(x){tick(r2,x[1],x[0]===TX.kind&&(x[0]!=="fig"||x[2]===TX.sv),function(){TX.kind=x[0];if(x[2])TX.sv=x[2];drawTg()})});
+    tick(r2,"AI",!!TX.ai,function(){TX.ai=!TX.ai;try{localStorage.setItem('om_ai_on',TX.ai?'1':'')}catch(e){}drawTg();if(TX.ai&&!aiKey())say('AI ke liye pehle \u2699 Settings mein Gemini API key daalo.',true);else say(TX.ai?'AI ON: box select karo, target chuno, Auto-fill dabao \u2014 Gemini picture se text / LaTeX bharega.':'AI OFF.')});
     var nv=document.createElement("div");nv.style.cssText="display:flex;flex-direction:column;gap:4px;align-items:flex-end;margin-left:auto";
     function navRow(lab,items){var d=document.createElement("div");d.style.cssText="display:flex;gap:6px;align-items:center";
       var l=document.createElement("b");l.textContent=lab;l.style.cssText="font-size:11px;color:#1d4ed8;min-width:34px;text-align:right;white-space:nowrap";d.appendChild(l);
@@ -6787,12 +6803,48 @@ function omDeFoot(out){
     var cur=await svgSel();if(cur){L.push(cur);try{var _s0=MF.sel,_d0=await mfDoc(MF.src),_p0=await _d0.getPage(MF.page),_v0=_p0.getViewport({scale:1});NOM.push({w:(_s0.x1-_s0.x0)*_v0.width,h:(_s0.y1-_s0.y0)*_v0.height})}catch(e){NOM.push(null)}}
     P.forEach(function(p){p.cv.width=p.cv.height=0});MF.parts=[];
     return L.length?stackSvgs(L,NOM):null}
+  /* ---- Gemini AI fill: the boxed area is sent as a picture, only the CURRENT question's boxes are filled ---- */
+  try{TX.ai=!!localStorage.getItem('om_ai_on')}catch(e){}
+  function aiKey(){try{return (localStorage.getItem('om_gemini_key')||'').trim()}catch(e){return ''}}
+  var AIRULE="Rules: write maths as LaTeX inside single dollar signs like $\\frac{a}{b}$, $v^{2}$, $\\sqrt{3}$, $\\vec{A}$, $\\hat{i}$, $\\theta$, $\\pi$, $10^{-3}$, $\\mathrm{m\\,s^{-1}}$ (degree: $^{\\circ}$). Chemical formulas: $\\mathrm{H_2SO_4}$, reactions with $\\rightarrow$ or $\\rightleftharpoons$. Copy every word, number, sign and unit EXACTLY as printed in the picture (do not solve, do not correct, do not translate). Do not describe diagrams; skip the figure itself. No markdown, no question number, no option labels like (1).";
+  async function aiCall(b64,prompt,json){
+    var key=aiKey();if(!key)throw new Error("Pehle ⚙ Settings mein Gemini API key daalo (Save dabao).");
+    var model=(localStorage.getItem('om_gemini_model')||'').trim()||'gemini-2.5-flash';
+    var body={contents:[{parts:[{text:prompt},{inline_data:{mime_type:"image/jpeg",data:b64}}]}],generationConfig:{temperature:0}};
+    if(json)body.generationConfig.responseMimeType="application/json";
+    var r=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model)+":generateContent?key="+encodeURIComponent(key),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+    var j=await r.json().catch(function(){return {}});
+    if(!r.ok)throw new Error((j.error&&j.error.message)||("Gemini error "+r.status));
+    var t=((j.candidates||[])[0]||{}).content;t=t&&t.parts?t.parts.map(function(x){return x.text||""}).join(""):"";
+    if(!t.trim())throw new Error("Gemini ne kuch nahi likha (area saaf select karo).");return t}
+  function aiClean(t){return String(t||"").replace(/^```[a-z]*\s*|\s*```$/g,"").replace(/\\\(|\\\)/g,"$").replace(/\\\[|\\\]/g,"$$").trim()}
+  async function takeAI(){
+    if(!aiKey()){say("AI tick ON hai par Gemini key nahi hai — ⚙ Settings mein key daalo.",true);return}
+    var b64=await imgSel();if(!b64){say("Area select karo (box drag).",true);return}
+    var isQ=MF.step==="q",tg=TX.tg;
+    say("Gemini padh raha hai ...");
+    try{
+      if(isQ&&tg==="all"){
+        var raw=await aiCall(b64,"This picture is ONE NEET/JEE question with its four options. Return ONLY JSON: {\"q\":\"question text\",\"o1\":\"\",\"o2\":\"\",\"o3\":\"\",\"o4\":\"\"}. If an option is only a diagram/graph leave it empty string. "+AIRULE,true);
+        var o;try{o=JSON.parse(aiClean(raw))}catch(e){throw new Error("Gemini ka jawab JSON nahi tha, dobara try karo.")}
+        var k;$("mfTxQ").value=aiClean(o.q);for(k=1;k<=4;k++){var v=aiClean(o["o"+k]);if(v||!/‹fig:/.test($("mfTxO"+k).value))$("mfTxO"+k).value=v}
+        say("AI ne Question + options bhar diye. Preview check karo, phir Save text dabao.")
+      }else{
+        var what=!isQ?"the full solution (steps and final answer) of this question":tg==="q"?"only the QUESTION statement (not the options)":"only the text of OPTION "+tg+" (without its label)";
+        var txt=aiClean(await aiCall(b64,"This picture contains "+what+". Return ONLY that text. "+AIRULE,false));
+        txt=txt.replace(/^\s*(?:Q\.?\s*)?\d{1,3}\s*[.)]\s*/i,"");
+        var el=(!isQ||tg==="q")?$("mfTxQ"):$("mfTxO"+tg);if(!el)throw new Error("target nahi mila");
+        if(isQ&&tg!=="q")txt=txt.replace(/^\(?\s*[1-4A-Da-d]\s*[).]\s*/,"").replace(/\s*\n+\s*/g," ");
+        el.value=txt;say("AI ne "+(!isQ?"solution":tg==="q"?"question":"option "+tg)+" bhar diya. Preview check karo, phir Save text dabao.")}
+      MF.sel=null;mfSelDraw();pruneFigs();pv2()
+    }catch(e){say("AI nahi chala: "+e.message,true)}}
   async function take(){
     if($("mfTwo").checked&&MF.parts.length&&!MF.sel){say("Crop 2 abhi select nahi hua \u2014 dusre column/page par jaakar select karo, phir yahi button dabao.",true);return}
     if(!MF.sel){say("Pehle upar PDF page par box drag karke area select karo.",true);return}
     if($("mfTwo").checked&&!MF.parts.length){await mfAdd();return}
     var _two2=!!($("mfTwo").checked&&MF.parts.length);
     try{
+      if(TX.ai&&(TX.tg==="all"||TX.kind==="text")){await takeAI();return}
       if(TX.tg==="all"){await takeAll();return}
       if(TX.kind==="fig"||TX.kind==="img"){
         var autoT=(MF.step==="q")?await autoOpt():null;var _rcs=null;if(_two2){try{_rcs=[];var _rg=MF.parts.map(function(p){return p.reg}).concat([mfReg()]);for(var _q=0;_q<_rg.length;_q++){var _r=_rg[_q],_dd=await mfDoc(_r.src),_pp=await _dd.getPage(_r.page),_vv=_pp.getViewport({scale:1});_rcs.push({p:_r.page-1,x0:_r.x0*_vv.width,y0:_r.y0*_vv.height,x1:_r.x1*_vv.width,y1:_r.y1*_vv.height})}}catch(e){_rcs=null}}
