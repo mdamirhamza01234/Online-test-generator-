@@ -6760,7 +6760,8 @@ function omDeFoot(out){
   /* v29-24: "All opt img/SVG to text" tick on the right of the ANSWER heading (question step only) */
   function hasOptFig(){try{for(var k=0;k<TX.figs.length;k++){if(/^mfTxO[1-4]$/.test(figWhere(k)))return true}}catch(e){}return false}
   function pvBox(lab,col,html){var tk=(lab==="Answer"&&MF.step==="q"&&hasOptFig())?'<label style="display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;letter-spacing:0;text-transform:none;color:#1d4ed8;cursor:pointer;white-space:nowrap"><input type="checkbox" id="mfAllTx" style="width:15px;height:15px;margin:0;flex:none;accent-color:#1d4ed8">All opt img/SVG to text</label>':"";
-    return '<div style="margin-top:10px;padding-top:8px;border-top:1px dashed #9fb0c8"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px"><span style="font-size:12px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:'+col+'">'+lab+'</span>'+tk+'</div>'+html+'</div>'}
+    var sol=/^solution/i.test(lab),op=!!window.__pvSolOpen,arr=sol?'<button type="button" aria-label="Show or hide solution" onclick="window.__pvSolOpen=!window.__pvSolOpen;var o=window.__pvSolOpen,c=this.closest(\'[data-pvb]\').querySelector(\'.pvc\');c.style.display=o?\'\':\'none\';this.firstChild.style.transform=o?\'rotate(180deg)\':\'none\'" style="margin-left:auto;padding:2px 8px;background:#fff;border:1px solid #9fb0c8;border-radius:7px;color:#1d4ed8;display:inline-flex;align-items:center"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;transition:transform .15s;transform:'+(op?'rotate(180deg)':'none')+'"><path d="m6 9 6 6 6-6"/></svg></button>':"";
+    return '<div data-pvb="1" style="margin-top:10px;padding-top:8px;border-top:1px dashed #9fb0c8"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px"><span style="font-size:12px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:'+col+'">'+lab+'</span>'+tk+arr+'</div><div class="pvc"'+(sol&&!op?' style="display:none"':'')+'>'+html+'</div></div>'}
   function qNum(html){var n=MF.n||1;return '<div style="display:flex;gap:8px;align-items:flex-start"><b style="flex:none;min-width:34px;text-align:center;background:#1d4ed8;color:#fff;border-radius:8px;padding:3px 8px;font-size:15px">Q'+n+'</b><div style="flex:1;min-width:0">'+html+'</div></div>'}
   var _dirty=false,_ct=0;function pv2(){_dirty=true;clearTimeout(_ct);_ct=setTimeout(function(){try{window.__txCommit()}catch(e){console.warn("txCommit",e)}},1200);figAct();var live,i=(MF.n||1)-1;
     try{live=rmG(compose(),TX.figs)}catch(e){live=compose().replace(/</g,"&lt;")}
@@ -7557,7 +7558,7 @@ function solBest(pages,cols,from,after){
     dr.innerHTML='<div class="hmh"><b>\uD83D\uDCDA Mock History</b><button type="button" id="hmX" aria-label="Close">\u2715</button></div><button type="button" id="hmNew">\uFF0B Naya mock shuru karo</button><div id="hmList"></div><div class="hmf" id="hmFoot"></div>';
     document.body.appendChild(b);document.body.appendChild(ov);document.body.appendChild(dr);
     function p2(n){return n<10?"0"+n:""+n}
-    function dt(t){var d=new Date(t);return d.getDate()+"/"+(d.getMonth()+1)+" "+p2(d.getHours())+":"+p2(d.getMinutes())}
+    function dt(t){var d=new Date(t),h=d.getHours();return d.getDate()+"/"+(d.getMonth()+1)+" "+(h%12||12)+":"+p2(d.getMinutes())+" "+(h<12?"am":"pm")}
     function close(){ov.hidden=true;dr.hidden=true}
     async function render(){
       var L=g("hmList"),list=[];try{list=await hAll()}catch(e){}
