@@ -5545,6 +5545,25 @@ function radLike(q,fs){var w=q.x1-q.x0,h=q.y1-q.y0;return !q.img&&h>=0.5*fs&&h<=
 var NOSQ_OK=/\\sqrt|\\(?:x?(?:long)?(?:left|right)(?:leftright)?arrow|to\b)|\\leftrightarrow|\\vec|\\hat|\\overrightarrow|\\overline|\\bar|\\dot|\\tilde|\\underline/;
 function optTouch(q,its,fs){
   return its.some(function(z){return z.x<=q.x1+1.2*fs&&z.x+z.w>=q.x0-1.2*fs&&z.base-1.1*z.fs<=q.y1+0.6*fs&&z.base+0.5*z.fs>=q.y0-0.6*fs})}
+/* auto: as soon as processing is done and a Gemini key is saved, send every "turned into picture" option to Gemini and put its LaTeX in place */
+(function(){var busy=false;
+  setInterval(async function(){
+    try{if(busy||typeof R==="undefined"||!R||!R.n||window.__ocrR===R)return;
+      var AI=window.OM_AI;if(!AI||!AI.key())return;
+      var L=optPicList();if(!L.length)return;
+      busy=true;window.__ocrR=R;var done=0,ok=0,tot=L.length,RR=R;
+      function upd(fin){window.__ocrStat=fin?("AI ne "+ok+"/"+tot+" picture ko LaTeX mein likha"+(ok<tot?" (baaki ke liye eye icon dabake dobara AI OCR karo)":"")+"."):("AI OCR chal raha hai ("+done+"/"+tot+") ...");try{verShow()}catch(e){}}
+      upd(false);
+      await Promise.all(L.map(async function(it){
+        try{var pb=picB64(it.img);if(!pb)throw 0;var t="";
+          await AI.stream(pb.b64,"This picture is ONLY the text of one multiple-choice option (without its label). Return ONLY that text. "+AI.rule,function(x){t=x},pb.mime,true);
+          t=AI.clean(t).replace(/\s*\n+\s*/g," ").replace(/^\(?\s*[1-4A-Da-d]\s*[).]\s*/,"").trim();
+          if(t&&RR===R){var q=String(R.q[it.q-1]||""),re=new RegExp("(^|\\n)\\(\\s*"+it.n+"\\s*\\)\\s*‹fig:"+it.k+"›");
+            if(re.test(q)){R.q[it.q-1]=q.replace(re,function(m,a){return a+"("+it.n+") "+t});ok++}}}
+        catch(e){}
+        done++;upd(false)}));
+      upd(true);try{pv()}catch(e){}
+    }catch(e){}busy=false},2000)})();
 /* v3.9.9.x: the options that Auto-verify turned into pictures: look at them + send to Gemini (OCR) */
 function optPicList(){
   var L=[],reg=window.OPTPICS||[];if(!reg.length||typeof R==="undefined"||!R||!R.qf)return L;
@@ -5590,6 +5609,7 @@ function verShow(){
   if(!T){txt="Auto-verify: OFF \u2014 KaTeX equation file upload nahi hui.";ok=false}
   else if(!T.verify){txt="Auto-verify: OFF \u2014 purani KaTeX file (v2) hai. KaTeX-equation-file-v3 upload karo.";ok=false}
   else{var n=(T.stats.vOk||0)+(T.stats.vBad||0);txt="Auto-verify: "+n+" option(s) checked, "+(T.stats.vBad||0)+" turned into pictures."+(n?"":" (is PDF ke options mein koi drawn line/root nahi mila, isliye check ki zaroorat nahi padi)")}
+  if(window.__ocrStat)txt+=" "+window.__ocrStat;
   e.textContent=txt;e.style.background=ok?"#eef7f1":"#fdecea";e.style.color=ok?"#14532d":"#7a1d14";
   try{var nl=optPicList().length;if(nl){var bt=document.createElement("button");bt.type="button";bt.title="Pictures dekho / AI OCR";bt.style.cssText="margin-left:8px;padding:2px 8px;background:#fff;color:#1a56b0;vertical-align:middle";bt.innerHTML='<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>';bt.onclick=openOptPics;e.appendChild(bt)}}catch(x){}
   return txt}
