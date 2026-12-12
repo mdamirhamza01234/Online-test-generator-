@@ -3119,8 +3119,24 @@ var _mfSU3=mfStickyUpd;mfStickyUpd=function(){_mfSU3();try{var _h=$("mfCropHead"
 try{mfStickyUpd()}catch(e){}
 function mfStepQ(d){if(!R||!MF.n)return;var to=MF.n+d;if(to<1||to>R.n)return;mfClearParts();mfOpen(to,MF.step);mfMsg("")}
 $("mfSPrev").onclick=function(){mfStepQ(-1)};$("mfSNext").onclick=function(){mfStepQ(1)};
-function mfDelQ(){
-  if(!R||!MF.n)return;var d=MF.n,oldN=R.n;
+/* v3.9.9.x: condensed structural formula drawn as  H3C-CH-CH-CH3 / "| |" / "OH Br"  ->  KaTeX array (one column per atom and per bond) */
+function structArr(t){
+  t=String(t==null?"":t);if(t.indexOf("\n")<0)return t;
+  var ls=t.split("\n"),out=[],BAR=/^[\s|∣│¦!ǀlI‖]+$/;
+  function el(a){a=a.replace(/\s+/g,"");if(!/^[A-Z][A-Za-z0-9()]*$/.test(a))return null;
+    return a.replace(/([A-Za-z]+)|(\d+)|([()])/g,function(m,w,d,pr){return w?"\\text{"+w+"}":d?"_{"+d+"}":pr})}
+  for(var i=0;i<ls.length;i++){
+    var L0=ls[i],L1=ls[i+1],L2=ls[i+2],done=false;
+    if(L1!==undefined&&L2!==undefined&&/[−–-]/.test(L0)&&BAR.test(L1)&&/[|∣│¦!ǀlI‖]/.test(L1)&&/^[\sA-Za-z0-9()]+$/.test(L2)&&L2.trim()&&!/[$\\]/.test(L0+L2)){
+      var atoms=L0.trim().split(/\s*[−–-]\s*/).filter(function(x){return x}),lab=L2.trim().split(/\s+/),bars=(L1.match(/[|∣│¦!ǀlI‖]/g)||[]).length,ea=atoms.map(el);
+      if(atoms.length>=3&&ea.every(function(x){return x})&&bars===lab.length&&bars===atoms.length-2&&lab.every(function(x){return el(x)})){
+        var n=atoms.length,cols=2*n-1,r1=[],r2=[],r3=[];
+        for(var j=0;j<n;j++){r1.push(ea[j]);r2.push(j>=1&&j<=n-2?"\\vert{}":"");r3.push(j>=1&&j<=n-2?el(lab[j-1]):"");if(j<n-1){r1.push("-");r2.push("");r3.push("")}}
+        out.push("$\\begin{array}{"+new Array(cols+1).join("c")+"} "+r1.join(" & ")+" \\\\ "+r2.join(" & ")+" \\\\ "+r3.join(" & ")+" \\end{array}$");i+=2;done=true}}
+    if(!done)out.push(L0)}
+  return out.join("\n")}
+function mfDelQ(dd){
+  if(!R||!MF.n)return;var d=(typeof dd==="number"&&dd>=1)?dd:MF.n,oldN=R.n;if(d>oldN){mfMsg("Q"+d+" nahi hai \u2014 1 se "+oldN+" ke beech likho.",true);return}
   if(oldN<=1){mfMsg("The last remaining question cannot be deleted.",true);return}
   if(!confirm("Delete Q"+d+"?\nEvery later question moves up by one (old Q"+(d+1)+" becomes Q"+d+"). This cannot be undone."))return;
   var i=d-1,sh=function(x){return x>d?x-1:x};
@@ -3148,7 +3164,17 @@ function mfDelQ(){
   try{jeeSync()}catch(e){}try{$("pn").value=Math.min(d,R.n);pv()}catch(e){}
   try{barSoon()}catch(e){}
 }
-$("mfDel").onclick=mfDelQ;
+/* trash button works like "Jump to Q": type the question number, then Delete */
+$("mfDel").onclick=function(){
+  var old=$("mfDelRow");if(old){old.remove();return}
+  if(!R||!MF.n)return;
+  var r=document.createElement("div");r.id="mfDelRow";r.style.cssText="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0;padding:8px;border:1px solid #b42318;border-radius:10px;background:#fff6f5";
+  r.innerHTML='<b style="font-size:14px;color:#b42318">Delete Q</b><input type="number" id="mfDelN" min="1" inputmode="numeric" style="width:90px" aria-label="Question number to delete"><button type="button" id="mfDelGo" style="background:#b42318;color:#fff;border-color:#b42318">Delete</button><button type="button" class="sec" id="mfDelX">Cancel</button>';
+  var anchor=$("mfSRow");anchor.parentNode.insertBefore(r,anchor.nextSibling);
+  var inp=$("mfDelN");inp.value=MF.n;inp.max=R.n;try{inp.focus();inp.select()}catch(e){}
+  $("mfDelX").onclick=function(){r.remove()};
+  function go(){var v=parseInt(inp.value,10);if(isNaN(v)||v<1||v>R.n){mfMsg("Question number likho (1-"+R.n+").",true);return}r.remove();mfDelQ(v)}
+  $("mfDelGo").onclick=go;inp.addEventListener("keydown",function(e){if(e.key==="Enter")go()})};
 mfStickyUpd();
 
 
@@ -7017,7 +7043,7 @@ function omDeFoot(out){
   /* ---- Gemini AI fill: the boxed area is sent as a picture, only the CURRENT question's boxes are filled ---- */
   try{TX.ai=!!localStorage.getItem('om_ai_on')}catch(e){}
   function aiKey(){try{return (localStorage.getItem('om_gemini_key')||'').trim()}catch(e){return ''}}
-  var AIRULE="You are an expert OCR for Indian NEET/JEE physics, chemistry and maths papers. Read the picture CAREFULLY, word by word and symbol by symbol, and do not skip anything. Rules: write ALL maths as LaTeX inside single dollar signs. A letter with an arrow or bar drawn above it is a VECTOR: write $\\vec{A}$, $\\vec{R}$, $\\vec{v}$ (never plain A). A hat means $\\hat{i}$. Magnitude bars: $|\\vec{A}|$, $|\\vec{A}+\\vec{B}|$, $|\\vec{R}|=6$. Equations stay complete, e.g. $\\vec{R}=\\vec{A}+\\vec{B}$. Other examples: $\\frac{a}{b}$, $v^{2}$, $\\sqrt{3}$, $\\theta$, $\\pi$, $10^{-3}$, $\\mathrm{m\\,s^{-1}}$, degrees $135^{\\circ}$, subscripts $v_{1}$. Chemical formulas: $\\mathrm{H_2SO_4}$, reactions with $\\rightarrow$ or $\\rightleftharpoons$. NEVER put ordinary words (and, is, then, respectively ...) inside dollar signs - close the $ before the word and reopen after it. Units with their number go in ONE math span with the exponent kept: $2\\,\\mathrm{m\\,s^{-2}}$, $5\\,\\mathrm{kg}$, ($g=10\\,\\mathrm{m\\,s^{-2}}$). Plain words stay outside the dollar signs. Small superscripts/subscripts such as the -2 in m s^-2 are easy to miss: look for them. Copy every word, number, sign and unit EXACTLY as printed (do not solve, correct or translate; keep Hindi as is). Skip the diagram itself. No markdown, no question number, no option labels like (1).";
+  var AIRULE="You are an expert OCR for Indian NEET/JEE physics, chemistry and maths papers. Read the picture CAREFULLY, word by word and symbol by symbol, and do not skip anything. Rules: For a condensed structural formula whose branches hang above/below a chain with vertical bonds (for example H3C-CH-CH-CH3 with OH under the first CH and Br under the second), write ONE KaTeX array, one column per atom and per bond, the vertical bond as \\vert{} in the row under (or above) that atom and the branch atom in the next row: $\\begin{array}{ccccccc} \\text{H}_3\\text{C} & - & \\text{CH} & - & \\text{CH} & - & \\text{CH}_3 \\\\ & & \\vert{} & & \\vert{} & & \\\\ & & \\text{OH} & & \\text{Br} & & \\end{array}$ . Never use chemfig/tikz and never skip such a structure. write ALL maths as LaTeX inside single dollar signs. A letter with an arrow or bar drawn above it is a VECTOR: write $\\vec{A}$, $\\vec{R}$, $\\vec{v}$ (never plain A). A hat means $\\hat{i}$. Magnitude bars: $|\\vec{A}|$, $|\\vec{A}+\\vec{B}|$, $|\\vec{R}|=6$. Equations stay complete, e.g. $\\vec{R}=\\vec{A}+\\vec{B}$. Other examples: $\\frac{a}{b}$, $v^{2}$, $\\sqrt{3}$, $\\theta$, $\\pi$, $10^{-3}$, $\\mathrm{m\\,s^{-1}}$, degrees $135^{\\circ}$, subscripts $v_{1}$. Chemical formulas: $\\mathrm{H_2SO_4}$, reactions with $\\rightarrow$ or $\\rightleftharpoons$. NEVER put ordinary words (and, is, then, respectively ...) inside dollar signs - close the $ before the word and reopen after it. Units with their number go in ONE math span with the exponent kept: $2\\,\\mathrm{m\\,s^{-2}}$, $5\\,\\mathrm{kg}$, ($g=10\\,\\mathrm{m\\,s^{-2}}$). Plain words stay outside the dollar signs. Small superscripts/subscripts such as the -2 in m s^-2 are easy to miss: look for them. Copy every word, number, sign and unit EXACTLY as printed (do not solve, correct or translate; keep Hindi as is). Skip the diagram itself. No markdown, no question number, no option labels like (1).";
   var AIMODEL="gemini-2.5-flash";
   /* streaming call: onText(fullTextSoFar) is called on every chunk, so the boxes fill live */
   async function aiStream(b64,prompt,onText,mime,fast){
@@ -7057,7 +7083,7 @@ function omDeFoot(out){
     toks.forEach(function(t){if(isW(t)){flush();out.push(t)}else cur+=t});flush();
     return out.join(" ").replace(/\s+([,.;:])/g,"$1").replace(/\s{2,}/g," ").trim()}
   function aiClean(t){t=String(t||"").replace(/```[a-z]*/g,"").replace(/\\\(|\\\)/g,"$").replace(/\\\[|\\\]/g,"$").trim();
-    try{t=t.replace(/\$([^$\n]+)\$/g,aiSpan)}catch(e){}return t}
+    try{t=t.replace(/\$([^$\n]+)\$/g,function(m,x){return /\\begin\{array\}/.test(x)?m:aiSpan(m,x)})}catch(e){}try{t=structArr(t)}catch(e){}return t}
   function aiParts(t){var o={q:"",o:["","","",""]},m=/\[\[(Q|1|2|3|4)\]\]/g,x,last=null,pos=0;
     function put(k,v){v=aiClean(v);if(k==="Q")o.q=v;else o.o[+k-1]=v.replace(/\s*\n+\s*/g," ")}
     while((x=m.exec(t))){if(last!==null)put(last,t.slice(pos,x.index));last=x[1];pos=m.lastIndex}
@@ -7340,6 +7366,7 @@ function omDeFoot(out){
       dn++;msg("AI chal raha hai ... ("+dn+"/"+np+" gap)")}));
     $("hlAI").disabled=false;refresh();msg("AI ne "+got+"/"+tot+" question bhar diye. Diagram AI ne crop kiye hain \u2014 Manual Fix mein ek baar check kar lo.",got<tot)}
   $("hlAI").onclick=function(){doAI().catch(function(e){$("hlAI").disabled=false;msg("Nahi hua: "+e.message,true)})};
+  var stR=null;setInterval(function(){try{if(typeof R==="undefined"||!R||!R.n||stR===R)return;stR=R;var ch=0;for(var i=0;i<R.n;i++){var a=structArr(R.q[i]),b=structArr(R.s[i]);if(a!==R.q[i]){R.q[i]=a;ch++}if(b!==R.s[i]){R.s[i]=b;ch++}}if(ch){try{pv()}catch(e){}}}catch(e){}},2500);
   /* after processing: if question numbers were not found, split them out of the previous question automatically */
   var autoR=null;setInterval(function(){try{if(typeof R==="undefined"||!R||!R.n||autoR===R)return;if(!runs().length)return;autoR=R;doSplit();$("hlRow").open=true}catch(e){}},2500);
   $("hlRow").addEventListener("toggle",list);setInterval(list,3000);list();
