@@ -7174,9 +7174,28 @@ function omDeFoot(out){
   function refresh(){try{mfStickyUpd()}catch(e){}try{mfFill()}catch(e){}try{pv()}catch(e){}try{mfUI()}catch(e){}list()}
   function drop(n){var k=HOLES.indexOf(n);if(k>=0)HOLES.splice(k,1)}
   /* ---- 1) split the question before the gap ---- */
-  function chunksOf(t){var ls=String(t||"").split("\n"),c=[],cur=[];
-    ls.forEach(function(l){cur.push(l);if(/^\s*\(\s*4\s*\)/.test(l)||/\(\s*3\s*\).*\(\s*4\s*\)/.test(l)||(/\(\s*1\s*\)/.test(l)&&/\(\s*4\s*\)/.test(l))){c.push(cur.join("\n"));cur=[]}});
+  function tailCut(rest){ /* option 4 text may be followed (same line) by the next question: cut where a new sentence starts outside $...$ */
+    var re=/([.$?)]|°)\s+(?=[A-Z][a-z]+\s+[a-z]{2,})/g,m;
+    while((m=re.exec(rest))){var before=rest.slice(0,m.index),d=(before.match(/\$/g)||[]).length,ok=(m[1]==="$")?(d%2===1):(d%2===0);
+      if(ok&&before.trim().length>0)return m.index+m[0].length}
+    return -1}
+  function chunksOf(t){
+    t=String(t||"").replace(/[^\n]*?Questions from Cumulative Syllabus[^\n]*?Test\s*\.\s*/g,"\n");
+    var ls=t.split("\n"),c=[],cur=[];
+    ls.forEach(function(l){
+      var end=/^\s*\(\s*4\s*\)/.test(l)||/\(\s*3\s*\).*\(\s*4\s*\)/.test(l)||(/\(\s*1\s*\)/.test(l)&&/\(\s*4\s*\)/.test(l));
+      if(!end){cur.push(l);return}
+      var mm=null,re=/\(\s*4\s*\)/g,x;while((x=re.exec(l)))mm=x;
+      var rest=l.slice(mm.index+mm[0].length),cut=tailCut(rest),head=l,tail="";
+      if(cut>0){head=l.slice(0,mm.index+mm[0].length+cut).replace(/\s*\.?\s*$/,"");tail=rest.slice(cut)}
+      cur.push(head);c.push(cur.join("\n"));cur=tail.trim()?[tail]:[]});
     if(cur.join("").trim())c.push(cur.join("\n"));return c}
+  /* a chunk that talks about a figure but has none, takes the figure token of a neighbour that does not talk about one */
+  function fixFigs(ch){var TK=/‹fig:\d+›/g,FG=/\b(figure|graph|diagram|circuit|shown|arrangement)\b/i;
+    for(var i=0;i<ch.length;i++){if(!FG.test(ch[i])||TK.test(ch[i])){TK.lastIndex=0;continue}TK.lastIndex=0;
+      ch.map(function(_,j){return j}).filter(function(j){return j!==i}).sort(function(x,y){return Math.abs(x-i)-Math.abs(y-i)}).some(function(j){if(j<0||j>=ch.length)return false;var m=ch[j].match(/‹fig:\d+›/g);if(!m||FG.test(ch[j].replace(/‹fig:\d+›/g,"")))return false;
+        var tk=m[0];ch[j]=ch[j].replace(tk,"").replace(/\n{3,}/g,"\n\n");var ls=ch[i].split("\n"),k=ls.findIndex(function(l){return /^\s*\(\s*1\s*\)/.test(l)});if(k<0)k=ls.length;ls.splice(k,0,tk);ch[i]=ls.join("\n");return true})}
+    return ch}
   function takeFigs(txt,figs,pos){var map={},nf=[],np=[];
     var t=txt.replace(/‹fig:(\d+)›/g,function(m,k){k=+k;if(!(k in map)){map[k]=nf.length;nf.push(figs[k]);np.push(pos&&pos[k]!==undefined?pos[k]:null)}return "‹fig:"+map[k]+"›"});
     return {t:t,f:nf,p:np}}
@@ -7188,7 +7207,7 @@ function omDeFoot(out){
       if(ch.length<2){notes.push("Q"+(a-1)+" mein extra question nahi mila (Q"+a+(b>a?"–Q"+b:"")+")");return}
       var figs=R.qf[hi]||[],pos=(R.qfp&&R.qfp[hi])||[];
       while(ch.length>need){var l=ch.pop();ch[ch.length-1]+="\n"+l}
-      var parts=ch.map(function(c,i){c=c.replace(/^\s*\d{1,3}\s*[.)]\s*/,"");return takeFigs(c.trim(),figs,pos)});
+      fixFigs(ch);var parts=ch.map(function(c,i){c=c.replace(/^[\s,.;]+/,"").replace(/^\s*\d{1,3}\s*[.)]\s*/,"");return takeFigs(c.trim(),figs,pos)});
       parts.forEach(function(pt,i){var qi=hi+i;R.q[qi]=pt.t;R.qf[qi]=pt.f;if(R.qfp)R.qfp[qi]=pt.p;if(i>0){drop(a+i-1);done++}});
       if(parts.length<need)notes.push("Q"+(a+parts.length-1)+"–Q"+b+" ke liye text kam pada (AI wala option try karo)")});
     refresh();msg(done+" question pichle question se nikal ke bhar diye."+(notes.length?" "+notes.join("; ")+".":"")+" Ek baar dekh lo (Manual Fix mein).",!done)}
@@ -7232,6 +7251,8 @@ function omDeFoot(out){
       dn++;msg("AI chal raha hai ... ("+dn+"/"+np+" gap)")}));
     $("hlAI").disabled=false;refresh();msg("AI ne "+got+"/"+tot+" question bhar diye. Diagram AI ne crop kiye hain \u2014 Manual Fix mein ek baar check kar lo.",got<tot)}
   $("hlAI").onclick=function(){doAI().catch(function(e){$("hlAI").disabled=false;msg("Nahi hua: "+e.message,true)})};
+  /* after processing: if question numbers were not found, split them out of the previous question automatically */
+  var autoR=null;setInterval(function(){try{if(typeof R==="undefined"||!R||!R.n||autoR===R)return;if(!runs().length)return;autoR=R;doSplit();$("hlRow").open=true}catch(e){}},2500);
   $("hlRow").addEventListener("toggle",list);setInterval(list,3000);list();
 })();
 </script>
