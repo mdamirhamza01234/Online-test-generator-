@@ -841,12 +841,15 @@ function later(l,a){return l.p>a.p||(l.p===a.p&&(l.c>a.c||(l.c===a.c&&l.top>a.to
 /* v3.9.7-5: a heading such as \"PHYSICS (Q 1-45) Solutions\" that is cut by the column gutter leaves a lone \"Solutions\" as the first line of the right column: that is a piece of a section heading, not the end of the questions */
 function splitHead(pg,c,l){if(!pg||c<1)return false;if(pg.cl[c].some(function(z){return z!==l&&z.top<l.top-2}))return false;for(var k=0;k<c;k++)if(pg.cl[k].some(function(o){return o!==l&&o.text&&!o.instr&&Math.abs(o.top-l.top)<5}))return true;return false}
 function seq(pages,cols,s,after){
-  var cnt=[[{},{}],[{},{}]],mx=[[null,null],[null,null]],p,c,q;var PM={};
+  var cnt=[[{},{}],[{},{}]],mx=[[null,null],[null,null]],p,c,q;var PM={};var PMall={};
   for(p=s;p<pages.length;p++)for(c=0;c<cols;c++)pages[p].cl[c].forEach(function(l){
     if(l.instr||l.stop)return;
     var m=mkExec(l.text);
-    if(m&&+m[1]<=500){var k=Math.round(l.x/3);cnt[c][p%2][k]=(cnt[c][p%2][k]||0)+1;var pk0=p+"_"+c;PM[pk0]=PM[pk0]||{};PM[pk0][k]=(PM[pk0][k]||0)+1}
+    if(m&&+m[1]<=500){var k=Math.round(l.x/3),pk0=p+"_"+c;(PMall[pk0]=PMall[pk0]||[]).push({k:k,c:c,p:p})}
   });
+  /* v3.9.9.x: question numbers are the LEFT-most markers of a column; an indented list "1. 2. 3. ... 8." inside an option (more of them than real numbers on that page) must not become the margin */
+  Object.keys(PMall).forEach(function(pk0){var L=PMall[pk0],mn=1e9;L.forEach(function(z){if(z.k<mn)mn=z.k});
+    L.forEach(function(z){if(z.k>mn+4)return;cnt[z.c][z.p%2][z.k]=(cnt[z.c][z.p%2][z.k]||0)+1;PM[pk0]=PM[pk0]||{};PM[pk0][z.k]=(PM[pk0][z.k]||0)+1})});
   for(c=0;c<cols;c++)for(q=0;q<2;q++){var b=-1,bk=null;for(var k in cnt[c][q])if(cnt[c][q][k]>b){b=cnt[c][q][k];bk=+k}mx[c][q]=bk==null?null:bk*3}
   var exp=1,base=0,m=[],last=-1,seg=[],holes=[];
   var ended=false,DEF=[];function flush(){var again=true;while(again){again=false;for(var i=0;i<DEF.length;i++){var d=DEF[i];if(+d.mm[1]-OFF===exp-base){m.push({n:exp,l:d.l,text:d.mm[2],p:d.p,c:d.c,top:d.l.top});last=d.p;exp++;DEF.splice(i,1);again=true;break}}}DEF=[]}
