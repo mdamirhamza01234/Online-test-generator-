@@ -6679,6 +6679,7 @@ function omDeFoot(out){
     var ov=document.createElement("div");ov.id="spOv";ov.style.cssText="position:fixed;inset:0;z-index:2147483000;background:#eef1f6;display:flex;flex-direction:column";
     ov.innerHTML='<div style="display:flex;gap:8px;align-items:center;padding:10px;background:#111827;color:#fff"><b style="flex:1;font-size:14px">Lines kheencho: Question | Options</b><button type="button" id="spOk" style="padding:6px 14px;background:#16794c;color:#fff">Lagao</button><button type="button" id="spX" style="padding:6px 12px;background:#d64545;color:#fff">\u2715</button></div>'
      +'<div style="padding:6px 10px;font-size:12px;color:#344054;background:#fff"><span style="color:#d64545">\u25a0</span> upar wali = question ka end &nbsp;<span style="color:#e08a00">\u25a0</span> neeche wali = options ka end &nbsp;<span style="color:#1a56b0">\u25a0</span> beech ki aadi &nbsp;<span style="color:#8a3ffc">\u25a0</span> khadi line. Line ko ungli se pakad kar kheencho.</div>'
+     +'<div style="padding:6px 10px;background:#fff;border-top:1px solid #e3e8ef;display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px"><label><input type="radio" name="spMode" value="opt" checked> Question + 4 option</label><label><input type="radio" name="spMode" value="tbl"> Table ke cells mein</label><span id="spT" hidden> Rows <input type="number" id="spN" min="2" max="10" value="4" style="width:52px"> Column <select id="spC"><option value="1">1</option><option value="2" selected>2</option><option value="3">3</option></select> Row se shuru <input type="number" id="spS" min="1" value="1" style="width:52px"></span></div>'
      +'<div style="flex:1;overflow:auto;padding:10px"><div id="spBox" style="position:relative;display:inline-block;max-width:100%;background:#fff;touch-action:pan-y;line-height:0"></div></div>';
     document.body.appendChild(ov);
     var box=ov.querySelector("#spBox"),im=new Image();im.src=cv.toDataURL("image/jpeg",0.92);im.style.cssText="max-width:100%;height:auto;display:block;-webkit-user-select:none;user-select:none";im.draggable=false;box.appendChild(im);
@@ -6699,7 +6700,43 @@ function omDeFoot(out){
     function close(){window.removeEventListener("resize",lay);ov.remove()}
     ov.querySelector("#spX").onclick=close;
     function cut(x0,y0,x1,y1){var w=Math.max(1,Math.round((x1-x0)*W)),h=Math.max(1,Math.round((y1-y0)*H)),c=document.createElement("canvas");c.width=w;c.height=h;var g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,w,h);g.drawImage(cv,Math.round(x0*W),Math.round(y0*H),w,h,0,0,w,h);var o=c.toDataURL("image/jpeg",0.92).split(",")[1];c.width=c.height=0;return o}
+    /* table mode: N-1 horizontal lines cut the picture into N rows -> cells of one table column */
+    var mode="opt",TL=[],TE=[],spT=ov.querySelector("#spT");
+    function layT(){var bh=box.clientHeight;TL.sort(function(x,y){return x-y});TE.forEach(function(e,i){e.style.top=(TL[i]*bh-14)+"px"})}
+    function buildT(){TE.forEach(function(e){e.remove()});TE=[];TL=[];var n=Math.max(2,Math.min(10,+ov.querySelector("#spN").value||4));
+      for(var i=1;i<n;i++)TL.push(i/n);
+      TL.forEach(function(v,i){var d=document.createElement("div");d.style.cssText="position:absolute;z-index:5;cursor:row-resize;touch-action:none;left:0;right:0;height:28px";
+        var ln=document.createElement("div");ln.style.cssText="position:absolute;background:#d64545;top:13px;height:2px;left:0;right:0";d.appendChild(ln);
+        d.addEventListener("pointerdown",function(e){e.preventDefault();e.stopPropagation();try{d.setPointerCapture(e.pointerId)}catch(x){}d._on=true});
+        d.addEventListener("pointermove",function(e){if(!d._on)return;var r=box.getBoundingClientRect();TL[TE.indexOf(d)]=Math.min(0.98,Math.max(0.02,(e.clientY-r.top)/r.height));layT()});
+        ["pointerup","pointercancel"].forEach(function(t){d.addEventListener(t,function(){d._on=false})});
+        TE.push(d);box.appendChild(d)});layT()}
+    function setMode(m){mode=m;["h1","h2","hm","v"].forEach(function(n){els[n].style.display=m==="opt"?"":"none"});spT.hidden=m!=="tbl";
+      TE.forEach(function(e){e.remove()});TE=[];TL=[];if(m==="tbl")buildT();else lay()}
+    Array.prototype.forEach.call(ov.querySelectorAll('input[name="spMode"]'),function(r){r.onchange=function(){setMode(r.value)}});
+    ov.querySelector("#spN").onchange=function(){if(mode==="tbl")buildT()};
+    function applyTbl(){
+      var ids=["mfTxQ","mfTxO1","mfTxO2","mfTxO3","mfTxO4"],qe=$("mfTxQ"),col=+ov.querySelector("#spC").value,st=Math.max(1,+ov.querySelector("#spS").value||1);
+      var ls=qe.value.split("\n"),rows=[];ls.forEach(function(l,i){if(l.charAt(0)==="\u00a6")rows.push(i)});
+      if(rows.length&&/^\s*(?:Column|List)/i.test(ls[rows[0]].replace(/^\u00a6/,"")))rows.shift();
+      if(!rows.length){say("Question mein table nahi mila (\u00a6 wali lines). Pehle table ka text bharo.",true);return}
+      var cuts=[0].concat(TL.slice().sort(function(x,y){return x-y}),[1]),pcs=[];for(var i=0;i<cuts.length-1;i++)pcs.push(cut(0,cuts[i],1,cuts[i+1]));
+      var re=new RegExp("\\s*\u2039fig:"+k+"\u203a","g");
+      ids.forEach(function(x){var e=$(x);e.value=e.value.replace(re,"").trim()});
+      TX.pos=null;TX.figs.splice(k,1);
+      ids.forEach(function(x){var e=$(x);e.value=e.value.replace(/\u2039fig:(\d+)\u203a/g,function(m,q){q=+q;return "\u2039fig:"+(q>k?q-1:q)+"\u203a"})});
+      ls=qe.value.split("\n");rows=[];ls.forEach(function(l,i){if(l.charAt(0)==="\u00a6")rows.push(i)});
+      if(rows.length&&/^\s*(?:Column|List)/i.test(ls[rows[0]].replace(/^\u00a6/,"")))rows.shift();
+      var put=0;
+      pcs.forEach(function(pc,j){var li=rows[st-1+j];if(li===undefined)return;
+        var cells=ls[li].replace(/^\u00a6|\u00a6$/g,"").split("\u00a6");while(cells.length<col)cells.push("");
+        TX.figs.push(pc);var tk="\u2039fig:"+(TX.figs.length-1)+"\u203a";
+        cells[col-1]=cells[col-1].replace(/\u2039fig:\d+\u203a/g,"").trim()+" "+tk;cells[col-1]=cells[col-1].trim();
+        ls[li]="\u00a6"+cells.join("\u00a6")+"\u00a6";put++});
+      qe.value=ls.join("\n");close();pruneFigs();figsHtml();pv2();
+      say(put+" tukde table ke column "+col+" mein lag gaye"+(put<pcs.length?" ("+(pcs.length-put)+" tukde ke liye row kam padi)":"")+". Preview dekho, phir Save text dabao.")}
     ov.querySelector("#spOk").onclick=function(){
+      if(mode==="tbl"){applyTbl();return}
       var ids=["mfTxQ","mfTxO1","mfTxO2","mfTxO3","mfTxO4"],re=new RegExp("\\s*\u2039fig:"+k+"\u203a","g");
       var top=L.h1*H>10?cut(0,0,1,L.h1):null,pcs=[cut(0,L.h1,L.v,L.hm),cut(L.v,L.h1,1,L.hm),cut(0,L.hm,L.v,L.h2),cut(L.v,L.hm,1,L.h2)];
       ids.forEach(function(x){var e=$(x);e.value=e.value.replace(re,"").trim()});
