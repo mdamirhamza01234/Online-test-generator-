@@ -390,6 +390,16 @@ main{padding-bottom:110px}
       </div>
       <small style="display:block">Last number = add at the end. A middle number (e.g. 59) = new blank question(s) are put after Q59 and every later question moves down, so the numbers stay correct. Then crop the new question, its solution and tick its answer.</small>
     </details>
+    <details class="mfdet" id="hlRow" style="margin-top:8px">
+      <summary>Missing questions auto bharo (Q number nahi mila)</summary>
+      <div style="font-size:13px;margin:6px 0" id="hlList"></div>
+      <div class="mfbar">
+        <button type="button" class="sec" id="hlSplit">1) Pichle question se nikalo (bina AI)</button>
+        <button type="button" class="sec" id="hlAI">2) PDF page se AI OCR</button>
+      </div>
+      <small style="display:block">1: jo text/figure pichle question (jaise Q5, Q16) mein ghus gaye, unhe tool khud agle missing questions mein baant deta hai. 2: PDF ke page Gemini ko bhejke wahan se question LaTeX mein likhwata hai (diagram ke liye [FIGURE] likha aayega, use Manual Fix mein crop karo).</small>
+      <div id="hlMsg" style="font-size:13px;margin-top:6px"></div>
+    </details>
     <div id="mfBody">
       <section class="grp" id="mfCurSec" hidden style="display:none">
       <h3>Saved preview</h3>
@@ -6951,7 +6961,7 @@ function omDeFoot(out){
   /* streaming call: onText(fullTextSoFar) is called on every chunk, so the boxes fill live */
   async function aiStream(b64,prompt,onText,mime,fast){
     var key=aiKey();if(!key)throw new Error("Pehle ⚙ Settings mein Gemini API key daalo (Save dabao).");
-    var body={contents:[{parts:[{text:prompt},{inline_data:{mime_type:mime||"image/jpeg",data:b64}}]}],generationConfig:{temperature:0,mediaResolution:"MEDIA_RESOLUTION_HIGH",thinkingConfig:{thinkingBudget:768}}};if(fast)body.generationConfig.thinkingConfig={thinkingBudget:0};
+    var imgs=Array.isArray(b64)?b64:[{b64:b64,mime:mime}],body={contents:[{parts:[{text:prompt}].concat(imgs.map(function(x){return {inline_data:{mime_type:x.mime||"image/jpeg",data:x.b64}}}))}],generationConfig:{temperature:0,mediaResolution:"MEDIA_RESOLUTION_HIGH",thinkingConfig:{thinkingBudget:768}}};if(fast)body.generationConfig.thinkingConfig={thinkingBudget:0};
     var ML=["gemini-flash-latest","gemini-2.5-flash","gemini-flash-lite-latest","gemini-2.5-flash-lite","gemini-3.5-flash-lite"],last="";
     try{last=localStorage.getItem("om_ai_model")||""}catch(e){}
     if(last){ML=ML.filter(function(m){return m!==last});ML.unshift(last)}
@@ -7150,6 +7160,67 @@ function omDeFoot(out){
   go();setTimeout(go,800);setInterval(go,2000);
   /* QN label red while this question has something missing */
   var t=setInterval(function(){try{var l=document.getElementById("mfQNL");if(l&&typeof MF!=="undefined"&&MF.n)l.style.color=mfIssues(MF.n).length?"#b42318":"#1d4ed8"}catch(e){}},600);
+})();
+</script>
+<script>
+/* ===== Missing questions (number not found in the PDF text): fill from the question before it, or by Gemini from the PDF pages ===== */
+(function(){
+  function $(i){return document.getElementById(i)}
+  function runs(){var h=(typeof HOLES!=="undefined"?HOLES:[]).slice().sort(function(a,b){return a-b}),o=[],a,b;
+    for(var i=0;i<h.length;i++){if(a===undefined){a=b=h[i]}else if(h[i]===b+1)b=h[i];else{o.push([a,b]);a=b=h[i]}}if(a!==undefined)o.push([a,b]);return o}
+  function msg(t,bad){var e=$("hlMsg");e.textContent=t;e.style.color=bad?"#b42318":"#14532d"}
+  function list(){var r=runs(),e=$("hlList");if(!e)return;e.textContent=r.length?"Missing: "+r.map(function(x){return x[0]===x[1]?"Q"+x[0]:"Q"+x[0]+"–Q"+x[1]}).join(", "):"Koi missing nahi."}
+  function refresh(){try{mfStickyUpd()}catch(e){}try{mfFill()}catch(e){}try{pv()}catch(e){}try{mfUI()}catch(e){}list()}
+  function drop(n){var k=HOLES.indexOf(n);if(k>=0)HOLES.splice(k,1)}
+  /* ---- 1) split the question before the gap ---- */
+  function chunksOf(t){var ls=String(t||"").split("\n"),c=[],cur=[];
+    ls.forEach(function(l){cur.push(l);if(/^\s*\(\s*4\s*\)/.test(l)||/\(\s*3\s*\).*\(\s*4\s*\)/.test(l)||(/\(\s*1\s*\)/.test(l)&&/\(\s*4\s*\)/.test(l))){c.push(cur.join("\n"));cur=[]}});
+    if(cur.join("").trim())c.push(cur.join("\n"));return c}
+  function takeFigs(txt,figs,pos){var map={},nf=[],np=[];
+    var t=txt.replace(/‹fig:(\d+)›/g,function(m,k){k=+k;if(!(k in map)){map[k]=nf.length;nf.push(figs[k]);np.push(pos&&pos[k]!==undefined?pos[k]:null)}return "‹fig:"+map[k]+"›"});
+    return {t:t,f:nf,p:np}}
+  function doSplit(){
+    var r=runs(),done=0,notes=[];
+    if(!r.length){msg("Koi missing question nahi hai.");return}
+    r.forEach(function(x){var a=x[0],b=x[1],hi=a-2;if(hi<0){notes.push("Q"+a+" se pehle koi question nahi");return}
+      var host=String(R.q[hi]||""),ch=chunksOf(host),need=b-a+2;
+      if(ch.length<2){notes.push("Q"+(a-1)+" mein extra question nahi mila (Q"+a+(b>a?"–Q"+b:"")+")");return}
+      var figs=R.qf[hi]||[],pos=(R.qfp&&R.qfp[hi])||[];
+      while(ch.length>need){var l=ch.pop();ch[ch.length-1]+="\n"+l}
+      var parts=ch.map(function(c,i){c=c.replace(/^\s*\d{1,3}\s*[.)]\s*/,"");return takeFigs(c.trim(),figs,pos)});
+      parts.forEach(function(pt,i){var qi=hi+i;R.q[qi]=pt.t;R.qf[qi]=pt.f;if(R.qfp)R.qfp[qi]=pt.p;if(i>0){drop(a+i-1);done++}});
+      if(parts.length<need)notes.push("Q"+(a+parts.length-1)+"–Q"+b+" ke liye text kam pada (AI wala option try karo)")});
+    refresh();msg(done+" question pichle question se nikal ke bhar diye."+(notes.length?" "+notes.join("; ")+".":"")+" Ek baar dekh lo (Manual Fix mein).",!done)}
+  $("hlSplit").onclick=function(){try{doSplit()}catch(e){msg("Nahi hua: "+e.message,true)}};
+  /* ---- 2) Gemini from the PDF pages ---- */
+  function norm(t){return String(t||"").replace(/‹fig:\d+›/g,"").replace(/[^A-Za-z0-9]/g,"").toLowerCase()}
+  async function pageOf(doc,snip){for(var p=1;p<=doc.numPages;p++){var pg=await doc.getPage(p),tc=await pg.getTextContent();if(norm(tc.items.map(function(i){return i.str}).join("")).indexOf(snip)>=0)return p}return 0}
+  async function pageImg(doc,p){var pg=await doc.getPage(p),v0=pg.getViewport({scale:1}),sc=Math.min(2.2,1500/v0.width),v=pg.getViewport({scale:sc}),c=document.createElement("canvas");c.width=Math.floor(v.width);c.height=Math.floor(v.height);
+    await pg.render({canvasContext:c.getContext("2d"),viewport:v}).promise;var b=c.toDataURL("image/jpeg",0.9).split(",")[1];c.width=c.height=0;return {b64:b,mime:"image/jpeg"}}
+  async function doAI(){
+    var AI=window.OM_AI;if(!AI||!AI.key()){msg("Pehle ⚙ Settings mein Gemini API key daalo.",true);return}
+    var r=runs();if(!r.length){msg("Koi missing question nahi hai.");return}
+    var doc=await mfDoc("q"),tot=0,got=0,np=r.length,dn=0;
+    $("hlAI").disabled=true;
+    await Promise.all(r.map(async function(x){var a=x[0],b=x[1];tot+=b-a+1;
+      try{var hi=a-2,snip="",p0=0;
+        for(var k=hi;k>=0&&!p0;k--){var tx=String(R.q[k]||"").split("\n")[0];snip=norm(tx).slice(0,28);if(snip.length>=12)p0=await pageOf(doc,snip);if(!p0&&k<hi-3)break}
+        if(!p0&&a===1)p0=1;
+        if(!p0)throw new Error("Q"+a+" ka page nahi mila");
+        var np2=Math.min(doc.numPages-p0+1,Math.ceil((b-a+1)/7)+1),imgs=[];
+        for(var p=p0;p<p0+np2;p++)imgs.push(await pageImg(doc,p));
+        var qs=[];for(var q=a;q<=b;q++)qs.push(q);
+        var prompt="These are consecutive pages of an Indian NEET question paper (two columns per page). Transcribe ONLY the questions numbered "+a+" to "+b+" (question numbers: "+qs.join(", ")+"). Output each question like this: a line `@@Q<number>`, then the question text, a blank line, then the options each on its own line as `(1) ...`, `(2) ...`, `(3) ...`, `(4) ...`. Do not write the number inside the text. Where a diagram/figure is, write [FIGURE]. Skip headers/footers. "+AI.rule;
+        var full="";
+        await AI.stream(imgs,prompt,function(t){full=t},null,false);
+        var parts=full.split(/@@Q\s*(\d+)/);
+        for(var i=1;i<parts.length;i+=2){var n=+parts[i],t=AI.clean(parts[i+1]||"").trim();
+          if(n>=a&&n<=b&&t){R.q[n-1]=t;R.qf[n-1]=[];if(R.qfp)R.qfp[n-1]=[];drop(n);got++}}
+      }catch(e){msg("AI error ("+(a===b?"Q"+a:"Q"+a+"–Q"+b)+"): "+e.message,true)}
+      dn++;msg("AI chal raha hai ... ("+dn+"/"+np+" gap)")}));
+    $("hlAI").disabled=false;refresh();msg("AI ne "+got+"/"+tot+" question bhar diye. [FIGURE] wale questions ka diagram Manual Fix mein crop karke lagao.",got<tot)}
+  $("hlAI").onclick=function(){doAI().catch(function(e){$("hlAI").disabled=false;msg("Nahi hua: "+e.message,true)})};
+  $("hlRow").addEventListener("toggle",list);setInterval(list,3000);list();
 })();
 </script>
 <script>
