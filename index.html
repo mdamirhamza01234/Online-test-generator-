@@ -7252,6 +7252,7 @@ function omDeFoot(out){
 #mfTx.qcl #mfTxQ,#mfTx.qcl #mfFRp{display:none!important}
 #mfTx.bcl #mfBoxBar>:not(b):not(.mfarr),#mfTx.bcl #mfTxOpts{display:none!important}
 #mfCropBar.mfcl>*:not(h3){display:none!important}
+.card.tscl>*:not(h2){display:none!important}
 .mfarr{padding:2px 8px;margin:0 0 0 auto;display:inline-flex;align-items:center;vertical-align:middle;background:#fff;border:1px solid #9fb0c8;border-radius:7px;color:#1d4ed8}
 .mfarr svg{width:16px;height:16px;transition:transform .15s}
 .mfarr.open svg{transform:rotate(180deg)}
@@ -7269,7 +7270,8 @@ function omDeFoot(out){
     var tx=document.getElementById("mfTx"),lab=document.getElementById("mfTxQL");
     if(tx&&lab)arrow(lab.closest("div"),tx,"qcl");
     var bb=document.getElementById("mfBoxBar");if(tx&&bb)arrow(bb,tx,"bcl");
-    var cb=document.getElementById("mfCropBar");if(cb){var h=cb.querySelector("h3");arrow(h,cb,"mfcl")}}
+    var cb=document.getElementById("mfCropBar");if(cb){var h=cb.querySelector("h3");arrow(h,cb,"mfcl")}
+    var h2s=document.querySelectorAll(".card>h2");for(var i=0;i<h2s.length;i++){if(/Test Settings/.test(h2s[i].textContent)){var cd=h2s[i].parentNode;if(!h2s[i].querySelector(".mfarr")){h2s[i].style.display="flex";h2s[i].style.alignItems="center";arrow(h2s[i],cd,"tscl");var bt=h2s[i].querySelector(".mfarr");if(bt){bt.classList.add("open");cd.classList.remove("tscl");bt.onclick=function(e){e.preventDefault();e.stopPropagation();var c=this.closest(".card"),hid=c.classList.toggle("tscl");this.classList.toggle("open",!hid)}}}}}}
   go();setTimeout(go,800);setInterval(go,2000);
   /* QN label red while this question has something missing */
   var t=setInterval(function(){try{var l=document.getElementById("mfQNL");if(l&&typeof MF!=="undefined"&&MF.n)l.style.color=mfIssues(MF.n).length?"#b42318":"#1d4ed8"}catch(e){}},600);
