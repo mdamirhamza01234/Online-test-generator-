@@ -3908,6 +3908,7 @@ var OM=(function(){
       var nt=txtOf(num),dt=txtOf(den);
       if(!nt||!dt||nt.length>30||dt.length>30)return;
       if(/^\s*[+\-\u2212\u2013=\u00b1\u00d7\u00f7]\s*$/.test(nt))return; /* v20-9-7: "+" over a bar is a complement bar, not a fraction */if(/^\(\s*[A-Za-z0-9]{1,4}\s*\)$/.test(nt.trim()))return;
+      if(/(^|\s)\(\s*[1-4]\s*\)/.test(nt)||/(^|\s)\(\s*[1-4]\s*\)/.test(dt))return; /* v3.9.9.x: an option marker (1)-(4) is never a numerator/denominator */
       var lw=function(s){return (s.replace(/\\[A-Za-z]+/g,"").match(/[A-Za-z]{4,}/g)||[]).length};
       if(lw(nt)+lw(dt)>=3||/[A-Za-z]{9,}/.test(nt+dt))return; /* sentences / table cells are not fractions */
       if(/^\(\s*[A-Za-z0-9]{1,4}\s*\)/.test(nt)&&/^\(\s*[A-Za-z0-9]{1,4}\s*\)/.test(dt))return; /* (A) over (B): two table rows, not a fraction */
@@ -5244,7 +5245,8 @@ async function extractTasks(doc,tasks,label,p0,p1){
       if(useFig&&!fewTextPage&&!gr.bg&&bars.length){try{var _pf=OM.figBoxes(elsF,pc,false);if(_pf.length)bars=bars.filter(function(b){if(b.x1-b.x0>=8&&mine.some(function(z){var cx=z.x+z.w/2;return cx>=b.x0-3&&cx<=b.x1+3&&z.base<=b.y+1&&z.base>=b.y-1.6*z.fs&&/\S/.test(z.s)})&&mine.some(function(z){var cx=z.x+z.w/2;return cx>=b.x0-3&&cx<=b.x1+3&&z.base>b.y&&z.base<=b.y+2*z.fs&&/\S/.test(z.s)}))return true; /* fraction bar: text right above and below */ return !_pf.some(function(g){return !g.img&&b.y>=g.y0-1&&b.y<=g.y1+1&&b.x0>=g.x0-2&&b.x1<=g.x1+2})})}catch(eb){}}
       var figs=[],optTop=1e9,lastM={},pfi=[],pfp=[];
       /* the option block (1)..(4) must stay TEXT: find its top, never let a figure swallow it */
-      mine.forEach(function(z){var m=/^\(\s*([1-4A-Da-d])\s*\)/.exec(z.s.trim());if(!m)return;var c=m[1],n=/\d/.test(c)?+c:c.toUpperCase().charCodeAt(0)-64;if(!lastM[n]||z.base>lastM[n].base)lastM[n]=z});
+      var _dig=mine.filter(function(z){return /^\(\s*[1-4]\s*\)/.test(z.s.trim())}).length>=3; /* v3.9.9.x: with numbered options present, "(A)" inside Assertion-Reason text is NOT an option marker */
+      mine.forEach(function(z){var m=/^\(\s*([1-4A-Da-d])\s*\)/.exec(z.s.trim());if(!m)return;var c=m[1];if(_dig&&!/\d/.test(c))return;var n=/\d/.test(c)?+c:c.toUpperCase().charCodeAt(0)-64;if(!lastM[n]||z.base>lastM[n].base)lastM[n]=z});
       if(lastM[1]&&lastM[2]&&lastM[3]&&lastM[4])optTop=Math.min(lastM[1].base,lastM[2].base,lastM[3].base,lastM[4].base)-0.9*Math.max(lastM[1].fs,lastM[2].fs,lastM[3].fs,lastM[4].fs);
       if(useFig&&!fewTextPage&&!gr.bg){try{figs=OM.figBoxes(elsF,pc,OM.HDR.test(raw))}catch(e){figs=[]}}
       if(RXN)figs=figs.filter(function(g){return !(g.y0>=RXN.y0-3&&g.y1<=RXN.y1+3)});
@@ -5434,7 +5436,11 @@ function structBands(elsF,pc,lastM,mine,figsIn){
   /* v3.9.9.x: tall fractions / roots such as (sqrt3+1)v^2 / 7sqrt2 pi R are drawn as small bars + radical strokes next to real text:
      every option has text AND all drawn pieces are equation-sized -> these are maths options (optEqPass), not molecule drawings */
   (function(){var C0=clus(E,5,2).filter(function(c){return c.x0>=mx-2&&bandOf((c.y0+c.y1)/2)>=0});
-    if(C0.length&&C0.every(function(c){return c.y1-c.y0<=2.4*fs&&c.x1-c.x0<=8*fs})&&chr.every(function(v){return v>=6})&&cnt.every(function(v){return v>0}))ok=-1})();
+    var fb=[0,0,0,0];E.forEach(function(e){if(e.x0<mx-2||e.y1-e.y0>1.8||e.x1-e.x0<8)return;var by=(e.y0+e.y1)/2,k=bandOf(by);if(k<0||fb[k])return;
+      var up=mine.some(function(z){var cx=z.x+z.w/2;return !isMk(z)&&cx>=e.x0-3&&cx<=e.x1+3&&z.base<=by+1&&z.base>=by-1.6*z.fs&&/\S/.test(z.s)}),
+          dn=mine.some(function(z){var cx=z.x+z.w/2;return !isMk(z)&&cx>=e.x0-3&&cx<=e.x1+3&&z.base>by&&z.base<=by+2*z.fs&&/\S/.test(z.s)});if(up&&dn)fb[k]=1});
+    var nfb=fb[0]+fb[1]+fb[2]+fb[3];
+    if(C0.length&&C0.every(function(c){return c.y1-c.y0<=2.4*fs&&c.x1-c.x0<=8*fs})&&((chr.every(function(v){return v>=6})&&cnt.every(function(v){return v>0}))||nfb>=2))ok=-1})();
   if(ok<0)return null;
   function clus(arr,gx,gy){
     var P=arr.map(function(_,k){return k});function f(x){while(P[x]!==x){P[x]=P[P[x]];x=P[x]}return x}
@@ -5612,9 +5618,11 @@ function optEqPass(txt,pf,pfp,pfi,lastM,mine,bars,els,figs,pc,crop,p,mode){
     for(j=0;j<L.length;j++)if(re.test(L[j])){s=j;break}
     if(s<0)continue;
     for(j=s+1;j<L.length;j++)if(/^\s*\(\s*[1-4]\s*\)/.test(L[j])){e=j;break}
-    var optT=L.slice(s,e).join(" ");if(optT.indexOf("\u2039fig:")>=0)continue;
+    var optT=L.slice(s,e).join(" ");
+    var broken=(optT.match(/\$/g)||[]).length%2===1||/\$\s*\$/.test(optT)||/\$[^$]*\(\s*[1-4]\s*\)[^$]*\$/.test(optT)||/\u2039fig:\d+\u203a\s*\$\s*\\(?:ne|neq|ge|le|geq|leq|approx)\s*\$\s*$/.test(optT); /* v3.9.9.x: garbled maths (empty $$ / odd $ / an option marker swallowed into a formula) -> cut the option from the PDF instead */
+    if(optT.indexOf("\u2039fig:")>=0&&!broken)continue;
     /* rows of the previous (question) line start at the left margin: ignore them */
-    var rowsBad={};mine.forEach(function(z){if(z.base<lo||z.base>hi||Math.abs(z.base-m.base)<=0.5*fs)return;if(z.x<m.x+Math.min(mw+1,0.4*mw+3)&&!isMk(z))rowsBad[Math.round(z.base)]=z.base});
+    var rowsBad={};mine.forEach(function(z){if(z.base<lo-(i===0?2.2*fs:0)||z.base>hi||Math.abs(z.base-m.base)<=0.5*fs)return;if(z.x<m.x+Math.min(mw+1,0.4*mw+3)&&!isMk(z))rowsBad[Math.round(z.base)]=z.base});
     var skipRow=function(z){return Object.keys(rowsBad).some(function(k){return Math.abs(rowsBad[k]-z.base)<=0.5*fs})};
     var its=mine.filter(function(z){return z.base>=lo&&z.base<=hi&&z.x>=m.x+mw-1&&!isMk(z)&&!skipRow(z)});
     var bb=bars.filter(function(b){return b.y>=lo&&b.y<=hi&&b.x0>=m.x+mw-1&&!(Object.keys(rowsBad).some(function(k){return Math.abs(rowsBad[k]-b.y)<=0.5*fs}))});
@@ -5632,16 +5640,19 @@ function optEqPass(txt,pf,pfp,pfi,lastM,mine,bars,els,figs,pc,crop,p,mode){
       else if(bb.length&&!/\\frac|\\sqrt|\\overline|\\bar|\\vec|\\hat|\\underline|\|/.test(optT))bad=true;
       else if(/\\sqrt\{\s*\}|\{\s*\}\s*\{\s*\}/.test(optT))bad=true
       else if(its.length&&!verOK(optT,optEv(its,bb.length,(rad?1:0)+(hasR?1:0),0,fs)))bad=true}
+    if(broken)bad=true;
     if(!bad||!its.length&&!drawn&&!hasR)continue;
     var b={x0:1e9,y0:1e9,x1:-1e9,y1:-1e9};
     its.forEach(function(z){b.x0=Math.min(b.x0,z.x);b.x1=Math.max(b.x1,z.x+z.w);b.y0=Math.min(b.y0,z.base-0.95*z.fs);b.y1=Math.max(b.y1,z.base+0.3*z.fs)});
     bb.forEach(function(q){b.x0=Math.min(b.x0,q.x0);b.x1=Math.max(b.x1,q.x1);b.y0=Math.min(b.y0,q.y-2);b.y1=Math.max(b.y1,q.y+2)});
     ee.forEach(function(q){b.x0=Math.min(b.x0,q.x0);b.x1=Math.max(b.x1,q.x1);b.y0=Math.min(b.y0,q.y0);b.y1=Math.max(b.y1,q.y1)});
+    if(b.x1<b.x0&&broken){b={x0:m.x+mw+2,x1:pc.x1,y0:lo,y1:hi}} /* items were already consumed by earlier passes: cut the whole option window */
     if(b.x1<b.x0)continue;
     var qy=-1e9;Object.keys(rowsBad).forEach(function(k){if(rowsBad[k]<m.base&&rowsBad[k]>qy)qy=rowsBad[k]});
     b.x0=Math.max(pc.x0,m.x+mw+2,b.x0-4);b.y0=Math.max(pc.y0,lo,b.y0-4,qy+0.45*fs);b.x1=Math.min(pc.x1,b.x1+5);b.y1=Math.min(pc.y1,hi,b.y1+4);
     var img=crop(b.x0,b.y0,b.x1,b.y1);if(!img)continue;img=szFig(img,b.x1-b.x0,b.y1-b.y0,fs);
     var K=pf.length;pf.push(img);pfp.push({p:p,x0:b.x0,y0:b.y0,x1:b.x1,y1:b.y1});pfi.push(-1);
+    if(broken){L.slice(s,e).join(" ").replace(/\u2039fig:(\d+)\u203a/g,function(_,d){d=+d;if(d!==K&&d<pf.length)pf[d]=null;return ""})} /* the garbled pieces' own pictures are not needed any more */
     L.splice(s,e-s,"("+n+") \u2039fig:"+K+"\u203a")}
   return L.join("\n")}
 
