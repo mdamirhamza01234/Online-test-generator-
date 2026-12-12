@@ -5559,8 +5559,7 @@ function optTouch(q,its,fs){
         try{var pb=picB64(it.img);if(!pb)throw 0;var t="";
           await AI.stream(pb.b64,"This picture is ONLY the text of one multiple-choice option (without its label). Return ONLY that text. "+AI.rule,function(x){t=x},pb.mime,true);
           t=AI.clean(t).replace(/\s*\n+\s*/g," ").replace(/^\(?\s*[1-4A-Da-d]\s*[).]\s*/,"").trim();
-          if(t&&RR===R){var q=String(R.q[it.q-1]||""),re=new RegExp("(^|\\n)\\(\\s*"+it.n+"\\s*\\)\\s*‹fig:"+it.k+"›");
-            if(re.test(q)){R.q[it.q-1]=q.replace(re,function(m,a){return a+"("+it.n+") "+t});ok++}}}
+          if(t&&RR===R&&picApply(it,t))ok++}
         catch(e){}
         done++;upd(false)}));
       upd(true);try{pv()}catch(e){}
@@ -5575,6 +5574,14 @@ function optPicList(){
   return L}
 function picB64(img){img=String(img);var m=/data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+\/=]+)/.exec(img);if(m)return {mime:"image/"+m[1],b64:m[2]};if(img.indexOf("<svg")!==0&&/^[A-Za-z0-9+\/=]+$/.test(img.slice(0,200)))return {mime:"image/jpeg",b64:img};return null}
 function picHtml(img){img=String(img);return img.indexOf("<svg")===0?img:'<img src="data:image/jpeg;base64,'+img+'" style="max-width:100%">'}
+function picApply(it,t){
+  var i=it.q-1,fs=R.qf&&R.qf[i];if(!fs||!t)return false;var k=fs.indexOf(it.img);if(k<0)return false;
+  var q=String(R.q[i]||""),re=new RegExp("(^|\\n)\\(\\s*"+it.n+"\\s*\\)\\s*‹fig:"+k+"›");if(!re.test(q))return false;
+  q=q.replace(re,function(m,a){return a+"("+it.n+") "+t});
+  /* the picture is not needed any more: remove it and renumber the later fig tokens (otherwise it shows below the question) */
+  fs.splice(k,1);if(R.qfp&&R.qfp[i]&&R.qfp[i].length>k)R.qfp[i].splice(k,1);
+  q=q.replace(/‹fig:(\d+)›/g,function(m,x){x=+x;return "‹fig:"+(x>k?x-1:x)+"›"});
+  R.q[i]=q;return true}
 function openOptPics(){
   var L=optPicList(),old=document.getElementById("opOv");if(old)old.remove();
   var ov=document.createElement("div");ov.id="opOv";ov.style.cssText="position:fixed;inset:0;z-index:2147483000;background:#eef1f6;display:flex;flex-direction:column";
@@ -5595,9 +5602,7 @@ function openOptPics(){
       try{await AI.stream(pb.b64,"This picture is ONLY the text of one multiple-choice option (without its label). Return ONLY that text. "+AI.rule,function(t){tx.value=AI.clean(t).replace(/\s*\n+\s*/g," ").replace(/^\(?\s*[1-4A-Da-d]\s*[).]\s*/,"");ap.disabled=false},pb.mime,true);
         ms.textContent="Ho gaya ("+((Date.now()-t0)/1000).toFixed(1)+"s). Dekh lo, phir “Text lagao”."}
       catch(e){ms.textContent="AI nahi chala: "+e.message;ms.style.color="#d64545"}finally{clearInterval(tm)}};
-    it.apply=function(){var v=tx.value.trim();if(!v)return false;var q=String(R.q[it.q-1]||""),re=new RegExp("(^|\\n)\\(\\s*"+it.n+"\\s*\\)\\s*‹fig:"+it.k+"›");
-      if(!re.test(q)){ms.textContent="Ye option ab badal chuka hai.";return false}
-      R.q[it.q-1]=q.replace(re,function(m,a){return a+"("+it.n+") "+v});
+    it.apply=function(){var v=tx.value.trim();if(!v)return false;if(!picApply(it,v)){ms.textContent="Ye option ab badal chuka hai.";return false}
       ms.textContent="✓ Q"+it.q+" option "+it.n+" mein laga diya.";ms.style.color="#16794c";ap.disabled=true;try{pv()}catch(e){}return true};
     d.querySelector(".ocr").onclick=function(){it.run()};ap.onclick=function(){it.apply()};
     items.push(it)});
