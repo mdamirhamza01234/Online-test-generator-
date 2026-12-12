@@ -6572,6 +6572,8 @@ function omDeFoot(out){
       x.onclick=function(){TX.figs.splice(k,1);if(TX.pos&&TX.pos.length>k)TX.pos.splice(k,1);["mfTxQ","mfTxO1","mfTxO2","mfTxO3","mfTxO4"].forEach(function(id){var e=$(id);
         e.value=e.value.replace(/\s*\u2039fig:(\d+)\u203a/g,function(m,q){q=+q;return q===k?"":" \u2039fig:"+(q>k?q-1:q)+"\u203a"}).trim()});figsHtml();pv2()};
       d.appendChild(x);d.appendChild(l);
+      var sp=document.createElement("b");sp.className="swp";sp.style.right="48px";sp.style.background="#8a3ffc";sp.textContent="\u2702";sp.title="Lines se Question / 4 options mein todo";sp.setAttribute("aria-label","Split diagram");
+      ["pointerdown","touchstart","mousedown"].forEach(function(ev){sp.addEventListener(ev,function(e){e.stopPropagation()})});sp.onclick=function(e){e.stopPropagation();splitFig(k)};d.appendChild(sp);
       var sw=document.createElement("b");sw.className="swp";sw.textContent="\u21c4";sw.title="SVG / Img / Text badlo";sw.setAttribute("aria-label","Diagram type badlo");
       ["pointerdown","touchstart","mousedown"].forEach(function(ev){sw.addEventListener(ev,function(e){e.stopPropagation()})});sw.onclick=function(e){e.stopPropagation();figSwapMenu(d,k)};d.appendChild(sw);
       /* v23: har diagram ke neeche "kahan lagana hai" buttons: Question / Option 1-4 */
@@ -6632,6 +6634,44 @@ function omDeFoot(out){
       if(rest===""||/^\([^()]*\)$/.test(rest))t.value=(t.value.match(/\u2039fig:\d+\u203a/g)||[]).join(" ")+" "+rest}
     t.value=(t.value.trim()+" \u2039fig:"+k+"\u203a").trim();
     figsHtml();pv2();say("Diagram "+nm+" mein laga diya. Ab Save text dabao.")}
+  /* v3.9.9.x: "Todo" - ek diagram ko lines kheench kar Question + Option 1-4 mein baanto */
+  async function splitFig(k){
+    var src=TX.figs[k];if(!src)return;
+    var cv;try{cv=await b64ToCanvas(String(src).indexOf("<svg")===0?await svgToImg(src):src)}catch(e){say("Diagram khul nahi paya: "+e.message,true);return}
+    var W=cv.width,H=cv.height,old=document.getElementById("spOv");if(old)old.remove();
+    var ov=document.createElement("div");ov.id="spOv";ov.style.cssText="position:fixed;inset:0;z-index:2147483000;background:#eef1f6;display:flex;flex-direction:column";
+    ov.innerHTML='<div style="display:flex;gap:8px;align-items:center;padding:10px;background:#111827;color:#fff"><b style="flex:1;font-size:14px">Lines kheencho: Question | Options</b><button type="button" id="spOk" style="padding:6px 14px;background:#16794c;color:#fff">Lagao</button><button type="button" id="spX" style="padding:6px 12px;background:#d64545;color:#fff">\u2715</button></div>'
+     +'<div style="padding:6px 10px;font-size:12px;color:#344054;background:#fff"><span style="color:#d64545">\u25a0</span> upar wali = question ka end &nbsp;<span style="color:#e08a00">\u25a0</span> neeche wali = options ka end &nbsp;<span style="color:#1a56b0">\u25a0</span> beech ki aadi &nbsp;<span style="color:#8a3ffc">\u25a0</span> khadi line. Line ko ungli se pakad kar kheencho.</div>'
+     +'<div style="flex:1;overflow:auto;padding:10px"><div id="spBox" style="position:relative;display:inline-block;max-width:100%;background:#fff;touch-action:pan-y;line-height:0"></div></div>';
+    document.body.appendChild(ov);
+    var box=ov.querySelector("#spBox"),im=new Image();im.src=cv.toDataURL("image/jpeg",0.92);im.style.cssText="max-width:100%;height:auto;display:block;-webkit-user-select:none;user-select:none";im.draggable=false;box.appendChild(im);
+    var L={h1:0.45,h2:0.99,hm:0.72,v:0.5},cols={h1:"#d64545",h2:"#e08a00",hm:"#1a56b0",v:"#8a3ffc"},els={};
+    function lay(){var bw=box.clientWidth,bh=box.clientHeight;
+      L.h1=Math.min(Math.max(L.h1,0.02),0.97);L.h2=Math.min(Math.max(L.h2,L.h1+0.03),0.995);L.hm=Math.min(Math.max(L.hm,L.h1+0.015),L.h2-0.015);L.v=Math.min(Math.max(L.v,0.03),0.97);
+      ["h1","h2","hm"].forEach(function(n){els[n].style.top=(L[n]*bh-14)+"px"});els.v.style.left=(L.v*bw-14)+"px";
+      els.v.firstChild.style.height=((L.h2-L.h1)*bh)+"px";els.v.style.top=(L.h1*bh)+"px";els.v.style.height=((L.h2-L.h1)*bh)+"px"}
+    ["h1","h2","hm","v"].forEach(function(n){var h=n==="v",d=document.createElement("div");
+      d.style.cssText="position:absolute;z-index:5;cursor:"+(h?"col-resize":"row-resize")+";touch-action:none;"+(h?"width:28px;":"left:0;right:0;height:28px;");
+      var ln=document.createElement("div");ln.style.cssText="position:absolute;background:"+cols[n]+";"+(h?"left:13px;width:2px;top:0;bottom:0":"top:13px;height:2px;left:0;right:0");d.appendChild(ln);
+      if(h){d.firstChild.style.cssText+=";top:0;bottom:0"}
+      d.addEventListener("pointerdown",function(e){e.preventDefault();e.stopPropagation();try{d.setPointerCapture(e.pointerId)}catch(x){}d._on=true});
+      d.addEventListener("pointermove",function(e){if(!d._on)return;var r=box.getBoundingClientRect();if(h)L.v=(e.clientX-r.left)/r.width;else L[n]=(e.clientY-r.top)/r.height;lay()});
+      ["pointerup","pointercancel"].forEach(function(t){d.addEventListener(t,function(){d._on=false})});
+      els[n]=d;box.appendChild(d)});
+    im.onload=lay;setTimeout(lay,50);window.addEventListener("resize",lay);
+    function close(){window.removeEventListener("resize",lay);ov.remove()}
+    ov.querySelector("#spX").onclick=close;
+    function cut(x0,y0,x1,y1){var w=Math.max(1,Math.round((x1-x0)*W)),h=Math.max(1,Math.round((y1-y0)*H)),c=document.createElement("canvas");c.width=w;c.height=h;var g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,w,h);g.drawImage(cv,Math.round(x0*W),Math.round(y0*H),w,h,0,0,w,h);var o=c.toDataURL("image/jpeg",0.92).split(",")[1];c.width=c.height=0;return o}
+    ov.querySelector("#spOk").onclick=function(){
+      var ids=["mfTxQ","mfTxO1","mfTxO2","mfTxO3","mfTxO4"],re=new RegExp("\\s*\u2039fig:"+k+"\u203a","g");
+      var top=L.h1*H>10?cut(0,0,1,L.h1):null,pcs=[cut(0,L.h1,L.v,L.hm),cut(L.v,L.h1,1,L.hm),cut(0,L.hm,L.v,L.h2),cut(L.v,L.hm,1,L.h2)];
+      ids.forEach(function(x){var e=$(x);e.value=e.value.replace(re,"").trim()});
+      TX.pos=null;TX.figs.splice(k,1);
+      /* tokens above k shift down by one */
+      ids.forEach(function(x){var e=$(x);e.value=e.value.replace(/\u2039fig:(\d+)\u203a/g,function(m,q){q=+q;return "\u2039fig:"+(q>k?q-1:q)+"\u203a"})});
+      if(top){TX.figs.push(top);var qe=$("mfTxQ");qe.value=(qe.value.trim()+"\n\u2039fig:"+(TX.figs.length-1)+"\u203a").trim()}
+      pcs.forEach(function(pc,i){TX.figs.push(pc);var e=$("mfTxO"+(i+1)),tk="\u2039fig:"+(TX.figs.length-1)+"\u203a";e.value=(e.value.trim()?e.value.trim()+" ":"")+tk});
+      close();figsHtml();pv2();say("Diagram 1 question + 4 option mein bant gaya. Preview dekho, phir Save text dabao.")}}
   function figAct(){var b=$("mfTxFigAct");if(!b)return;b.innerHTML="";if(TX.figs.length<2)return;
     var m=document.createElement("button");m.type="button";m.className="g";m.textContent="Saare "+TX.figs.length+" diagram \u2192 1 SVG";m.onclick=mergeFigs;b.appendChild(m)}
   /* v20: preview shows Question + options, Answer and Solution together (the part being edited is live, the rest is read from the saved data) */
@@ -6708,7 +6748,7 @@ function omDeFoot(out){
     [["text","Text"],["img","Img"],["fig","vSVG","v"],["fig","tSVG","t"]].forEach(function(x){tick(r2,x[1],x[0]===TX.kind&&(x[0]!=="fig"||x[2]===TX.sv),function(){TX.kind=x[0];if(x[2])TX.sv=x[2];drawTg()})});
     var nv=document.createElement("div");nv.style.cssText="display:flex;flex-direction:column;gap:4px;align-items:flex-end;margin-left:auto";
     function navRow(lab,items){var d=document.createElement("div");d.style.cssText="display:flex;gap:6px;align-items:center";
-      var l=document.createElement("b");l.textContent=lab;l.style.cssText="font-size:11px;color:#1d4ed8;min-width:34px;text-align:right;white-space:nowrap";d.appendChild(l);
+      var l=document.createElement("b");l.textContent=lab;l.style.cssText="font-size:11px;color:#1d4ed8;min-width:34px;text-align:right;white-space:nowrap";d.appendChild(l);if(lab.indexOf("QN")===0){l.id="mfQNL";try{if(MF.n&&mfIssues(MF.n).length)l.style.color="#b42318"}catch(e){}}
       items.forEach(function(x){
         if(x&&x.nodeType===1&&x.tagName==='SPAN'){d.insertBefore(x,l);return}
         if(x&&x.nodeType===1){d.appendChild(x);return}
@@ -7055,6 +7095,35 @@ function omDeFoot(out){
 (function(){var b=document.getElementById("mfSSave");if(!b||document.getElementById("mfAsImg"))return;
   var l=document.createElement("label");l.style.cssText="display:flex;gap:6px;align-items:center;font-size:14px;margin:6px 0";
   l.innerHTML='<input type="checkbox" id="mfAsImg"> Text/SVG nahi, sirf image rakho';b.insertAdjacentElement("beforebegin",l)})();
+</script>
+<style>
+#mfSticky>.mfrow{display:none!important}
+#mfAsImg{}label:has(>#mfAsImg){display:none!important}
+#mfTx.qcl #mfTxQ,#mfTx.qcl #mfFRp{display:none!important}
+#mfTx.bcl #mfBoxBar>:not(b):not(.mfarr){display:none!important}
+#mfCropBar.mfcl>*:not(h3){display:none!important}
+.mfarr{padding:2px 6px;margin:0 6px 0 0;display:inline-flex;align-items:center;vertical-align:middle;background:#fff;border:1px solid #9fb0c8;border-radius:7px;color:#1d4ed8}
+.mfarr svg{width:16px;height:16px;transition:transform .15s;transform:rotate(-90deg)}
+.mfarr.open svg{transform:none}
+</style>
+<script>
+(function(){
+  var ic='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>';
+  function arrow(host,box,cls,first){
+    if(!host||!box||host.querySelector(".mfarr"))return;
+    var b=document.createElement("button");b.type="button";b.className="mfarr";b.innerHTML=ic;b.title="Dikhao / chhupao";b.setAttribute("aria-label","Show or hide");
+    box.classList.add(cls);
+    b.onclick=function(e){e.preventDefault();e.stopPropagation();var hid=box.classList.toggle(cls);b.classList.toggle("open",!hid)};
+    host.insertBefore(b,host.firstChild)}
+  function go(){
+    var tx=document.getElementById("mfTx"),lab=document.getElementById("mfTxQL");
+    if(tx&&lab)arrow(lab.closest("div"),tx,"qcl");
+    var bb=document.getElementById("mfBoxBar");if(tx&&bb)arrow(bb,tx,"bcl");
+    var cb=document.getElementById("mfCropBar");if(cb){var h=cb.querySelector("h3");arrow(h,cb,"mfcl")}}
+  go();setTimeout(go,800);setInterval(go,2000);
+  /* QN label red while this question has something missing */
+  var t=setInterval(function(){try{var l=document.getElementById("mfQNL");if(l&&typeof MF!=="undefined"&&MF.n)l.style.color=mfIssues(MF.n).length?"#b42318":"#1d4ed8"}catch(e){}},600);
+})();
 </script>
 <script>
 (function(){var d=document.getElementById("dl");if(!d||document.getElementById("fontSerif"))return;
