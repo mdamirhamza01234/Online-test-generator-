@@ -7097,7 +7097,8 @@ function omDeFoot(out){
   l.innerHTML='<input type="checkbox" id="mfAsImg"> Text/SVG nahi, sirf image rakho';b.insertAdjacentElement("beforebegin",l)})();
 </script>
 <style>
-#mfSticky>.mfrow{display:none!important}
+#mfSticky .mftop,#mfSticky #mfSeg,#mfSticky #mfCropBtns,#mfSRow>button:not(#mfDel):not(#mfSSave){display:none!important}
+#mfSticky>.mfrow:not(.mftop){display:flex!important}
 #mfAsImg{}label:has(>#mfAsImg){display:none!important}
 #mfTx.qcl #mfTxQ,#mfTx.qcl #mfFRp{display:none!important}
 #mfTx.bcl #mfBoxBar>:not(b):not(.mfarr),#mfTx.bcl #mfTxOpts{display:none!important}
