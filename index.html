@@ -110,6 +110,7 @@ main{padding-bottom:110px}
 #go{width:100%;padding:14px;font-size:16px;margin-top:16px}
 .mfdet{border:1px dashed var(--line);border-radius:8px;padding:8px 12px;margin:10px 0;background:#fbfcfe}
 .mfdet>summary{cursor:pointer;font-size:13.5px;font-weight:600;color:var(--blue)}
+.mfdet>summary{list-style:none;display:flex;align-items:center;gap:8px}.mfdet>summary::-webkit-details-marker{display:none}.mfdet>summary::after{content:'';margin-left:auto;flex:none;width:9px;height:9px;border-right:2.4px solid currentColor;border-bottom:2.4px solid currentColor;transform:rotate(45deg);margin-top:-4px;transition:transform .15s}.mfdet[open]>summary::after{transform:rotate(225deg);margin-top:4px}
 .mfdet[open]>summary{margin-bottom:6px}
 .mfcur:empty{display:none}
 #mfCropBar.grp{margin-top:14px}
@@ -7124,8 +7125,8 @@ function omDeFoot(out){
 #mfTx.bcl #mfBoxBar>:not(b):not(.mfarr),#mfTx.bcl #mfTxOpts{display:none!important}
 #mfCropBar.mfcl>*:not(h3){display:none!important}
 .mfarr{padding:2px 8px;margin:0 0 0 auto;display:inline-flex;align-items:center;vertical-align:middle;background:#fff;border:1px solid #9fb0c8;border-radius:7px;color:#1d4ed8}
-.mfarr svg{width:16px;height:16px;transition:transform .15s;transform:rotate(-90deg)}
-.mfarr.open svg{transform:none}
+.mfarr svg{width:16px;height:16px;transition:transform .15s}
+.mfarr.open svg{transform:rotate(180deg)}
 </style>
 <script>
 (function(){
