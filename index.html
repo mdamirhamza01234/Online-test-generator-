@@ -7100,9 +7100,9 @@ function omDeFoot(out){
 #mfSticky>.mfrow{display:none!important}
 #mfAsImg{}label:has(>#mfAsImg){display:none!important}
 #mfTx.qcl #mfTxQ,#mfTx.qcl #mfFRp{display:none!important}
-#mfTx.bcl #mfBoxBar>:not(b):not(.mfarr){display:none!important}
+#mfTx.bcl #mfBoxBar>:not(b):not(.mfarr),#mfTx.bcl #mfTxOpts{display:none!important}
 #mfCropBar.mfcl>*:not(h3){display:none!important}
-.mfarr{padding:2px 6px;margin:0 6px 0 0;display:inline-flex;align-items:center;vertical-align:middle;background:#fff;border:1px solid #9fb0c8;border-radius:7px;color:#1d4ed8}
+.mfarr{padding:2px 8px;margin:0 0 0 auto;display:inline-flex;align-items:center;vertical-align:middle;background:#fff;border:1px solid #9fb0c8;border-radius:7px;color:#1d4ed8}
 .mfarr svg{width:16px;height:16px;transition:transform .15s;transform:rotate(-90deg)}
 .mfarr.open svg{transform:none}
 </style>
@@ -7114,7 +7114,7 @@ function omDeFoot(out){
     var b=document.createElement("button");b.type="button";b.className="mfarr";b.innerHTML=ic;b.title="Dikhao / chhupao";b.setAttribute("aria-label","Show or hide");
     box.classList.add(cls);
     b.onclick=function(e){e.preventDefault();e.stopPropagation();var hid=box.classList.toggle(cls);b.classList.toggle("open",!hid)};
-    host.insertBefore(b,host.firstChild)}
+    if(host.tagName==='H3'){b.style.float='right';host.appendChild(b)}else host.appendChild(b)}
   function go(){
     var tx=document.getElementById("mfTx"),lab=document.getElementById("mfTxQL");
     if(tx&&lab)arrow(lab.closest("div"),tx,"qcl");
