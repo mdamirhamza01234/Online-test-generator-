@@ -2727,7 +2727,7 @@ $("dl").onclick=function(){
 var MQF=null,MSF=null,PGH={q:{},s:{}};
 var MF={n:0,step:"q",lang:"en",src:"q",page:0,rsrc:null,zoom:1,sel:null,drag:null,parts:[],docs:{},tok:0,task:null,last:{q:1,s:1},busy:false,pick:"",aT:"s",aJ:false};
 var MFI={q:svgI("doc"),s:svgI("bulb"),a:svgI("key")},LN={en:"English",hi:"Hindi"},MFSTEPS=[["q","1. Question"],["s","2. Solution"],["a","3. Correct option"]];
-function mfHints(qT,sT){PGH={q:{},s:{}};
+function mfHints(qT,sT){PGH={q:{},s:{},qp:{},sp:{}};qT.forEach(function(t){if(t.n<1000&&t.pcs&&t.pcs.length)PGH.qp[t.n]=t.pcs.map(function(c){return {p:c.p,x0:c.x0,y0:c.y0,x1:c.x1,y1:c.y1}})});sT.forEach(function(t){if(t.n<1000&&t.pcs&&t.pcs.length)PGH.sp[t.n]=t.pcs.map(function(c){return {p:c.p,x0:c.x0,y0:c.y0,x1:c.x1,y1:c.y1}})});
   qT.forEach(function(t){if(t.n<1000&&t.pcs&&t.pcs.length)PGH.q[t.n]=t.pcs[0].p});
   sT.forEach(function(t){if(t.n<1000&&t.pcs&&t.pcs.length)PGH.s[t.n]=t.pcs[0].p})}
 function mfHint(kind,n){var H=PGH[kind]||{};if(H[n]!=null)return H[n]+1;
@@ -6759,6 +6759,7 @@ function omDeFoot(out){
     return '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px"><div style="flex:none;display:flex;align-items:center;gap:6px">'+x
       +'<button type="button" class="sec" title="Question (upar wale Question button jaisa)" onclick="window.__mfQS(\'q\')" style="'+qb+'">Que</button>'
       +'<button type="button" class="sec" title="Solution (upar wale Solution button jaisa)" onclick="window.__mfQS(\'s\')" style="'+qb+'">Sol</button>'
+      +'<button type="button" class="sec" title="Is question ko PDF se crop karke Gemini se OCR karao" onclick="window.__mfAIOCR(this)" style="'+qb+';color:#fff;background:#7c3aed;border-color:#7c3aed;font-weight:700">AI OCR</button>'
       +'</div><div id="mfTxSlot" style="margin-left:auto;display:flex;min-width:0"></div></div>'}
   /* v29-24: "All opt img/SVG to text" tick on the right of the ANSWER heading (question step only) */
   function hasOptFig(){try{for(var k=0;k<TX.figs.length;k++){if(/^mfTxO[1-4]$/.test(figWhere(k)))return true}}catch(e){}return false}
@@ -7044,14 +7045,40 @@ function omDeFoot(out){
     while((x=m.exec(t))){if(last!==null)put(last,t.slice(pos,x.index));last=x[1];pos=m.lastIndex}
     if(last!==null)put(last,t.slice(pos));else o.q=aiClean(t);return o}
   window.OM_AI={stream:aiStream,clean:aiClean,rule:AIRULE,key:aiKey};
-  async function takeAI(){
+  /* "AI OCR" button next to Que / Sol: crop THIS question (or solution) from the PDF automatically and let Gemini write it */
+  async function autoRegionB64(){
+    var n=MF.n,key=MF.step==="q"?"qp":"sp",src=MF.step==="q"?"q":"s",pcs=(typeof PGH!=="undefined"&&PGH[key]&&PGH[key][n])||null;
+    if(!pcs||!pcs.length)return null;
+    var doc=await mfDoc(src),cs=[],SC=3;
+    for(var i=0;i<pcs.length;i++){var pc=pcs[i],pg=await doc.getPage(pc.p+1),v=pg.getViewport({scale:SC}),cv=document.createElement("canvas");cv.width=Math.floor(v.width);cv.height=Math.floor(v.height);
+      var cx=cv.getContext("2d");cx.fillStyle="#fff";cx.fillRect(0,0,cv.width,cv.height);await pg.render({canvasContext:cx,viewport:v}).promise;
+      var pad=3,X=Math.max(0,Math.round((pc.x0-pad)*SC)),Y=Math.max(0,Math.round((pc.y0-pad)*SC)),W=Math.min(cv.width-X,Math.round((pc.x1-pc.x0+2*pad)*SC)),H=Math.min(cv.height-Y,Math.round((pc.y1-pc.y0+2*pad)*SC));
+      if(W<20||H<10){cv.width=cv.height=0;continue}
+      var o=document.createElement("canvas");o.width=W;o.height=H;var g=o.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,W,H);g.drawImage(cv,X,Y,W,H,0,0,W,H);cv.width=cv.height=0;cs.push(o)}
+    if(!cs.length)return null;
+    var tw=0,th=0;cs.forEach(function(c){tw=Math.max(tw,c.width);th+=c.height});
+    var all=document.createElement("canvas");all.width=tw;all.height=th;var ga=all.getContext("2d");ga.fillStyle="#fff";ga.fillRect(0,0,tw,th);var yy=0;cs.forEach(function(c){ga.drawImage(c,0,yy);yy+=c.height;c.width=c.height=0});
+    var b=all.toDataURL("image/jpeg",0.92).split(",")[1];all.width=all.height=0;return b}
+  window.__mfAIOCR=async function(btn){
+    try{
+      if(!R||!MF.n)return;
+      if(!aiKey()){say("Pehle ⚙ Settings mein Gemini API key daalo.",true);return}
+      var lab=btn&&btn.textContent,t0=Date.now(),tm=btn&&setInterval(function(){btn.textContent="⏱ "+((Date.now()-t0)/1000).toFixed(1)+"s"},100);
+      try{
+        say("PDF se is question ka area crop ho raha hai ...");
+        var b=await autoRegionB64();
+        if(!b){b=await imgSel();if(!b){say("Is question ki jagah nahi mili — PDF page par box drag karke area select karo, phir wapas AI OCR dabao.",true);return}}
+        await takeAI(b,true)
+      }finally{if(tm)clearInterval(tm);if(btn)btn.textContent=lab}
+    }catch(e){say("AI OCR nahi chala: "+e.message,true)}};
+  async function takeAI(b64pre,forceAll){
     if(!aiKey()){say("AI tick ON hai par Gemini key nahi hai — ⚙ Settings mein key daalo.",true);return}
-    var b64=await imgSel();if(!b64){say("Area select karo (box drag).",true);return}
+    var b64=b64pre||await imgSel();if(!b64){say("Area select karo (box drag).",true);return}
     var isQ=MF.step==="q",tg=TX.tg,t0=Date.now(),b1=$("mfTxTake"),b2=$("mfTxTake2"),tm=setInterval(function(){var l="⏱ "+((Date.now()-t0)/1000).toFixed(1)+"s";b1.textContent=l;if(b2)b2.textContent=l},100);
     say("Gemini padh raha hai (live) ...");
     var fin=function(){clearInterval(tm);drawTg()};
     try{
-      if(isQ&&tg==="all"){
+      if(isQ&&(tg==="all"||forceAll)){
         var seen=false;
         await aiStream(b64,"This picture is ONE NEET/JEE question with its four options. Write it out in exactly this style (this is a perfect example of the style - copy the STYLE, not the content):\n\nGiven three vectors $\\vec{A}$, $\\vec{B}$, and $\\vec{R}$ such that $\\vec{R} = \\vec{A} + \\vec{B}$. $\\vec{R}$ is perpendicular to $\\vec{A}$ and $|\\vec{R}| = 6$. If $|\\vec{A}| + |\\vec{B}| = 18$; then the angle between $\\vec{A}$ and $\\vec{B}$ is:\n\n(1) $135^\\circ$\n(2) $150^\\circ$\n(3) $127^\\circ$\n(4) $143^\\circ$\n\nSo: the question first, then a blank line, then the four options each on its own line starting with (1) (2) (3) (4). Every symbol, vector, magnitude bar, power, subscript, unit and degree sign is LaTeX inside $...$, plain words stay outside the dollars. Output ONLY this text. If an option is only a diagram write just its label e.g. (3). "+AIRULE,function(t){
           var o=split(aiClean(t).replace(/^\s*(?:Q\.?\s*)?\d{1,3}\s*[.)]\s*/i,""));for(var k=1;k<=4;k++)o.o[k-1]=o.o[k-1].replace(/\s*\n+\s*/g," ");$("mfTxQ").value=o.q;for(k=1;k<=4;k++)if(o.o[k-1]||!/‹fig:/.test($("mfTxO"+k).value))$("mfTxO"+k).value=o.o[k-1];pv2()});
