@@ -241,9 +241,9 @@ body:not(.needUp) #eqSecs>section:has(#bzFile),body:not(.needUp) #eqSecs>section
       <label for="fq">Question paper PDF</label>
       <input type="file" id="fq" accept="application/pdf" multiple>
       <div id="fqList"></div>
-      <label for="fs">Answer key / Solution PDF <small>(optional — leave empty if one PDF contains both questions and solutions; the tool detects the layout automatically: solution after each question, or all questions first followed by the answer key and solutions)</small></label>
+      <label for="fs">Answer key / Solution PDF</label>
       <input type="file" id="fs" accept="application/pdf" multiple>
-      <small style="display:block;margin-top:4px">You can select several PDFs at once (for example one PDF per subject) or add them one by one. They are joined in the order shown below (use <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7M12 19V5"/></svg> <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M19 12l-7 7-7-7"/></svg> to change it). When several PDFs are given, the tool also tries to put them in the same order as the question paper.</small>
+      
       <div id="fsList"></div>
     </section>
     <section class="grp">
@@ -6538,7 +6538,7 @@ function omDeFoot(out){
   })();
   /* v29-27: Box buttons -> insert [[...]] square-box markup at the cursor of the text box you last used */
   (function(){var last=$("mfTxQ"),bar=document.createElement("div");bar.id="mfBoxBar";bar.style.cssText="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 8px";
-    var lb=document.createElement("b");lb.textContent="Box:";lb.style.fontSize="13px";bar.appendChild(lb);
+    var lb=document.createElement("b");lb.textContent="Opt:";lb.style.fontSize="13px";bar.appendChild(lb);
     [["m-box","[[-2|-1|0|+1|+2]]","m value boxes: -2 -1 0 +1 +2"],["\u2191\u2193 box","[[ud|u|u|u|u]]","Orbital boxes: u=\u2191  d=\u2193  ud=\u2191\u2193  (khali box = bas | | )"],["label","^{m_l}","Box ke upar label (box ke baad lagao)"]].forEach(function(b){
       var e=document.createElement("button");e.type="button";e.className="sec";e.textContent=b[0];e.title=b[2];e.style.cssText="padding:6px 10px";
       e.onclick=function(){var t=last||$("mfTxQ"),v=t.value,a=t.selectionStart==null?v.length:t.selectionStart,z=t.selectionEnd==null?a:t.selectionEnd;
@@ -6862,7 +6862,10 @@ function omDeFoot(out){
     var o=[m[2],m[3],m[4],m[5]].map(function(x){return x.trim()});
     if(o.some(function(x){return !x||/\u2039fig:/.test(x)||x.replace(/\\[a-zA-Z]+/g,"c").replace(/[{}$^_\s]/g,"").length>16}))return null;
     function fl(x){return (f||[]).map(function(b,k){return x.indexOf("\u2039fig:"+k+"\u203a")>=0?b:null})}
-    return rmG(m[1],fl(m[1]))+'<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;margin-top:6px">'+o.map(function(x,k){return '<div style="display:flex;gap:6px;align-items:center;min-width:0"><span>('+(k+1)+')</span><span style="min-width:0;overflow-x:auto">'+rmG(x,fl(x))+'</span></div>'}).join("")+'</div>'}
+    var four=!!window.__pv4;
+    return rmG(m[1],fl(m[1]))+'<div style="display:grid;grid-template-columns:'+(four?'1fr':'1fr 1fr')+';gap:6px 14px;margin-top:6px">'+o.map(function(x,k){return '<div style="display:flex;gap:6px;align-items:center;min-width:0"><span>('+(k+1)+')</span><span style="min-width:0;overflow-x:auto">'+rmG(x,fl(x))+'</span></div>'}).join("")+'</div>'
+      +'<div style="text-align:right;margin-top:6px"><button type="button" title="Preview mein options 2 line ya 4 line mein dekho" onclick="window.__pv4=!window.__pv4;try{localStorage.setItem(\'pv4\',window.__pv4?\'1\':\'\')}catch(e){}window.__pvRefresh&&window.__pvRefresh()" style="padding:3px 10px;font-size:12px;font-weight:700;background:#fff;color:#1d4ed8;border:1px solid #9fb0c8;border-radius:7px">'+(four?'2 line mein dekho':'4 line mein dekho')+'</button></div>'}
+  try{window.__pv4=!!localStorage.getItem('pv4')}catch(e){}
   function pvPart(v,f){if(v&&v!==BLANK&&isImg(v))return '<img src="data:image/jpeg;base64,'+v+'" style="max-width:100%;height:auto;display:block">';
     var t=String(v||"").trim();if(!t)return "";try{return rmG(t,f||[])}catch(e){return t.replace(/</g,"&lt;")}}
   function pvAns(i){var a=R&&R.ans?R.ans[i]:"";if(Array.isArray(a))a=a.join(", ");a=String(a==null?"":a).trim();return a?(/^[1-4A-Da-d](\s*,\s*[1-4A-Da-d])*$/.test(a)?a.split(/\s*,\s*/).map(function(x){return "("+x+")"}).join(", "):a.replace(/</g,"&lt;")):""}
@@ -6897,6 +6900,7 @@ function omDeFoot(out){
     try{var slot=$("mfTxSlot");if(act&&slot){act.style.cssText="display:flex;flex-wrap:nowrap;gap:4px;align-items:center;margin:0;min-width:0";
       Array.prototype.forEach.call(act.querySelectorAll("button"),function(b){b.style.margin="0";b.style.padding=b.id==="mfTxPrev"||b.id==="mfTxNext"?"6px 7px":"6px 8px";b.style.fontSize="13px";b.style.whiteSpace="nowrap";b.style.flex="none";b.style.minWidth="0"});
       slot.appendChild(act)}}catch(e){}}
+  window.__pvRefresh=function(){try{pv2()}catch(e){console.warn('pvRefresh',e)}};
   function targets(){return MF.step==="q"?[["all","All"],["q","Que"],["sol","Sol"],["1","Opt1"],["2","Opt2"],["3","Opt3"],["4","Opt4"],["ans","Ans"]]:[["all","All"],["q","Sol"],["qst","Que"]]}
   function drawTg(){var b=$("mfTxTg");b.innerHTML="";
     if(!targets().some(function(x){return x[0]===TX.tg}))TX.tg="q";
