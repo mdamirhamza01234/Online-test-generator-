@@ -6817,7 +6817,8 @@ function omDeFoot(out){
   function twoCol(t,f){var m=/^([\s\S]*?)\n\s*\(\s*1\s*\)([\s\S]*?)\n\s*\(\s*2\s*\)([\s\S]*?)\n\s*\(\s*3\s*\)([\s\S]*?)\n\s*\(\s*4\s*\)([\s\S]*)$/.exec(t);if(!m)return null;
     var o=[m[2],m[3],m[4],m[5]].map(function(x){return x.trim()});
     if(o.some(function(x){return !x||/\u2039fig:/.test(x)||x.replace(/\\[a-zA-Z]+/g,"c").replace(/[{}$^_\s]/g,"").length>16}))return null;
-    return rmG(m[1],f)+'<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;margin-top:6px">'+o.map(function(x,k){return '<div style="display:flex;gap:6px;align-items:center;min-width:0"><span>('+(k+1)+')</span><span style="min-width:0;overflow-x:auto">'+rmG(x,f)+'</span></div>'}).join("")+'</div>'}
+    function fl(x){return (f||[]).map(function(b,k){return x.indexOf("\u2039fig:"+k+"\u203a")>=0?b:null})}
+    return rmG(m[1],fl(m[1]))+'<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;margin-top:6px">'+o.map(function(x,k){return '<div style="display:flex;gap:6px;align-items:center;min-width:0"><span>('+(k+1)+')</span><span style="min-width:0;overflow-x:auto">'+rmG(x,fl(x))+'</span></div>'}).join("")+'</div>'}
   function pvPart(v,f){if(v&&v!==BLANK&&isImg(v))return '<img src="data:image/jpeg;base64,'+v+'" style="max-width:100%;height:auto;display:block">';
     var t=String(v||"").trim();if(!t)return "";try{return rmG(t,f||[])}catch(e){return t.replace(/</g,"&lt;")}}
   function pvAns(i){var a=R&&R.ans?R.ans[i]:"";if(Array.isArray(a))a=a.join(", ");a=String(a==null?"":a).trim();return a?(/^[1-4A-Da-d](\s*,\s*[1-4A-Da-d])*$/.test(a)?a.split(/\s*,\s*/).map(function(x){return "("+x+")"}).join(", "):a.replace(/</g,"&lt;")):""}
