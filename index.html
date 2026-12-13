@@ -3122,7 +3122,12 @@ try{mfStickyUpd()}catch(e){}
 function mfStepQ(d){if(!R||!MF.n)return;var to=MF.n+d;if(to<1||to>R.n)return;mfClearParts();mfOpen(to,MF.step);mfMsg("")}
 $("mfSPrev").onclick=function(){mfStepQ(-1)};$("mfSNext").onclick=function(){mfStepQ(1)};
 /* v3.9.9.x: condensed structural formula drawn as  H3C-CH-CH-CH3 / "| |" / "OH Br"  ->  KaTeX array (one column per atom and per bond) */
-function structArr(t){
+function tightArr(t){return typeof t!=="string"?t:t.replace(/\\begin\{array\}(\{[^}]*\})([\s\S]*?)\\end\{array\}/g,function(m,sp,b){
+  if(b.indexOf("mkern-16mu")>=0)return m;
+  b=b.replace(/(^|&|\\\\)(\s*)-(\s*)(?=&|\\\\|$)/g,function(x,a,l,r){return a+l+"\\mkern-16mu\\text{—}\\mkern-16mu"+r});
+  return "\\begin{array}"+sp+b+"\\end{array}"})}
+function structArr(t){return tightArr(structArr0(t))}
+function structArr0(t){
   t=String(t==null?"":t);if(t.indexOf("\n")<0)return t;
   var ls=t.split("\n"),out=[],BAR=/^[\s|∣│¦!ǀlI‖]+$/;
   function el(a){a=a.replace(/\s+/g,"");if(!/^[A-Z][A-Za-z0-9()]*$/.test(a))return null;
