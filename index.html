@@ -6534,6 +6534,35 @@ function omDeFoot(out){
   function say(t,bad){mfMsg(t,bad)}
   /* v29-24: tick -> every image / SVG that sits inside Option 1-4 becomes text (same as the card's "Img/SVG -> Text", done for all options at once) */
   var _allTxBusy=false;
+  var _optAIbusy=false;
+  async function optAIOCR(btn){
+    if(_optAIbusy)return;if(!aiKey()){say("Pehle \u2699 Settings mein Gemini API key daalo.",true);return}
+    var ks=[];for(var k=0;k<TX.figs.length;k++)if(/^mfTxO[1-4]$/.test(figWhere(k)))ks.push(k);
+    if(!ks.length){say("Options mein koi img/SVG nahi mila.",true);return}
+    _optAIbusy=true;var lab=btn.textContent,t0=Date.now(),tm=setInterval(function(){btn.textContent="\u23f1 "+((Date.now()-t0)/1000).toFixed(1)+"s"},100);
+    say("Gemini "+ks.length+" option ek saath padh raha hai ...");
+    var res={},bad=0,last="";
+    try{
+      await Promise.all(ks.map(async function(k){
+        try{
+          var f=TX.figs[k],b64=figIsSvg(f)?await svgToImg(f):(picB64(f)||{}).b64;if(!b64)throw new Error("image nahi mili");
+          var w=figWhere(k),txt="";
+          await aiStream(b64,"This picture is ONE answer OPTION of a NEET/JEE question. Return ONLY the text of that option (without its (1)/(A) label). "+AIRULE,function(t){txt=aiClean(t)},"image/jpeg",true);
+          txt=txt.replace(/^\s*\(?\s*[1-4A-Da-d]\s*[).]\s*/,"").trim();if(!txt)throw new Error("khaali jawab");res[k]=txt
+        }catch(er){bad++;last=er.message}
+      }));
+      var done=Object.keys(res).map(Number).sort(function(a,b){return b-a});
+      done.forEach(function(k){
+        var wh=figWhere(k),e=$(wh),tag=new RegExp("\u2039fig:"+k+"\u203a"),one=/(^|\n)\u00a6/.test(res[k])?res[k]:res[k].replace(/\s*\n+\s*/g," ");
+        e.value=tag.test(e.value)?e.value.replace(tag,one).trim():one;
+        ["mfTxQ","mfTxO1","mfTxO2","mfTxO3","mfTxO4"].forEach(function(id){var z=$(id);z.value=z.value.replace(/\u2039fig:(\d+)\u203a/g,function(m,q){q=+q;return q>k?"\u2039fig:"+(q-1)+"\u203a":m})});
+        if(!TX.pos){var _pa=MF.step==="q"?R.qfp:R.sfp;_pa=_pa&&_pa[MF.n-1];if(_pa&&_pa.length===TX.figs.length)TX.pos=_pa.slice()}
+        TX.figs.splice(k,1);if(TX.pos&&TX.pos.length>k)TX.pos.splice(k,1)});
+      figsHtml();pv2();
+      say(done.length+" option AI se text ho gaye ("+((Date.now()-t0)/1000).toFixed(1)+"s)"+(bad?(", "+bad+" nahi hue ("+last+")"):"")+". Preview dekho, phir Save text dabao.",!!bad&&!done.length)
+    }catch(er){say("Opt AI OCR nahi chala: "+er.message,true)}
+    finally{clearInterval(tm);_optAIbusy=false;try{btn.textContent=lab}catch(e){}}}
+  $("mfTxPv").addEventListener("click",function(e){var b=e.target&&e.target.closest&&e.target.closest("#mfOptAI");if(b)optAIOCR(b)});
   $("mfTxPv").addEventListener("change",async function(e){var c=e.target;if(!c||c.id!=="mfAllTx")return;
     if(!c.checked)return;
     if(_allTxBusy){c.checked=false;return}
@@ -6830,7 +6859,7 @@ function omDeFoot(out){
       +'</div><div id="mfTxSlot" style="margin-left:auto;display:flex;min-width:0"></div></div>'}
   /* v29-24: "All opt img/SVG to text" tick on the right of the ANSWER heading (question step only) */
   function hasOptFig(){try{for(var k=0;k<TX.figs.length;k++){if(/^mfTxO[1-4]$/.test(figWhere(k)))return true}}catch(e){}return false}
-  function pvBox(lab,col,html){var tk=(lab==="Answer"&&MF.step==="q"&&hasOptFig())?'<label style="display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;letter-spacing:0;text-transform:none;color:#1d4ed8;cursor:pointer;white-space:nowrap"><input type="checkbox" id="mfAllTx" style="width:15px;height:15px;margin:0;flex:none;accent-color:#1d4ed8">All opt img/SVG to text</label>':"";
+  function pvBox(lab,col,html){var tk=(lab==="Answer"&&MF.step==="q"&&hasOptFig())?'<button type="button" id="mfOptAI" style="background:#7c3aed;color:#fff;border:0;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:700;margin-right:8px">Opt AI OCR</button><label style="display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;letter-spacing:0;text-transform:none;color:#1d4ed8;cursor:pointer;white-space:nowrap"><input type="checkbox" id="mfAllTx" style="width:15px;height:15px;margin:0;flex:none;accent-color:#1d4ed8">All opt img/SVG to text</label>':"";
     var sol=/^solution/i.test(lab),op=!!window.__pvSolOpen,arr=sol?'<button type="button" aria-label="Show or hide solution" onclick="window.__pvSolOpen=!window.__pvSolOpen;var o=window.__pvSolOpen,c=this.closest(\'[data-pvb]\').querySelector(\'.pvc\');c.style.display=o?\'\':\'none\';this.firstChild.style.transform=o?\'rotate(180deg)\':\'none\'" style="margin-left:auto;padding:2px 8px;background:#fff;border:1px solid #9fb0c8;border-radius:7px;color:#1d4ed8;display:inline-flex;align-items:center"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;transition:transform .15s;transform:'+(op?'rotate(180deg)':'none')+'"><path d="m6 9 6 6 6-6"/></svg></button>':"";
     return '<div data-pvb="1" style="margin-top:10px;padding-top:8px;border-top:1px dashed #9fb0c8"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px"><span style="font-size:12px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:'+col+'">'+lab+'</span>'+tk+arr+'</div><div class="pvc"'+(sol&&!op?' style="display:none"':'')+'>'+html+'</div></div>'}
   function qNum(html){var n=MF.n||1;return '<div style="display:flex;gap:8px;align-items:flex-start"><b style="flex:none;min-width:34px;text-align:center;background:#1d4ed8;color:#fff;border-radius:8px;padding:3px 8px;font-size:15px">Q'+n+'</b><div style="flex:1;min-width:0">'+html+'</div></div>'}
