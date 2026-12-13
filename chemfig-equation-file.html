@@ -100,12 +100,12 @@ function parse(src){
     i++;var m=/^\d+/.exec(s.slice(i));if(!m)err("ring size");
     var n=parseInt(m[0],10);i+=m[0].length;
     if(n<3||n>12)err("ring size");
-    if(s.charAt(i)==="[")  {var j=s.indexOf("]",i);i=j+1}
+    var rot=0;if(s.charAt(i)==="["){var j=s.indexOf("]",i),ra=parseFloat(s.slice(i+1,j).replace(/^:/,""));if(!isNaN(ra))rot=ra;i=j+1}
     if(s.charAt(i)!=="(")err("( expected after ring");
     i++;
     var R=L/(2*Math.sin(Math.PI/n)),cx,cy,ph0,V=[],k;
-    if(from){var d=dirv(inAng),sx=from.x+L*len*d[0],sy=from.y+L*len*d[1];cx=sx+R*d[0];cy=sy+R*d[1];ph0=inAng+180}
-    else{cx=0;cy=0;ph0=210}
+    if(from){var d=dirv(inAng),sx=from.x+L*len*d[0],sy=from.y+L*len*d[1];cx=sx+R*d[0];cy=sy+R*d[1];ph0=inAng+180+rot}
+    else{cx=0;cy=0;ph0=210+rot}
     for(k=0;k<n;k++){var ph=ph0+360*k/n;V.push(node("",cx+R*Math.cos(ph*D2R),cy+R*Math.sin(ph*D2R)));V[k].rad=ph}
     if(from)edge(from,V[0],"-",null,inAng);
     ws();if(labelStart())V[0].label=readLabel();
