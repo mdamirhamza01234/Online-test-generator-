@@ -83,6 +83,8 @@ button.mfopt.on{background:var(--green);color:#fff;border-color:var(--green)}
 #mfSRow>label{order:-1;flex:1 1 100%;margin:0!important;padding:11px 12px;background:#f5f8ff;border:1px solid var(--line);border-radius:10px;font-size:14px;line-height:1.35;cursor:pointer}
 #mfSRow>label input{flex:0 0 auto;width:20px;height:20px;margin:0}
 #mfSRow #mfDel{order:1;flex:0 0 58px;min-height:50px;display:flex;align-items:center;justify-content:center;padding:0}
+#mfSSave,#mfTxKind,#mfTxTake,#mfTxTake2,#mfTkRow{display:none!important}
+#mfSRow #mfGoRow{order:2;flex:1 1 0;margin:0;flex-wrap:nowrap;min-height:50px}#mfSRow #mfGoRow input{width:70px;flex:1 1 60px;min-width:0}#mfSRow #mfGoRow .gn{display:none}
 #mfSRow #mfSSave{order:2;flex:1 1 0;min-height:50px;display:flex;align-items:center;justify-content:center;padding:0 12px}
 #mfSRow #mfSSave svg,#mfSRow #mfDel svg{width:22px;height:22px}
 #mfSInfo small{font-weight:600;color:#46566a}
@@ -2732,7 +2734,7 @@ function mfHints(qT,sT){PGH={q:{},s:{},qp:{},sp:{}};qT.forEach(function(t){if(t.
   sT.forEach(function(t){if(t.n<1000&&t.pcs&&t.pcs.length)PGH.s[t.n]=t.pcs[0].p})}
 function mfHint(kind,n){var H=PGH[kind]||{};if(H[n]!=null)return H[n]+1;
   for(var d=1;d<R.n;d++){if(H[n-d]!=null)return H[n-d]+1;if(H[n+d]!=null)return H[n+d]+1}return 0}
-function mfMsg(t,bad){var m=$("mfMsg");m.textContent=t||"";m.style.color=bad?"#b42318":"var(--green)"}
+function mfMsg(t,bad){try{var tt=document.getElementById("mfToast");if(!tt){tt=document.createElement("div");tt.id="mfToast";tt.style.cssText="position:fixed;left:10px;right:10px;bottom:84px;z-index:99999;padding:10px 12px;border-radius:10px;color:#fff;font-size:14px;box-shadow:0 4px 14px rgba(0,0,0,.3);display:none";document.body.appendChild(tt)}if(t){tt.textContent=t;tt.style.background=bad?"#b42318":"#14532d";tt.style.display="block";clearTimeout(tt._h);tt._h=setTimeout(function(){tt.style.display="none"},bad?9000:4500)}else tt.style.display="none"}catch(e){}var m=$("mfMsg");m.textContent=t||"";m.style.color=bad?"#b42318":"var(--green)"}
 function mfSecs(){return secsGet(R.n)}
 function mfType(n){if(!$("jeeOn").checked)return "s";return jeeTypes(mfSecs(),R.n)[n-1]||"s"}
 function mfAnsOf(n){if($("jeeOn").checked){var m=jeeKeyFrom($("jkey").value),v=m[n]!==undefined?m[n]:(R.raw&&R.raw[n-1]);return v?String(v):""}return R.ans[n-1]||0}
@@ -6830,7 +6832,7 @@ function omDeFoot(out){
     try{var slot=$("mfTxSlot");if(act&&slot){act.style.cssText="display:flex;flex-wrap:nowrap;gap:4px;align-items:center;margin:0;min-width:0";
       Array.prototype.forEach.call(act.querySelectorAll("button"),function(b){b.style.margin="0";b.style.padding=b.id==="mfTxPrev"||b.id==="mfTxNext"?"6px 7px":"6px 8px";b.style.fontSize="13px";b.style.whiteSpace="nowrap";b.style.flex="none";b.style.minWidth="0"});
       slot.appendChild(act)}}catch(e){}}
-  function targets(){return MF.step==="q"?[["all","All"],["q","Question"],["sol","Solution"],["1","Option 1"],["2","Option 2"],["3","Option 3"],["4","Option 4"],["ans","Ans Key"]]:[["all","All"],["q","Solution"],["qst","Question"]]}
+  function targets(){return MF.step==="q"?[["all","All"],["q","Que"],["sol","Sol"],["1","Opt1"],["2","Opt2"],["3","Opt3"],["4","Opt4"],["ans","Ans"]]:[["all","All"],["q","Sol"],["qst","Que"]]}
   function drawTg(){var b=$("mfTxTg");b.innerHTML="";
     if(!targets().some(function(x){return x[0]===TX.tg}))TX.tg="q";
     targets().forEach(function(x){var e=document.createElement("button");e.type="button";e.className="mfopt"+(x[0]===TX.tg?" on":"");e.textContent=x[1];
@@ -7048,7 +7050,7 @@ function omDeFoot(out){
   /* streaming call: onText(fullTextSoFar) is called on every chunk, so the boxes fill live */
   async function aiStream(b64,prompt,onText,mime,fast){
     var key=aiKey();if(!key)throw new Error("Pehle ⚙ Settings mein Gemini API key daalo (Save dabao).");
-    var imgs=Array.isArray(b64)?b64:[{b64:b64,mime:mime}],body={contents:[{parts:[{text:prompt}].concat(imgs.map(function(x){return {inline_data:{mime_type:x.mime||"image/jpeg",data:x.b64}}}))}],generationConfig:{temperature:0,mediaResolution:"MEDIA_RESOLUTION_HIGH",thinkingConfig:{thinkingBudget:768}}};if(fast)body.generationConfig.thinkingConfig={thinkingBudget:0};
+    var imgs=Array.isArray(b64)?b64:[{b64:b64,mime:mime}],body={contents:[{parts:[{text:(window.__aiExtra||"")+prompt}].concat(imgs.map(function(x){return {inline_data:{mime_type:x.mime||"image/jpeg",data:x.b64}}}))}],generationConfig:{temperature:0,mediaResolution:"MEDIA_RESOLUTION_HIGH",thinkingConfig:{thinkingBudget:768}}};if(fast)body.generationConfig.thinkingConfig={thinkingBudget:0};
     var ML=["gemini-flash-latest","gemini-2.5-flash","gemini-flash-lite-latest","gemini-2.5-flash-lite","gemini-3.5-flash-lite"],last="";
     try{last=localStorage.getItem("om_ai_model")||""}catch(e){}
     if(last){ML=ML.filter(function(m){return m!==last});ML.unshift(last)}
@@ -7111,8 +7113,14 @@ function omDeFoot(out){
       try{
         say("PDF se is question ka area crop ho raha hai ...");
         var b=await autoRegionB64();
-        if(!b){b=await imgSel();if(!b){say("Is question ki jagah nahi mili — PDF page par box drag karke area select karo, phir wapas AI OCR dabao.",true);return}}
-        await takeAI(b,true)
+        if(!b){b=MF.sel?await imgSel():null}
+        if(!b){
+          var isQ0=MF.step==="q",src0=isQ0?"q":"s",hp=mfHint(src0,MF.n),dc=await mfDoc(src0),arr=[];
+          for(var pi=hp;pi<=Math.min(hp+1,dc.numPages);pi++){var pg=await dc.getPage(pi),vp=pg.getViewport({scale:1.8}),cv=document.createElement("canvas");cv.width=vp.width;cv.height=vp.height;await pg.render({canvasContext:cv.getContext("2d"),viewport:vp}).promise;arr.push({b64:cv.toDataURL("image/jpeg",0.9).split(",")[1],mime:"image/jpeg"});cv.width=cv.height=0}
+          if(!arr.length){say("PDF page nahi mila — page par box drag karke AI OCR dabao.",true);return}
+          window.__aiExtra="These pictures are consecutive PDF pages. Transcribe ONLY question number "+MF.n+(isQ0?" (its question text and its four options)":"'s solution")+" - ignore every other question on the pages. ";
+          try{await takeAI(arr,true)}finally{window.__aiExtra=""}
+        }else await takeAI(b,true)
       }finally{if(tm)clearInterval(tm);if(btn)btn.textContent=lab}
     }catch(e){say("AI OCR nahi chala: "+e.message,true)}};
   async function takeAI(b64pre,forceAll){
@@ -7252,6 +7260,7 @@ function omDeFoot(out){
 #mfTx.qcl #mfTxQ,#mfTx.qcl #mfFRp{display:none!important}
 #mfTx.bcl #mfBoxBar>:not(b):not(.mfarr),#mfTx.bcl #mfTxOpts{display:none!important}
 #mfCropBar.mfcl>*:not(h3){display:none!important}
+.grp.pgcl>*:not(h3){display:none!important}
 .card.tscl>*:not(h2){display:none!important}
 .mfarr{padding:2px 8px;margin:0 0 0 auto;display:inline-flex;align-items:center;vertical-align:middle;background:#fff;border:1px solid #9fb0c8;border-radius:7px;color:#1d4ed8}
 .mfarr svg{width:16px;height:16px;transition:transform .15s}
@@ -7270,6 +7279,7 @@ function omDeFoot(out){
     var tx=document.getElementById("mfTx"),lab=document.getElementById("mfTxQL");
     if(tx&&lab)arrow(lab.closest("div"),tx,"qcl");
     var bb=document.getElementById("mfBoxBar");if(tx&&bb)arrow(bb,tx,"bcl");
+    var pb=document.getElementById("mfPdfBar");if(pb){var ps=pb.parentNode,ph=ps.querySelector("h3");arrow(ph,ps,"pgcl");if(ph&&ph.querySelector(".mfarr"))ph.querySelector(".mfarr").classList.add("open");ps.classList.remove("pgcl")}
     var cb=document.getElementById("mfCropBar");if(cb){var h=cb.querySelector("h3");arrow(h,cb,"mfcl")}
     var h2s=document.querySelectorAll(".card>h2");for(var i=0;i<h2s.length;i++){if(/Test Settings/.test(h2s[i].textContent)){var cd=h2s[i].parentNode;if(!h2s[i].querySelector(".mfarr")){h2s[i].style.display="flex";h2s[i].style.alignItems="center";arrow(h2s[i],cd,"tscl");var bt=h2s[i].querySelector(".mfarr");if(bt){bt.classList.add("open");cd.classList.remove("tscl");bt.onclick=function(e){e.preventDefault();e.stopPropagation();var c=this.closest(".card"),hid=c.classList.toggle("tscl");this.classList.toggle("open",!hid)}}}}}}
   go();setTimeout(go,800);setInterval(go,2000);
@@ -7732,6 +7742,10 @@ function solBest(pages,cols,from,after){
     },true);
   }
 })();
+</script>
+<script>
+(function(){function go(){var r=document.getElementById("mfSRow"),g=document.getElementById("mfGoRow");if(r&&g&&g.parentNode!==r)r.appendChild(g);}
+setInterval(go,700)})();
 </script>
 </body>
 </html>
