@@ -83,7 +83,7 @@ button.mfopt.on{background:var(--green);color:#fff;border-color:var(--green)}
 #mfSRow>label{order:-1;flex:1 1 100%;margin:0!important;padding:11px 12px;background:#f5f8ff;border:1px solid var(--line);border-radius:10px;font-size:14px;line-height:1.35;cursor:pointer}
 #mfSRow>label input{flex:0 0 auto;width:20px;height:20px;margin:0}
 #mfSRow #mfDel{order:1;flex:0 0 58px;min-height:50px;display:flex;align-items:center;justify-content:center;padding:0}
-#mfSSave,#mfTxKind,#mfTxTake,#mfTxTake2,#mfTkRow{display:none!important}
+#mfSSave,#mfTxKind,#mfTxTake{display:none!important}
 #mfSRow #mfGoRow{order:2;flex:1 1 0;margin:0;flex-wrap:nowrap;min-height:50px}#mfSRow #mfGoRow input{width:70px;flex:1 1 60px;min-width:0}#mfSRow #mfGoRow .gn{display:none}
 #mfSRow #mfSSave{order:2;flex:1 1 0;min-height:50px;display:flex;align-items:center;justify-content:center;padding:0 12px}
 #mfSRow #mfSSave svg,#mfSRow #mfDel svg{width:22px;height:22px}
@@ -7112,10 +7112,11 @@ function omDeFoot(out){
       var lab=btn&&btn.textContent,t0=Date.now(),tm=btn&&setInterval(function(){btn.textContent="⏱ "+((Date.now()-t0)/1000).toFixed(1)+"s"},100);
       try{
         say("PDF se is question ka area crop ho raha hai ...");
-        var b=await autoRegionB64();
+        var b=null;try{b=await autoRegionB64()}catch(e){b=null}
         if(!b){b=MF.sel?await imgSel():null}
         if(!b){
-          var isQ0=MF.step==="q",src0=isQ0?"q":"s",hp=mfHint(src0,MF.n),dc=await mfDoc(src0),arr=[];
+          var isQ0=MF.step==="q",src0=isQ0?"q":"s",dc=await mfDoc(src0),hp=mfHint(src0,MF.n),arr=[];
+          if(!(hp>=1)||hp>dc.numPages)hp=(MF.src===src0&&MF.page>=1&&MF.page<=dc.numPages)?MF.page:1;
           for(var pi=hp;pi<=Math.min(hp+1,dc.numPages);pi++){var pg=await dc.getPage(pi),vp=pg.getViewport({scale:1.8}),cv=document.createElement("canvas");cv.width=vp.width;cv.height=vp.height;await pg.render({canvasContext:cv.getContext("2d"),viewport:vp}).promise;arr.push({b64:cv.toDataURL("image/jpeg",0.9).split(",")[1],mime:"image/jpeg"});cv.width=cv.height=0}
           if(!arr.length){say("PDF page nahi mila — page par box drag karke AI OCR dabao.",true);return}
           window.__aiExtra="These pictures are consecutive PDF pages. Transcribe ONLY question number "+MF.n+(isQ0?" (its question text and its four options)":"'s solution")+" - ignore every other question on the pages. ";
@@ -7279,7 +7280,7 @@ function omDeFoot(out){
     var tx=document.getElementById("mfTx"),lab=document.getElementById("mfTxQL");
     if(tx&&lab)arrow(lab.closest("div"),tx,"qcl");
     var bb=document.getElementById("mfBoxBar");if(tx&&bb)arrow(bb,tx,"bcl");
-    var pb=document.getElementById("mfPdfBar");if(pb){var ps=pb.parentNode,ph=ps.querySelector("h3");arrow(ph,ps,"pgcl");if(ph&&ph.querySelector(".mfarr"))ph.querySelector(".mfarr").classList.add("open");ps.classList.remove("pgcl")}
+    var pb=document.getElementById("mfPdfBar");if(pb){var ps=pb.parentNode,ph=ps.querySelector("h3");if(ph&&!ph.querySelector(".mfarr")){arrow(ph,ps,"pgcl");ph.querySelector(".mfarr").classList.add("open");ps.classList.remove("pgcl")}}
     var cb=document.getElementById("mfCropBar");if(cb){var h=cb.querySelector("h3");arrow(h,cb,"mfcl")}
     var h2s=document.querySelectorAll(".card>h2");for(var i=0;i<h2s.length;i++){if(/Test Settings/.test(h2s[i].textContent)){var cd=h2s[i].parentNode;if(!h2s[i].querySelector(".mfarr")){h2s[i].style.display="flex";h2s[i].style.alignItems="center";arrow(h2s[i],cd,"tscl");var bt=h2s[i].querySelector(".mfarr");if(bt){bt.classList.add("open");cd.classList.remove("tscl");bt.onclick=function(e){e.preventDefault();e.stopPropagation();var c=this.closest(".card"),hid=c.classList.toggle("tscl");this.classList.toggle("open",!hid)}}}}}}
   go();setTimeout(go,800);setInterval(go,2000);
