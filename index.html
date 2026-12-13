@@ -3138,7 +3138,18 @@ function tabConv(t){if(typeof t!=="string"||t.indexOf("\\begin{tabular}")<0&&t.i
       var out=[];cells.forEach(function(c){c=c.trim();var mm=/^\\multicolumn\{(\d+)\}\{[^{}]*\}/.exec(c);
         if(mm){var n=+mm[1],e=grp(c,mm[0].length);c=c.slice(mm[0].length+1,e);out.push(c);for(var k=1;k<n;k++)out.push(" ")}else out.push(c)});
       return "¦"+out.map(function(c){c=unw(unw(c,"\\textbf"),"\\text").replace(/\s*\n\s*/g," ").trim();return c||" "}).join("¦")+"¦"}).join("\n")+"\n"})}
-function structArr(t){return tabConv(tightArr(structArr0(t)))}
+function stmFix(t){if(typeof t!=="string"||!/(^|\n)\s*[A-E][.)]\s/.test(t)&&!/\sA\.\s?[A-Z]/.test(t))return t;
+  var L=t.split("\n"),out=[],last="";
+  for(var i=0;i<L.length;i++){var l=L[i],m=/^\s*\(?([A-E])[.)]\s*/.exec(l);
+    if(!m&&!last){var nx=(L[i+1]||""),mb=/^\s*\(?B[.)]\s/.test(nx);
+      if(mb){var k=l.search(/\sA[.)]\s?(?=[A-Z])/);if(k>0){out.push(l.slice(0,k).replace(/\s+$/,""));l=l.slice(k).replace(/^\s+/,"");m=/^\s*\(?([A-E])[.)]\s*/.exec(l)}}}
+    if(m){last=m[1];l=l.replace(/^(\s*\(?[A-E][.)])(?=[A-Za-z])/,"$1 ")}
+    while(last&&last<"E"){var nl=String.fromCharCode(last.charCodeAt(0)+1),re=new RegExp("([.;?)]|[a-z0-9])\\s+"+nl+"[.)]\\s*(?=[A-Z(])"),mm=re.exec(l);
+      if(!mm||mm.index<8)break;
+      var cut=mm.index+mm[1].length;out.push(l.slice(0,cut));l=nl+". "+l.slice(mm.index+mm[0].length);last=nl}
+    out.push(l)}
+  return out.join("\n")}
+function structArr(t){return stmFix(tabConv(tightArr(structArr0(t))))}
 function structArr0(t){
   t=String(t==null?"":t);if(t.indexOf("\n")<0)return t;
   var ls=t.split("\n"),out=[],BAR=/^[\s|∣│¦!ǀlI‖]+$/;
@@ -5101,7 +5112,7 @@ var OM=(function(){
     return out}
   var STM=/^\s*((?:\(?[A-E]\)|[A-E][.)]|\((?:i{1,3}|iv)\)|(?:i{1,3}|iv)[.)]|\((?:VIII|VII|VI|IV|V|I{1,3})\)|(?:VIII|VII|VI|IV|V|I{1,3})[.)]))\s+(\S[\s\S]*)$/;
   function rm(s,figs){
-    var L=ocrTidy(String(s==null?"":s).replace(/[\u2062\u2063]/g,"")).split("\n"),out=[],i=0,used={};figs=figs||[];
+    var L=ocrTidy(stmFix(String(s==null?"":s)).replace(/[\u2062\u2063]/g,"")).split("\n"),out=[],i=0,used={};figs=figs||[];
     var nLab=L.filter(function(l){return STM.test(l)}).length;
     while(i<L.length){
       if(L[i].charAt(0)==="¦"){
