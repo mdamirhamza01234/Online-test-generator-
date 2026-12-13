@@ -474,7 +474,7 @@ main{padding-bottom:110px}
   </div>
 </main>
 <div id="dlBar" hidden><div id="dlInfo"></div><button type="button" id="dbgBtn2" class="sec" title="Debug data (.json)" aria-label="Debug data" style="flex:0 0 auto;padding:13px 14px">🐞</button><button type="button" id="dlPv" class="sec">Preview</button><button type="button" id="dlGo" class="g">Download</button></div>
-<div id="dlModal" hidden><div class="bx"><h3>Download se pehle check karo</h3><ul id="dlList"></ul><div class="bt"><button type="button" id="dlFix">Fix now</button><button type="button" id="dlAny" class="sec">Download anyway</button><button type="button" id="dlX" class="sec">Close</button></div></div></div>
+<div id="dlModal" hidden><div class="bx"><h3>Download se pehle check karo</h3><ul id="dlList"></ul><div class="bt"><button type="button" id="dlFix">Fix now</button><button type="button" id="dlAI" class="sec" hidden>AI OCR (blank solution)</button><button type="button" id="dlAny" class="sec">Download anyway</button><button type="button" id="dlX" class="sec">Close</button></div></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
 <script>
@@ -7746,6 +7746,33 @@ function solBest(pages,cols,from,after){
 <script>
 (function(){function go(){var r=document.getElementById("mfSRow"),g=document.getElementById("mfGoRow");if(r&&g&&g.parentNode!==r)r.appendChild(g);}
 setInterval(go,700)})();
+</script>
+<script>
+(function(){
+  var _dm=window.dlModal;if(typeof _dm!=="function")return;
+  function blanks(){var o=[];for(var n=1;n<=R.n;n++)if(mfMissing(n,"s").length)o.push(n);return o}
+  function sleep(t){return new Promise(function(r){setTimeout(r,t)})}
+  window.dlModal=dlModal=function(is,go){_dm(is,go);var b=document.getElementById("dlAI");try{b.hidden=!blanks().length}catch(e){b.hidden=true}};
+  var busy=false;
+  document.getElementById("dlAI").onclick=async function(){
+    if(busy)return;var btn=this,L=blanks(),ok=[],bad=[];if(!L.length)return;busy=true;var lab=btn.textContent;
+    try{
+      for(var i=0;i<L.length;i++){
+        var n=L[i];btn.textContent="AI OCR "+(i+1)+"/"+L.length+" (Q"+n+") ...";
+        try{
+          mfOpen(n,"s");await sleep(500);
+          document.getElementById("mfTxQ").value="";
+          await window.__mfAIOCR(null);
+          var v=document.getElementById("mfTxQ").value;
+          if(v&&v.replace(/\s/g,"")){document.getElementById("mfTxSave").click();ok.push(n);await sleep(300)}else bad.push(n)
+        }catch(e){bad.push(n)}
+      }
+    }finally{busy=false;btn.textContent=lab}
+    var li=document.getElementById("dlList");
+    li.innerHTML="<li>AI OCR se bhare: "+(ok.map(function(x){return "Q"+x}).join(", ")||"koi nahi")+"</li>"+(bad.length?"<li>Nahi bhare (toast mein error dekho / box se crop karo): "+bad.map(function(x){return "Q"+x}).join(", ")+"</li>":"")+"<li>Ab Download dabao ya Preview mein check karo.</li>";
+    if(!bad.length)document.getElementById("dlAI").hidden=true
+  }
+})();
 </script>
 </body>
 </html>
