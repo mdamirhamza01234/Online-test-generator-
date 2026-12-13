@@ -166,6 +166,7 @@ main{padding-bottom:110px}
 #dgModal .dgbar{display:flex;gap:6px;align-items:center;padding:8px;background:#fff;flex-wrap:wrap}
 #dgModal .dgbar button{padding:9px 12px;font-size:14px}
 #dgWrap{flex:1;overflow:auto;background:#888}
+body:not(.needUp) #eqSecs>section:has(#bzFile),body:not(.needUp) #eqSecs>section:has(#kxFile),body:not(.needUp) #eqSecs>section:has(#cfFile),body:not(.needUp) #eqSecs>section:has(#tpFile),body:not(.needUp) #eqSecs>section:has(#ftFile),body:not(.needUp) #eqSecs>section:has(>small){display:none!important}
 #dgCard,#dgModal{display:none!important}
 #mfUndo2,#mfRedo2{padding:6px 12px}#mfUndo2:disabled,#mfRedo2:disabled{opacity:.4}
 
@@ -7785,9 +7786,20 @@ function solBest(pages,cols,from,after){
 (function(){
   var FILES=[["kxFile","KaTeX-equation-file-v3.html","text/html","KXPACK"],["cfFile","chemfig-equation-file.html","text/html","CFPACK"],["tpFile","mock-template-file.html","text/html","MOCKTEMPLATE"],["ftFile","times-new-roman.zip","application/zip","FONTPACK"]];
   function feed(id,blob,name,type){var inp=document.getElementById(id);if(!inp)return;var f=new File([blob],name,{type:type}),dt=new DataTransfer();dt.items.add(f);inp.files=dt.files;inp.dispatchEvent(new Event("change",{bubbles:true}))}
+  var KEYS={KXPACK:"kxpack_v1",CFPACK:"cfpack_v1",MOCKTEMPLATE:"tplpack_v1",FONTPACK:"fontpack_v1"};
+  function sig(b,txt){var h=5381,n=Math.min(txt.length,400000);for(var i=0;i<n;i++)h=((h<<5)+h+txt.charCodeAt(i))|0;return b.size+"_"+h}
   async function run(){
+    var reload=false,got=[];
     for(var i=0;i<FILES.length;i++){var F=FILES[i];
-      try{if(window[F[3]])continue;var r=await fetch(F[1]);if(!r.ok)continue;var b=await r.blob();if(b.size<500)continue;feed(F[0],b,F[1],F[2]);await new Promise(function(z){setTimeout(z,150)})}catch(e){}}
+      try{var r=await fetch(F[1],{cache:"no-cache"});if(!r.ok)continue;var b=await r.blob();if(b.size<500)continue;
+        var sg=sig(b,await b.text()),old=null;try{old=localStorage.getItem("om_repo_sig_"+F[3])}catch(e){}
+        if(window[F[3]]&&old!==sg){/* repo file is newer than the copy saved in this browser: drop the saved copy and reload once */
+          try{localStorage.removeItem(KEYS[F[3]]);localStorage.setItem("om_repo_sig_"+F[3],sg)}catch(e){}reload=true;continue}
+        try{localStorage.setItem("om_repo_sig_"+F[3],sg)}catch(e){}
+        if(window[F[3]])continue;got.push([F,b])}catch(e){}}
+    if(reload&&!sessionStorage.getItem("om_repo_reloaded")){try{sessionStorage.setItem("om_repo_reloaded","1")}catch(e){}location.reload();return}
+    for(var j=0;j<got.length;j++){feed(got[j][0][0],got[j][1],got[j][0][1],got[j][0][2]);await new Promise(function(z){setTimeout(z,150)})}
+    setTimeout(function(){if(!(window.KXPACK&&window.MOCKTEMPLATE))document.body.classList.add("needUp")},600)
   }
   if(document.readyState==="complete")setTimeout(run,300);else window.addEventListener("load",function(){setTimeout(run,300)});
   var cap=window.Capacitor;
