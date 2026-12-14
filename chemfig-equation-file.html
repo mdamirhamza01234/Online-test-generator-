@@ -96,17 +96,22 @@ function parse(src){
   }
   function edge(a,b,t,ring,dirAng){edges.push({a:a,b:b,t:t,ring:ring||null,ang:dirAng})}
 
+  var CHAIR_PTS=[[0,0],[1,-0.35],[2,-0.05],[2.3,0.45],[1.3,0.8],[0.3,0.5]];
   function ring(from,inAng,len){
     i++;var m=/^\d+/.exec(s.slice(i));if(!m)err("ring size");
     var n=parseInt(m[0],10);i+=m[0].length;
     if(n<3||n>12)err("ring size");
-    var rot=0,circ=false;if(s.charAt(i)==="["){var j=s.indexOf("]",i),ro=s.slice(i+1,j).split(","),ra=parseFloat((ro[0]||"").replace(/^:/,""));if(!isNaN(ra))rot=ra;for(var q2=1;q2<ro.length;q2++)if(/^\s*c\s*$/i.test(ro[q2]))circ=true;i=j+1}
+    var rot=0,circ=false,chair=false,hadRot=false;if(s.charAt(i)==="["){var j=s.indexOf("]",i),ro=s.slice(i+1,j).split(","),ra=parseFloat((ro[0]||"").replace(/^:/,""));if(!isNaN(ra)){rot=ra;hadRot=true}for(var q2=1;q2<ro.length;q2++){if(/^\s*c\s*$/i.test(ro[q2]))circ=true;if(/^\s*h\s*$/i.test(ro[q2]))chair=true}i=j+1}
+    /* no angle given and only ONE ring corner carries a substituent: turn the ring so that substituent points UP (usual textbook drawing) */
+    if(!from&&!hadRot&&!chair&&s.charAt(i)==="("){var dp=0,bc2=0,cs={},q3=i+1,st0=0;for(;q3<s.length;q3++){var ch=s.charAt(q3);if(ch==="("){if(dp===0)cs[bc2]=1;dp++}else if(ch===")"){if(dp===0)break;dp--}else if(dp===0&&"-=~".indexOf(ch)>=0)bc2++}var ks=Object.keys(cs);if(ks.length===1)rot=-120-60*(+ks[0])}
     if(s.charAt(i)!=="(")err("( expected after ring");
     i++;
     var R=L/(2*Math.sin(Math.PI/n)),cx,cy,ph0,V=[],k;
     if(from){var d=dirv(inAng),sx=from.x+L*len*d[0],sy=from.y+L*len*d[1];cx=sx+R*d[0];cy=sy+R*d[1];ph0=inAng+180+rot}
     else{cx=0;cy=0;ph0=210+rot}
     for(k=0;k<n;k++){var ph=ph0+360*k/n;V.push(node("",cx+R*Math.cos(ph*D2R),cy+R*Math.sin(ph*D2R)));V[k].rad=ph}
+    if(chair&&n===6&&!from){var CP=CHAIR_PTS,gx=0,gy=0;for(k=0;k<6;k++){gx+=CP[k][0]/6;gy+=CP[k][1]/6}
+      for(k=0;k<6;k++){V[k].x=(CP[k][0]-gx)*L*1.6;V[k].y=(CP[k][1]-gy)*L*1.25;V[k].rad=Math.atan2(CP[k][1]-gy,CP[k][0]-gx)/D2R}}
     if(from)edge(from,V[0],"-",null,inAng);
     ws();if(labelStart())V[0].label=readLabel();
     var v=0;
