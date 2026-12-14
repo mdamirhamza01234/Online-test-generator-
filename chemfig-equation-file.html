@@ -100,7 +100,7 @@ function parse(src){
     i++;var m=/^\d+/.exec(s.slice(i));if(!m)err("ring size");
     var n=parseInt(m[0],10);i+=m[0].length;
     if(n<3||n>12)err("ring size");
-    var rot=0;if(s.charAt(i)==="["){var j=s.indexOf("]",i),ra=parseFloat(s.slice(i+1,j).replace(/^:/,""));if(!isNaN(ra))rot=ra;i=j+1}
+    var rot=0,circ=false;if(s.charAt(i)==="["){var j=s.indexOf("]",i),ro=s.slice(i+1,j).split(","),ra=parseFloat((ro[0]||"").replace(/^:/,""));if(!isNaN(ra))rot=ra;for(var q2=1;q2<ro.length;q2++)if(/^\s*c\s*$/i.test(ro[q2]))circ=true;i=j+1}
     if(s.charAt(i)!=="(")err("( expected after ring");
     i++;
     var R=L/(2*Math.sin(Math.PI/n)),cx,cy,ph0,V=[],k;
@@ -122,11 +122,11 @@ function parse(src){
           chain(V[v],{out:base+off,prev:base+off});ws();if(s.charAt(i)!==")")err(") expected");i++;bi++;cntB--}
         continue}
       var b=bondAt();if(!b)err("unexpected '"+c+"' in ring");
-      var w=(v+1)%n;edge(V[v],V[w],b.t,{cx:cx,cy:cy});v=w;ws();
+      var w=(v+1)%n;edge(V[v],V[w],circ&&b.t==="="?"-":b.t,{cx:cx,cy:cy});v=w;ws();
       if(labelStart())V[v].label=readLabel();
     }
     if(s.charAt(i)!==")")err(") expected");i++;
-    rings.push({cx:cx,cy:cy,n:n,V:V});
+    rings.push({cx:cx,cy:cy,n:n,V:V,circ:circ,R:R});
     return V[0];
   }
   function chain(cur,st){
@@ -272,6 +272,9 @@ function build(code){
     });
     box(ox,n.py-0.75*FS);box(ox+n.lay.w,n.py+0.75*FS);
   });
+  (G.rings||[]).forEach(function(rg){if(!rg.circ)return;var cx=rg.cx,cy=-rg.cy,r=rg.R*0.62;
+    paths.push("M"+r1(cx+r)+" "+r1(cy)+"A"+r1(r)+" "+r1(r)+" 0 1 0 "+r1(cx-r)+" "+r1(cy)+"A"+r1(r)+" "+r1(r)+" 0 1 0 "+r1(cx+r)+" "+r1(cy));
+    box(cx-rg.R,cy-rg.R);box(cx+rg.R,cy+rg.R)});
   var pad=7,vx=bx0-pad,vy=by0-pad,vw=bx1-bx0+2*pad,vh=by1-by0+2*pad;
   return {paths:paths,polys:polys,texts:texts,vx:vx,vy:vy,vw:vw,vh:vh};
 }
