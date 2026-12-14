@@ -7879,5 +7879,58 @@ setInterval(go,700)})();
   }
 })();
 </script>
+<style>
+#tguBg{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:100000;display:none;align-items:center;justify-content:center;padding:18px}
+#tguBg.show{display:flex}
+#tguCard{background:#fff;color:#0f172a;border-radius:16px;max-width:360px;width:100%;padding:20px;box-shadow:0 10px 40px rgba(0,0,0,.4);font:15px/1.45 system-ui,sans-serif}
+#tguCard h3{margin:0 0 4px;font-size:18px}
+#tguV{display:inline-block;background:#e0e7ff;color:#1e3a8a;border-radius:99px;padding:2px 10px;font-size:12px;margin-bottom:8px}
+#tguN{white-space:pre-wrap;max-height:120px;overflow:auto;background:#f1f5f9;border-radius:8px;padding:8px;font-size:13px;margin:8px 0}
+#tguProg{display:none;margin:10px 0}#tguProg.on{display:block}
+#tguProg .pb{height:8px;background:#e2e8f0;border-radius:99px;overflow:hidden}
+#tguBar{display:block;height:100%;width:0;background:#2563eb;transition:width .2s}
+#tguPt{font-size:12.5px;color:#475569;margin-top:4px}
+#tguCard .row{display:flex;gap:8px;margin-top:12px}
+#tguCard button{flex:1;padding:11px;border-radius:10px;border:0;font-size:15px;font-weight:600}
+#tguGo{background:#2563eb;color:#fff}#tguLater{background:#e2e8f0;color:#0f172a}
+</style>
+<div id="tguBg"><div id="tguCard">
+<h3>Naya update aaya hai!</h3><span id="tguV"></span>
+<div>Test Generator ka naya version ready hai.</div>
+<div id="tguN" hidden></div>
+<div id="tguProg"><div class="pb"><i id="tguBar"></i></div><div id="tguPt"></div></div>
+<div class="row"><button type="button" id="tguGo">Abhi Update Karo</button><button type="button" id="tguLater">Baad mein</button></div>
+</div></div>
+<script>
+(function(){
+  var UP=null;
+  try{if(window.Capacitor&&Capacitor.isPluginAvailable&&Capacitor.isPluginAvailable("AppUpdater"))UP=Capacitor.Plugins.AppUpdater}catch(e){}
+  if(!UP)return; /* sirf APK ke andar chalega */
+  var $=function(i){return document.getElementById(i)},REPO="",MINE=0,cur=null,busy=false,dl=false,last=0;
+  function lsg(k){try{return localStorage.getItem(k)}catch(e){return null}}
+  function lss(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+  function apk(r){var a=(r.assets||[]).filter(function(x){return/\.apk$/i.test(x.name||"")})[0];return a?a.browser_download_url:r.html_url}
+  function show(r,b){cur={r:r,b:b};$("tguV").textContent="Build "+MINE+" → Build "+b;var n=String(r.body||"").replace(/<[^>]+>/g,"").trim().slice(0,400);$("tguN").textContent=n;$("tguN").hidden=!n;$("tguBg").classList.add("show")}
+  function hide(){$("tguBg").classList.remove("show")}
+  function prog(on,p,t){$("tguProg").classList.toggle("on",on);if(p!=null)$("tguBar").style.width=p+"%";if(t)$("tguPt").textContent=t}
+  $("tguLater").onclick=function(){if(cur)lss("tg_upd_skip",String(cur.b));hide()};
+  $("tguGo").onclick=function(){
+    if(!cur||dl)return;dl=true;var g=$("tguGo");g.disabled=true;g.textContent="Download ho raha hai…";prog(true,0,"Download shuru ho raha hai…");var h=null;
+    function end(){dl=false;g.disabled=false;g.textContent="Abhi Update Karo";if(h&&h.remove)h.remove()}
+    try{UP.addListener("progress",function(e){if(e.pct>=0)prog(true,e.pct,"Download: "+e.pct+"% ("+Math.round(e.done/1048576)+" / "+Math.round(e.total/1048576)+" MB)")}).then(function(x){h=x})}catch(e){}
+    UP.install({url:apk(cur.r)}).then(function(){prog(true,100,"Ho gaya! Install screen mein Update dabao.");end();setTimeout(hide,1500)}).catch(function(er){
+      var m=String(er&&(er.message||er)||"");end();
+      if(/needs_permission/.test(m))prog(true,0,'Settings mein "Is source se install allow karo" ON karo, phir wapas aakar dobara dabao.');
+      else prog(true,0,"Download fail ("+m.slice(0,40)+"). Dobara try karo.")})};
+  function check(){
+    if(busy||!REPO||!MINE)return;busy=true;
+    fetch("https://api.github.com/repos/"+REPO+"/releases/latest",{headers:{Accept:"application/vnd.github+json"}}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(r){
+      var m=/(\d+)/.exec(r.tag_name||""),b=m?+m[1]:0;
+      if(b>MINE&&lsg("tg_upd_skip")!==String(b))show(r,b)}).catch(function(){}).then(function(){busy=false})}
+  function auto(){var n=Date.now();if(n-last<30*60*1000)return;last=n;check()}
+  UP.info().then(function(i){MINE=i.build||0;REPO=i.repo||"";setTimeout(auto,2500);document.addEventListener("visibilitychange",function(){if(!document.hidden)auto()})}).catch(function(){});
+  window.__checkUpdate=function(){last=0;lss("tg_upd_skip","");auto()};
+})();
+</script>
 </body>
 </html>
