@@ -130,11 +130,17 @@ function parse(src){
     return V[0];
   }
   function chain(cur,st){
+    var bc=0,lastCur=null;
     for(;;){
       ws();var c=s.charAt(i);
       if(c===""||c===")")return cur;
       if(c==="("&&isBondCh(s.charAt(i+1))){
-        i++;chain(cur,{out:st.out,prev:st.prev});ws();if(s.charAt(i)!==")")err(") expected");i++;continue;
+        /* a branch with no angle on a straight chain would lie on top of the chain: turn it up / down (like a hand drawn condensed formula) */
+        if(cur!==lastCur){bc=0;lastCur=cur}
+        var bo=st.out;
+        if(st.out==null&&s.charAt(i+2)!=="["){bo=[90,-90,45,-45][bc%4]}
+        bc++;
+        i++;chain(cur,{out:bo,prev:st.prev});ws();if(s.charAt(i)!==")")err(") expected");i++;continue;
       }
       var b=bondAt();
       if(b){
