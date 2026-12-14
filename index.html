@@ -2735,6 +2735,21 @@ function mfHints(qT,sT){PGH={q:{},s:{},qp:{},sp:{}};qT.forEach(function(t){if(t.
   sT.forEach(function(t){if(t.n<1000&&t.pcs&&t.pcs.length)PGH.s[t.n]=t.pcs[0].p})}
 function mfHint(kind,n){var H=PGH[kind]||{};if(H[n]!=null)return H[n]+1;
   for(var d=1;d<R.n;d++){if(H[n-d]!=null)return H[n-d]+1;if(H[n+d]!=null)return H[n+d]+1}return 0}
+var PGSCAN={};
+async function mfLocate(src,n){
+  try{var doc=await mfDoc(src);if(!doc)return 0;
+    var key=src+"_"+doc.numPages;
+    if(!PGSCAN[key]){PGSCAN[key]=(async function(){var out=[];
+      for(var pi=1;pi<=doc.numPages;pi++){var set={};try{var pg=await doc.getPage(pi),tc=await pg.getTextContent();
+        tc.items.forEach(function(it){var t=String(it.str||"").trim(),m=/^(\d{1,3})\.(?:\s|$)/.exec(t);if(m)set[+m[1]]=1});}catch(e){}
+        out.push(set)}return out})()}
+    var pages=await PGSCAN[key],best=0,bs=-1;
+    pages.forEach(function(set,k){if(!set[n])return;var sc=0;for(var d=-12;d<=12;d++)if(set[n+d])sc++;if(sc>bs){bs=sc;best=k+1}});
+    return best}catch(e){return 0}}
+async function mfFixPage(src,n){
+  var kind=src==="q"?"q":"s";if((PGH[kind]||{})[n]!=null)return;
+  var p=await mfLocate(src,n);
+  if(p&&MF.n===n&&MF.src===src){await mfGo(p)}}
 function mfMsg(t,bad){try{var tt=document.getElementById("mfToast");if(!tt){tt=document.createElement("div");tt.id="mfToast";tt.style.cssText="position:fixed;left:10px;right:10px;bottom:84px;z-index:99999;padding:10px 12px;border-radius:10px;color:#fff;font-size:14px;box-shadow:0 4px 14px rgba(0,0,0,.3);display:none";document.body.appendChild(tt)}if(t){tt.textContent=t;tt.style.background=bad?"#b42318":"#14532d";tt.style.display="block";clearTimeout(tt._h);tt._h=setTimeout(function(){tt.style.display="none"},bad?9000:4500)}else tt.style.display="none"}catch(e){}var m=$("mfMsg");m.textContent=t||"";m.style.color=bad?"#b42318":"var(--green)"}
 function mfSecs(){return secsGet(R.n)}
 function mfType(n){if(!$("jeeOn").checked)return "s";return jeeTypes(mfSecs(),R.n)[n-1]||"s"}
@@ -2822,7 +2837,7 @@ function mfUI(){var n=MF.n,step=MF.step,tb=$("mfTabs");tb.innerHTML="";
   mfCur();mfQNav();mfParts();if(step==="a")mfAnsUI()}
 function mfStep(step){MF.step=step;var ml=mfMissing(MF.n,step);if(!R.qh)MF.lang="en";else if(ml.length&&ml.indexOf(MF.lang)<0)MF.lang=ml[0];
   if(R.solOne&&step==="s")MF.lang="en";MF.src=step==="q"?"q":"s";mfClearParts();mfUI();mfMsg("");
-  mfGo(mfHint(step==="q"?"q":"s",MF.n)||MF.last[MF.src]||1)}
+  mfGo(mfHint(step==="q"?"q":"s",MF.n)||MF.last[MF.src]||1);mfFixPage(MF.src,MF.n)}
 function mfOpen(n,stp){MF.n=n;MF.lang="en";var f=stp||["q","s","a"].filter(function(s){return mfMissing(n,s).length})[0]||"q";mfFill();mfStep(f)}
 function mfPN(from,ph){for(var m=from+1;m<=R.n;m++)if(mfMissing(m,ph).length)return m;return 0}
 var PHN={q:"questions",s:"solutions",a:"answers"};
@@ -6917,7 +6932,7 @@ function omDeFoot(out){
   /* v29-qn: "Question PDF / Solution PDF" jump (P row Que / Sol) - also used by the Que / Sol buttons in the Answer row */
   function showPdf(src){var n=MF.n;if(!n||!R){return}
     MF.src=src;var s=$("mfSrc");if(s)s.value=src;
-    var p=mfHint(src,n)||MF.last[src]||1;mfGo(p);
+    var p=mfHint(src,n)||MF.last[src]||1;mfGo(p);mfFixPage(src,n);
     mfMsg((src==="q"?"Question":"Solution")+" PDF: Q"+n+" ka page "+p+" khola.")}
   window.__mfShowPdf=showPdf;
   /* Answer-row Que / Sol = exactly the Question / Solution buttons next to "All" (same step switch / target) */
