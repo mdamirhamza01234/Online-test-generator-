@@ -40,7 +40,7 @@ table{border-collapse:collapse;font-size:13.5px;width:100%}td{border:1px solid #
   <tr><td><code>&lt;</code> <code>&gt;</code> <code>&lt;:</code> <code>&gt;:</code></td><td>wedge / hashed wedge. <code>&lt;</code> = start par patla, end par mota. <code>&gt;</code> = start par mota, end par patla</td></tr>
   <tr><td><code>_</code> <code>^</code></td><td>subscript / superscript (charge): <code>NH_3^+</code>, <code>SO_4^{2-}</code></td></tr>
   </table>
-  <p style="font-size:13px;color:#5a6a7e;margin:10px 0 0">Mock test ke question / option / solution text mein <code>\chemfig{...}</code> ya <code>$\chemfig{...}$</code> likho, structure ban jaayega. Abhi supported nahi: <code>\chemabove</code>, lewis dots, reaction arrows (arrows ke liye <code>\ce{A ->[cond] B}</code> use karo).</p>
+  <p style="font-size:13px;color:#5a6a7e;margin:10px 0 0">Mock test ke question / option / solution text mein <code>\chemfig{...}</code> ya <code>$\chemfig{...}$</code> likho, structure ban jaayega. <code>**6(------)</code> = circle wali ring, bracket khud band ho jaate hain. Abhi supported nahi: <code>\chemabove</code>, lewis dots, reaction arrows (arrows ke liye <code>\ce{A ->[cond] B}</code> use karo).</p>
 </div>
 </main>
 <script id="cfjs">
@@ -310,7 +310,13 @@ function split(text){
   if(p<s.length)out.push({t:s.slice(p)});
   return out;
 }
-g.CHEMFIG={svg:svg,parse:parse,split:split,version:"1.0"};
+/* fault tolerance: **6(...) = ring with circle; auto-close missing ")" and drop extra ")" */
+function fixCode(c){if(typeof c!=="string")return c;
+  c=c.replace(/\*\*(\d+)\s*(?:\[:?(-?[\d.]+)\])?/g,function(m,n,a){return "*"+n+"["+(a?":"+a:"")+",c]"});
+  var d=0,o="",k,ch;for(k=0;k<c.length;k++){ch=c.charAt(k);if(ch==="(")d++;else if(ch===")"){if(d===0)continue;d--}o+=ch}
+  while(d-->0)o+=")";return o}
+var svg0=svg,parse0=parse;svg=function(c){return svg0(fixCode(c))};parse=function(c){return parse0(fixCode(c))};
+g.CHEMFIG={svg:svg,parse:parse,split:split,fix:fixCode,version:"1.1"};
 })(typeof window!=="undefined"?window:this);
 if(typeof module!=="undefined")module.exports=(typeof window!=="undefined"?window:this).CHEMFIG;
 
