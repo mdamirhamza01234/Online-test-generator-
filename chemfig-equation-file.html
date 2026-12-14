@@ -103,7 +103,7 @@ function parse(src){
     if(n<3||n>12)err("ring size");
     var rot=0,circ=false,chair=false,hadRot=false;if(s.charAt(i)==="["){var j=s.indexOf("]",i),ro=s.slice(i+1,j).split(","),ra=parseFloat((ro[0]||"").replace(/^:/,""));if(!isNaN(ra)){rot=ra;hadRot=true}for(var q2=1;q2<ro.length;q2++){if(/^\s*c\s*$/i.test(ro[q2]))circ=true;if(/^\s*h\s*$/i.test(ro[q2]))chair=true}i=j+1}
     /* no angle given and only ONE ring corner carries a substituent: turn the ring so that substituent points UP (usual textbook drawing) */
-    if(!from&&!hadRot&&!chair&&s.charAt(i)==="("){var dp=0,bc2=0,cs={},q3=i+1,st0=0;for(;q3<s.length;q3++){var ch=s.charAt(q3);if(ch==="("){if(dp===0)cs[bc2]=1;dp++}else if(ch===")"){if(dp===0)break;dp--}else if(dp===0&&"-=~".indexOf(ch)>=0)bc2++}var ks=Object.keys(cs);if(ks.length===1)rot=-120-60*(+ks[0])}
+    if(!from&&!hadRot&&!chair&&s.charAt(i)==="("){var dp=0,bc2=0,cs={},q3=i+1,st0=0;for(;q3<s.length;q3++){var ch=s.charAt(q3);if(ch==="("){if(dp===0)cs[bc2]=1;dp++}else if(ch===")"){if(dp===0)break;dp--}else if(dp===0&&"-=~".indexOf(ch)>=0)bc2++}var ks=Object.keys(cs);if(q3+1<s.length&&"-=~".indexOf(s.charAt(q3+1))>=0)rot=150;/* chain continues after the ring: ring sits LEFT of the chain */else if(ks.length===1)rot=-120-60*(+ks[0])}
     if(s.charAt(i)!=="(")err("( expected after ring");
     i++;
     var R=L/(2*Math.sin(Math.PI/n)),cx,cy,ph0,V=[],k;
