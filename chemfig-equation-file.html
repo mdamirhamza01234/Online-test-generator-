@@ -113,7 +113,14 @@ function parse(src){
     for(;;){
       ws();var c=s.charAt(i);
       if(c===""||c===")")break;
-      if(c==="("){i++;chain(V[v],{out:V[v].rad,prev:V[v].rad});ws();if(s.charAt(i)!==")")err(") expected");i++;continue}
+      if(c==="("){
+        /* several branches on the same ring corner, e.g. (-OH)(-CH_3): fan them out around the outward direction */
+        var q=i,cntB=0;for(;;){var q0=q;while(/\s/.test(s.charAt(q)))q++;if(s.charAt(q)!=="(")break;var dd=0,qq=q;for(;qq<s.length;qq++){if(s.charAt(qq)==="(")dd++;else if(s.charAt(qq)===")"){dd--;if(!dd)break}}cntB++;q=qq+1}
+        var bi=0,base=V[v].rad;
+        while(cntB>0){ws();if(s.charAt(i)!=="(")break;i++;
+          var off=cntB>1||bi>0?([[],[],[-30,30],[-45,0,45],[-60,-20,20,60]][Math.min(cntB+bi,4)]||[])[bi]||0:0;
+          chain(V[v],{out:base+off,prev:base+off});ws();if(s.charAt(i)!==")")err(") expected");i++;bi++;cntB--}
+        continue}
       var b=bondAt();if(!b)err("unexpected '"+c+"' in ring");
       var w=(v+1)%n;edge(V[v],V[w],b.t,{cx:cx,cy:cy});v=w;ws();
       if(labelStart())V[v].label=readLabel();
