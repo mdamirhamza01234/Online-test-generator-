@@ -7841,8 +7841,9 @@ function solBest(pages,cols,from,after){
       var P=cap.Plugins||{},name=(a.download||"file").replace(/[^\w.\- ]+/g,"_");
       fetch(a.href).then(function(r){return r.blob()}).then(function(b){return new Promise(function(res){var fr=new FileReader();fr.onload=function(){res(String(fr.result).split(",")[1])};fr.readAsDataURL(b)})}).then(function(b64){
         return P.Filesystem.writeFile({path:name,data:b64,directory:"DOCUMENTS",recursive:true})}).then(function(w){
-        try{alert("Saved: Documents/"+name)}catch(e){}
-        return P.Share&&P.Share.share({title:name,url:w.uri,dialogTitle:"Mock test file"})}).catch(function(e){try{alert("Save nahi hua: "+(e&&e.message||e))}catch(_){}});
+        var wantShare=false;try{wantShare=P.Share&&confirm("Saved: Documents/"+name+"\n\nShare bhi karna hai (WhatsApp etc.)?")}catch(e){}
+        if(!wantShare)return;
+        return P.Share.share({title:name,url:w.uri,dialogTitle:"Mock test file"}).catch(function(){/* share cancelled: the file is already saved */})}).catch(function(e){try{alert("Save nahi hua: "+(e&&e.message||e))}catch(_){}});
     },true);
   }
 })();
