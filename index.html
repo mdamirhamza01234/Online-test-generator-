@@ -3164,8 +3164,9 @@ function stmFix(t){if(typeof t!=="string"||!/(^|\n)\s*[A-E][.)]\s/.test(t)&&!/\s
       var cut=mm.index+mm[1].length;out.push(l.slice(0,cut));l=nl+". "+l.slice(mm.index+mm[0].length);last=nl}
     out.push(l)}
   return out.join("\n")}
-function triFix(t){return typeof t!=="string"?t:t.replace(/\$\\mathrm\{([^{}$]*C)\}\s*\\(?:sim|equiv)\s*\\mathrm\{(C[^{}$]*)\}\$/g,function(m,x,y){return "\\chemfig{"+x+"~"+y+"}"})}
-function structArr(t){return triFix(stmFix(tabConv(tightArr(structArr0(t)))))}
+function triFix(t){return typeof t!=="string"?t:t.replace(/\$\\mathrm\{([^{}$]*C)\}\s*\\(?:sim|equiv)\s*(?:\{\})?\s*\\mathrm\{(C[^{}$]*)\}\$/g,function(m,x,y){return "\\chemfig{"+x+"~"+y+"}"})}
+function triFix2(t){return typeof t!=="string"?t:t.replace(/\$\\mathrm\{([^{}$]*?C)\\(?:sim|equiv)\s*(?:\{\})?\s*(C[^{}$]*)\}\$/g,function(m,x,y){return "\\chemfig{"+x+"~"+y+"}"})}
+function structArr(t){return triFix2(triFix(stmFix(tabConv(tightArr(structArr0(t))))))}
 function structArr0(t){
   t=String(t==null?"":t);if(t.indexOf("\n")<0)return t;
   var ls=t.split("\n"),out=[],BAR=/^[\s|∣│¦!ǀlI‖]+$/;

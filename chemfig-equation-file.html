@@ -96,7 +96,7 @@ function parse(src){
   }
   function edge(a,b,t,ring,dirAng){edges.push({a:a,b:b,t:t,ring:ring||null,ang:dirAng})}
 
-  var CHAIR_PTS=[[0,0],[1,-0.35],[2,-0.05],[2.3,0.45],[1.3,0.8],[0.3,0.5]];
+  var CHAIR_PTS=(function(){var o=[],k,a;for(k=0;k<6;k++){a=60*k*Math.PI/180;o.push([1.25*1.45*Math.cos(a),0.2*1.25*Math.sin(a)+(k%2?-0.28:0.28)])}return o})();
   function ring(from,inAng,len){
     i++;var m=/^\d+/.exec(s.slice(i));if(!m)err("ring size");
     var n=parseInt(m[0],10);i+=m[0].length;
@@ -111,7 +111,7 @@ function parse(src){
     else{cx=0;cy=0;ph0=210+rot}
     for(k=0;k<n;k++){var ph=ph0+360*k/n;V.push(node("",cx+R*Math.cos(ph*D2R),cy+R*Math.sin(ph*D2R)));V[k].rad=ph}
     if(chair&&n===6&&!from){var CP=CHAIR_PTS,gx=0,gy=0;for(k=0;k<6;k++){gx+=CP[k][0]/6;gy+=CP[k][1]/6}
-      for(k=0;k<6;k++){V[k].x=(CP[k][0]-gx)*L*1.6;V[k].y=(CP[k][1]-gy)*L*1.25;V[k].rad=Math.atan2(CP[k][1]-gy,CP[k][0]-gx)/D2R}}
+      for(k=0;k<6;k++){V[k].x=(CP[k][0]-gx)*L*1.0;V[k].y=(CP[k][1]-gy)*L*1.0;V[k].rad=Math.atan2(CP[k][1]-gy,CP[k][0]-gx)/D2R}}
     if(from)edge(from,V[0],"-",null,inAng);
     ws();if(labelStart())V[0].label=readLabel();
     var v=0;
