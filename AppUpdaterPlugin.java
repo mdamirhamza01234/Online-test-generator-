@@ -41,6 +41,10 @@ public class AppUpdaterPlugin extends Plugin {
         int b = 0;
         try { b = Integer.parseInt(c.getString(c.getResources().getIdentifier("update_build", "string", c.getPackageName())).trim()); } catch (Throwable ignored) { }
         int rid = c.getResources().getIdentifier("update_repo", "string", c.getPackageName());
+        int nid = c.getResources().getIdentifier("update_native", "string", c.getPackageName());
+        int nv = 0;
+        try { if (nid != 0) nv = Integer.parseInt(c.getString(nid).trim()); } catch (Throwable ignored) { }
+        o.put("native", nv);
         o.put("build", b);
         o.put("repo", rid == 0 ? "" : c.getString(rid));
         call.resolve(o);

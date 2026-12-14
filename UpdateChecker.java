@@ -85,6 +85,8 @@ public class UpdateChecker {
                 String repo = res(c, "update_repo");
                 int mine = Integer.parseInt(res(c, "update_build").trim());
                 if (repo.isEmpty() || mine <= 0) return Result.success();
+                int mineNative = 0;
+                try { mineNative = Integer.parseInt(res(c, "update_native").trim()); } catch (Throwable ignored) { }
 
                 HttpURLConnection con = (HttpURLConnection) new URL("https://api.github.com/repos/" + repo + "/releases/latest").openConnection();
                 con.setConnectTimeout(15000);
@@ -104,7 +106,11 @@ public class UpdateChecker {
                 int latest = Integer.parseInt(digits);
 
                 SharedPreferences sp = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-                if (latest <= mine || latest <= sp.getInt("notified", 0)) return Result.success();
+                /* web changes arrive through Vercel by themselves: notify only when the NATIVE part changed */
+                int latestNative = 0;
+                java.util.regex.Matcher nm = java.util.regex.Pattern.compile("native-(\\d+)").matcher(rel.optString("name", ""));
+                if (nm.find()) latestNative = Integer.parseInt(nm.group(1));
+                if (latest <= mine || latestNative <= mineNative || latest <= sp.getInt("notified", 0)) return Result.success();
 
                 String url = rel.optString("html_url", "https://github.com/" + repo + "/releases");
                 JSONArray assets = rel.optJSONArray("assets");

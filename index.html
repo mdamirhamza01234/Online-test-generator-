@@ -7907,11 +7907,11 @@ setInterval(go,700)})();
   var UP=null;
   try{if(window.Capacitor&&Capacitor.isPluginAvailable&&Capacitor.isPluginAvailable("AppUpdater"))UP=Capacitor.Plugins.AppUpdater}catch(e){}
   if(!UP)return; /* sirf APK ke andar chalega */
-  var $=function(i){return document.getElementById(i)},REPO="",MINE=0,cur=null,busy=false,dl=false,last=0;
+  var $=function(i){return document.getElementById(i)},REPO="",MINE=0,NAT=0,cur=null,busy=false,dl=false,last=0;
   function lsg(k){try{return localStorage.getItem(k)}catch(e){return null}}
   function lss(k,v){try{localStorage.setItem(k,v)}catch(e){}}
   function apk(r){var a=(r.assets||[]).filter(function(x){return/\.apk$/i.test(x.name||"")})[0];return a?a.browser_download_url:r.html_url}
-  function show(r,b){cur={r:r,b:b};$("tguV").textContent="Build "+MINE+" → Build "+b;var n=String(r.body||"").replace(/<[^>]+>/g,"").trim().slice(0,400);$("tguN").textContent=n;$("tguN").hidden=!n;$("tguBg").classList.add("show")}
+  function show(r,b){cur={r:r,b:b};$("tguV").textContent="Build "+MINE+" → Build "+b;$("tguN").hidden=true;$("tguBg").classList.add("show")}
   function hide(){$("tguBg").classList.remove("show")}
   function prog(on,p,t){$("tguProg").classList.toggle("on",on);if(p!=null)$("tguBar").style.width=p+"%";if(t)$("tguPt").textContent=t}
   $("tguLater").onclick=function(){if(cur)lss("tg_upd_skip",String(cur.b));hide()};
@@ -7926,10 +7926,11 @@ setInterval(go,700)})();
   function check(){
     if(busy||!REPO||!MINE)return;busy=true;
     fetch("https://api.github.com/repos/"+REPO+"/releases/latest",{headers:{Accept:"application/vnd.github+json"}}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(r){
-      var m=/(\d+)/.exec(r.tag_name||""),b=m?+m[1]:0;
-      if(b>MINE&&lsg("tg_upd_skip")!==String(b))show(r,b)}).catch(function(){}).then(function(){busy=false})}
+      var m=/(\d+)/.exec(r.tag_name||""),b=m?+m[1]:0,nn=/native-(\d+)/.exec(r.name||""),ln=nn?+nn[1]:0;
+      /* web changes come from Vercel automatically: ask for an update only when the NATIVE part changed */
+      if(b>MINE&&ln>NAT&&lsg("tg_upd_skip")!==String(b))show(r,b)}).catch(function(){}).then(function(){busy=false})}
   function auto(){var n=Date.now();if(n-last<30*60*1000)return;last=n;check()}
-  UP.info().then(function(i){MINE=i.build||0;REPO=i.repo||"";setTimeout(auto,2500);document.addEventListener("visibilitychange",function(){if(!document.hidden)auto()})}).catch(function(){});
+  UP.info().then(function(i){MINE=i.build||0;NAT=i.native||0;REPO=i.repo||"";setTimeout(auto,2500);document.addEventListener("visibilitychange",function(){if(!document.hidden)auto()})}).catch(function(){});
   window.__checkUpdate=function(){last=0;lss("tg_upd_skip","");auto()};
 })();
 </script>

@@ -72,7 +72,7 @@ jobs:
           FP=android/app/src/main/res/xml/file_paths.xml
           if [ -f "$FP" ] && ! grep -q "cache-path" "$FP"; then sed -i 's#</paths>#    <cache-path name="tg_updates" path="." />\n</paths>#' "$FP"; fi
           cat "$FP" | head -12; grep -n "fileprovider" "$M" | head -2
-          printf '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <string name="update_build">%s</string>\n    <string name="update_repo">%s</string>\n</resources>\n' "${{ github.run_number }}" "${{ github.repository }}" > android/app/src/main/res/values/update_info.xml
+          printf '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <string name="update_build">%s</string>\n    <string name="update_repo">%s</string>\n    <string name="update_native">%s</string>\n</resources>\n' "${{ github.run_number }}" "${{ github.repository }}" "$(tr -dc 0-9 < native-version.txt)" > android/app/src/main/res/values/update_info.xml
           echo "Update notifier added (build ${{ github.run_number }})"
 
       - name: Shrink APK (arm64 only)
@@ -131,10 +131,14 @@ jobs:
           name: Test-Generator-APK
           path: Test-Generator.apk
 
+      - name: Native version for release name
+        id: nv
+        run: echo "v=$(tr -dc 0-9 < native-version.txt)" >> "$GITHUB_OUTPUT"
+
       - name: Publish to Releases
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
-          name: Test Generator - build ${{ github.run_number }}
+          name: Test Generator - build ${{ github.run_number }} (native-${{ steps.nv.outputs.v }})
           body: ${{ github.event.head_commit.message }}
           files: Test-Generator.apk
