@@ -349,7 +349,29 @@ function svg(code){
   }catch(e){return null}
 }
 /* text helper for the mock test: finds \chemfig{...} (also wrapped in $...$) and returns [{t:"text"},{c:"code"}] */
+function wrapArrows(t){
+  if(t.indexOf("\\")<0)return t;
+  var RX=/^\\(xrightarrow|xleftarrow|xrightleftharpoons|xleftrightarrow|longrightarrow|longleftrightarrow|rightleftharpoons|rightleftarrows|leftrightarrow|rightarrow|leftarrow|Rightarrow|Leftrightarrow|to)(?![A-Za-z])/;
+  function skipBr(s,i,open,close){var d=0,k;for(k=i;k<s.length;k++){var c=s.charAt(k);if(c===open)d++;else if(c===close){d--;if(!d)return k}}return -1}
+  var o="",i=0,n=t.length,inM=false;
+  while(i<n){var c=t.charAt(i);
+    if(c==="\\"&&t.charAt(i+1)==="$"){o+="\\$";i+=2;continue}
+    if(c==="$"){inM=!inM;o+=c;i++;continue}
+    if(!inM&&c==="\\"){
+      var mm=/^\\(?:chemfig|chemscheme|graph|chemmove)\s*(?:\[[^\]]*\])?\s*\{/.exec(t.slice(i,i+40));
+      if(mm){var e2=skipBr(t,i+mm[0].length-1,"{","}");if(e2>0){o+=t.slice(i,e2+1);i=e2+1;continue}}
+      var m=RX.exec(t.slice(i,i+24));
+      if(m){var j=i+m[0].length;
+        if(/^x/.test(m[1])){
+          while(t.charAt(j)===" ")j++;
+          if(t.charAt(j)==="["){var q=skipBr(t,j,"[","]");if(q>0)j=q+1}
+          while(t.charAt(j)===" ")j++;
+          if(t.charAt(j)==="{"){var q2=skipBr(t,j,"{","}");if(q2>0)j=q2+1}}
+        o+="$"+t.slice(i,j)+"$";i=j;continue}}
+    o+=c;i++}
+  return o}
 function unMath(t){
+  t=wrapArrows(t);
   if(t.indexOf("$")<0)return t;
   var o="",mb="",inM=false,n=t.length,i=0;
   while(i<n){var c=t.charAt(i);
