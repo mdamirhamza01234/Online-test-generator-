@@ -2224,7 +2224,7 @@ function hangRuntime(){
   run()}
 /* v20-9-7: graphs that sit INSIDE table cells. The mock template only knows "‹fig:k›" on its own line, so for table rows the tag is swapped for a
    self-resolving token and a tiny script (added to the mock) puts the SVG into the very cell; the figure is removed from the normal figure list. */
-function tfHtml(b){b=String(b);return b.indexOf("<svg")===0?'<div style="max-width:100%;margin:2px auto;text-align:center;background:#fff;color:#111;border-radius:4px;line-height:0">'+b+'</div>':'<img src="data:image/jpeg;base64,'+b+'" style="max-width:100%;display:block;margin:2px auto;background:#fff">'}
+function tfHtml(b){b=String(b);return b.indexOf("<svg")===0?'<div style="max-width:100%;margin:2px auto;text-align:center;color:inherit;line-height:0">'+b+'</div>':'<img src="data:image/jpeg;base64,'+b+'" style="max-width:100%;display:block;margin:2px auto;background:#fff">'}
 /* v29-15: separate Hindi font (e.g. Kruti Dev). Hindi text lines are wrapped in markers; a runtime in the mock turns them into <span class="khd"> */
 function hiIsImg(v){return !v||v===BLANK||/^[A-Za-z0-9+\/=]{200,}$/.test(v)}
 /* v29-17: language-neutral parts (maths, chemical formulas, numeric options) must stay English in the Hindi view */
@@ -5115,7 +5115,7 @@ var OM=(function(){
       body.push('<text x="'+r1(x0-ox)+'" y="'+r1(z.base-oy)+'" font-size="'+r1(Math.max(4,z.fs))+'"'+tl+' fill="currentColor" stroke="none" xml:space="preserve">'+xe(lb)+'</text>')});
     if(!body.length)return null;
     return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+W+' '+H+'" width="'+W+'" style="max-width:100%;height:auto;overflow:hidden" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" font-family="Arial,sans-serif">'+(defs.length?'<defs>'+defs.join("")+'</defs>':'')+body.join("")+'</svg>'}
-  function fh(b){return String(b).indexOf("<svg")===0?'<div class="qfig" style="max-width:100%;margin:8px auto;text-align:center;'+(String(b).indexOf("data-code=")>=0?'color:inherit':'background:#fff;color:#111;border-radius:6px')+'">'+b+'</div>':'<img class="qfig" src="data:image/jpeg;base64,'+b+'" style="max-width:100%;display:block;margin:8px auto;border-radius:6px;background:#fff">'}
+  function fh(b){return String(b).indexOf("<svg")===0?'<div class="qfig" style="max-width:100%;margin:8px auto;text-align:center;'+'color:inherit'+'">'+b+'</div>':'<img class="qfig" src="data:image/jpeg;base64,'+b+'" style="max-width:100%;display:block;margin:8px auto;border-radius:6px;background:#fff">'}
   function ocrText(t){
     var L=String(t||"").split(/\n+/).map(function(l){return l.trim()}).filter(Boolean),out=[],tm=false,i;
     for(i=0;i<L.length;i++){var l=L[i];
