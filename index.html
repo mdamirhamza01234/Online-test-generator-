@@ -6813,13 +6813,13 @@ function omDeFoot(out){
     function X(v){return L+(v-rg[0])/(rg[1]-rg[0])*pw}
     function Y(v){return T+(rg[3]-v)/(rg[3]-rg[2])*ph}
     var ox=X(Math.max(rg[0],Math.min(0,rg[1]))),oy=Y(Math.max(rg[2],Math.min(0,rg[3])));
-    var s='<defs><marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#111"/></marker></defs>';
+    var s='<defs><marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="currentColor"/></marker></defs>';
     var hasAx=false;
     lines.forEach(function(ln){var w=ln.trim().split(/\s+/),c=w[0];if(!c||c[0]==="#")return;
-      var col="#111",dash="",sw=2,fs=14,rest=w.slice(1).filter(function(t){if(t==="dash"){dash=' stroke-dasharray="5 4"';return false}var mm=/^w=([\d.]+)$/.exec(t);if(mm){sw=+mm[1];return false}mm=/^d=([\d.,]+)$/.exec(t);if(mm){dash=' stroke-dasharray="'+mm[1].replace(/,/g," ")+'"';return false}if(/^#[0-9a-f]{3,6}$/i.test(t)||/^(red|blue|green|orange|purple|gray)$/.test(t)){col=t;return false}return true});
+      var col="currentColor",dash="",sw=2,fs=14,rest=w.slice(1).filter(function(t){if(t==="dash"){dash=' stroke-dasharray="5 4"';return false}var mm=/^w=([\d.]+)$/.exec(t);if(mm){sw=+mm[1];return false}mm=/^d=([\d.,]+)$/.exec(t);if(mm){dash=' stroke-dasharray="'+mm[1].replace(/,/g," ")+'"';return false}if(/^#[0-9a-f]{3,6}$/i.test(t)||/^(red|blue|green|orange|purple|gray)$/.test(t)){col=t;return false}return true});
       try{
       if(c==="axes"){hasAx=true;
-        s+='<line x1="'+L+'" y1="'+oy+'" x2="'+(W-R+6)+'" y2="'+oy+'" stroke="#111" stroke-width="1.6" marker-end="url(#ah)"/><line x1="'+ox+'" y1="'+(H-B)+'" x2="'+ox+'" y2="'+(T-8)+'" stroke="#111" stroke-width="1.6" marker-end="url(#ah)"/>'+
+        s+='<line x1="'+L+'" y1="'+oy+'" x2="'+(W-R+6)+'" y2="'+oy+'" stroke="currentColor" stroke-width="1.6" marker-end="url(#ah)"/><line x1="'+ox+'" y1="'+(H-B)+'" x2="'+ox+'" y2="'+(T-8)+'" stroke="currentColor" stroke-width="1.6" marker-end="url(#ah)"/>'+
         '<text x="'+(W-R)+'" y="'+(oy+16)+'" font-size="14" font-style="italic" font-family="Times New Roman,serif">'+lbl(ax[1]===undefined?"":w[1]||"x")+'</text><text x="'+(ox-14)+'" y="'+(T)+'" font-size="14" font-style="italic" font-family="Times New Roman,serif">'+lbl(w[2]||"y")+'</text><text x="'+(ox-12)+'" y="'+(oy+14)+'" font-size="12" font-family="Times New Roman,serif">O</text>'}
       else if(c==="line"||c==="poly"||c==="arrow"){var pts=rest.map(P).filter(function(p){return !isNaN(p[0])&&!isNaN(p[1])});if(pts.length<2)return;
         var d=pts.map(function(p,i){return(i?"L":"M")+X(p[0]).toFixed(1)+","+Y(p[1]).toFixed(1)}).join(" ");
@@ -6835,20 +6835,20 @@ function omDeFoot(out){
         s+='<path d="'+dd.replace(/"/g,"")+'" fill="'+(fl?col:"none")+'" stroke="'+(fl?"none":col)+'" stroke-width="'+sw+'"'+dash+'/>'}
       else if(c==="vdash"||c==="hdash"){var p=P(rest[0]);if(isNaN(p[0]))return;
         var tx=c==="vdash"?X(p[0]):ox,ty=c==="vdash"?oy:Y(p[1]);
-        s+='<line x1="'+X(p[0]).toFixed(1)+'" y1="'+Y(p[1]).toFixed(1)+'" x2="'+tx.toFixed(1)+'" y2="'+ty.toFixed(1)+'" stroke="#555" stroke-width="1.2" stroke-dasharray="4 3"/>'}
+        s+='<line x1="'+X(p[0]).toFixed(1)+'" y1="'+Y(p[1]).toFixed(1)+'" x2="'+tx.toFixed(1)+'" y2="'+ty.toFixed(1)+'" stroke="currentColor" stroke-width="1.2" stroke-dasharray="4 3"/>'}
       else if(c==="text"){var tw=ln.trim().split(/\s+/).slice(1),p2=P(tw[0]||""),tz=14;if(isNaN(p2[0]))return;
         var tm=/^s=([\d.]+)$/.exec(tw[1]||"");if(tm){tz=+tm[1];tw.splice(1,1)}
-        s+='<text x="'+X(p2[0]).toFixed(1)+'" y="'+Y(p2[1]).toFixed(1)+'" font-size="'+tz+'" font-family="'+(raw?"Arial,sans-serif":"Times New Roman,serif")+'" fill="#111">'+lbl(tw.slice(1).join(" "))+'</text>'}
+        s+='<text x="'+X(p2[0]).toFixed(1)+'" y="'+Y(p2[1]).toFixed(1)+'" font-size="'+tz+'" font-family="'+(raw?"Arial,sans-serif":"Times New Roman,serif")+'" fill="currentColor">'+lbl(tw.slice(1).join(" "))+'</text>'}
       else if(c==="point"){var p3=P(rest[0]);if(isNaN(p3[0]))return;
         s+='<circle cx="'+X(p3[0]).toFixed(1)+'" cy="'+Y(p3[1]).toFixed(1)+'" r="3" fill="'+col+'"/>'+(rest[1]?'<text x="'+(X(p3[0])+5).toFixed(1)+'" y="'+(Y(p3[1])-5).toFixed(1)+'" font-size="13" font-family="Times New Roman,serif">'+lbl(rest.slice(1).join(" "))+'</text>':"")}
       }catch(e){}});
-    return '<svg xmlns="http://www.w3.org/2000/svg" data-code="'+encodeURIComponent(code)+'" viewBox="0 0 '+W+' '+H+'" width="'+W+'" height="'+H+'">'+s+'</svg>'}
+    return '<svg xmlns="http://www.w3.org/2000/svg" data-code="'+encodeURIComponent(code)+'" viewBox="0 0 '+W+' '+H+'" width="'+W+'" style="max-width:100%;height:auto;overflow:hidden" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" font-family="Arial,sans-serif">'+s+'</svg>'}
   function svgToCode(f){
     try{var doc=new DOMParser().parseFromString(String(f),"image/svg+xml"),sv=doc.documentElement,vb=(sv.getAttribute("viewBox")||"").split(/[\s,]+/).map(Number);
       if(!vb||vb.length<4||!(vb[2]>0))return "";
       var o=["canvas "+Math.round(vb[2])+" "+Math.round(vb[3])],n=0;
       function R(v){return Math.round(v*10)/10}
-      Array.prototype.forEach.call(sv.querySelectorAll("path,text"),function(e){
+      Array.prototype.forEach.call(sv.querySelectorAll("path,text"),function(e){if(e.closest&&e.closest("clipPath,defs"))return;
         if(e.tagName.toLowerCase()==="text"){var t=(e.textContent||"").trim();if(!t)return;
           o.push("text "+R(+e.getAttribute("x"))+","+R(+e.getAttribute("y"))+" s="+R(+e.getAttribute("font-size")||12)+" "+t.replace(/\s+/g," "));n++;return}
         var d=e.getAttribute("d")||"",fl=e.getAttribute("fill")==="currentColor",sw=parseFloat(e.getAttribute("stroke-width"))||0,da=e.getAttribute("stroke-dasharray")||"";
@@ -6866,7 +6866,7 @@ function omDeFoot(out){
     var old=document.getElementById("cdBg");if(old)old.remove();
     var bg=document.createElement("div");bg.id="cdBg";bg.style.cssText="position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:10px";
     var bx=document.createElement("div");bx.style.cssText="background:#fff;border-radius:12px;padding:12px;width:min(520px,100%);max-height:94vh;overflow:auto;font:13px system-ui";
-    bx.innerHTML='<b>&lt;/&gt; Code se diagram</b><textarea id="cdTa" spellcheck="false" style="width:100%;height:150px;margin:8px 0;font:12px monospace;box-sizing:border-box"></textarea><div id="cdPv" style="background:#fafafa;border:1px solid #ccd;border-radius:8px;text-align:center;min-height:80px;padding:6px"></div><details style="margin:6px 0;font-size:11.5px;color:#445"><summary>Commands</summary>axes X Y &nbsp;| range xmin xmax ymin ymax &nbsp;| line x,y x,y ... [dash] [red] &nbsp;| arrow x,y x,y &nbsp;| curve x,y x,y x,y &nbsp;| vdash x,y / hdash x,y (axis tak dotted) &nbsp;| text x,y label &nbsp;| point x,y label &nbsp;| size W H</details><div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" id="cdNo">Cancel</button><button type="button" id="cdOk" style="background:#157347;color:#fff;border:0;border-radius:7px;padding:7px 14px;font-weight:700">Apply</button></div>';
+    bx.innerHTML='<b>&lt;/&gt; Code se diagram</b><textarea id="cdTa" spellcheck="false" style="width:100%;height:150px;margin:8px 0;font:12px monospace;box-sizing:border-box"></textarea><div id="cdPv" style="background:#fff;color:#111;border:1px solid #ccd;border-radius:8px;text-align:center;min-height:80px;padding:6px"></div><details style="margin:6px 0;font-size:11.5px;color:#445"><summary>Commands</summary>axes X Y &nbsp;| range xmin xmax ymin ymax &nbsp;| line x,y x,y ... [dash] [red] &nbsp;| arrow x,y x,y &nbsp;| curve x,y x,y x,y &nbsp;| vdash x,y / hdash x,y (axis tak dotted) &nbsp;| text x,y label &nbsp;| point x,y label &nbsp;| size W H</details><div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" id="cdNo">Cancel</button><button type="button" id="cdOk" style="background:#157347;color:#fff;border:0;border-radius:7px;padding:7px 14px;font-weight:700">Apply</button></div>';
     bg.appendChild(bx);document.body.appendChild(bg);
     var ta=bx.querySelector("#cdTa"),pv=bx.querySelector("#cdPv");
     ta.value=figCode(TX.figs[k])||(figIsSvg(TX.figs[k])&&svgToCode(TX.figs[k]))||CODE_SAMPLE;
