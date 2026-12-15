@@ -222,13 +222,27 @@ function layoutLabel(label){
   });
   var an=els[0];
   if(els.length>=2&&els[0].sym==="H")an=els[1];
+  if(label.charAt(0)==="("&&els.length>1){var qi=els.length-1;while(qi>0&&els[qi].sym==="H")qi--;an=els[qi]} /* (CH_3)_2CH : attached at the last carbon */
   var ac=an?(an.x0+an.x1)/2:x/2;
   return {runs:pos,w:x,ac:ac,lx0:-ac,lx1:x-ac};
 }
 
 /* ---------------- drawing ---------------- */
+/* a terminal group whose bond comes in from the RIGHT is written mirrored (CH_3 -> H_3C, OH -> HO, CHO -> OHC), as in textbooks */
+function revLabel(l){
+  if(l.charAt(0)==="("||!/^[A-Za-z0-9_{}()^+\-]+$/.test(l))return l;
+  var tk=[],i=0,m;
+  while(i<l.length){
+    if(l.charAt(i)==="("){var d=0,j;for(j=i;j<l.length;j++){if(l.charAt(j)==="(")d++;else if(l.charAt(j)===")"){d--;if(!d)break}}
+      var t=l.slice(i,j+1);i=j+1;m=/^_(\{[^}]*\}|\d)/.exec(l.slice(i));if(m){t+=m[0];i+=m[0].length}tk.push(t);continue}
+    m=/^[A-Z][a-z]?(?:_(?:\{[^}]*\}|\d))?(?:\^(?:\{[^}]*\}|[+\-\d]))?/.exec(l.slice(i));
+    if(!m)return l;tk.push(m[0]);i+=m[0].length}
+  return tk.length>1?tk.reverse().join(""):l}
 function build(code){
   var G=parse(code),N=G.nodes;
+  (function(){var deg={};G.edges.forEach(function(e){(deg[e.a.id]=deg[e.a.id]||[]).push(e.b);(deg[e.b.id]=deg[e.b.id]||[]).push(e.a)});
+    N.forEach(function(n){var nb=deg[n.id];if(!n.label||!nb||nb.length!==1||n.mirrored)return;var o=nb[0],dx=o.x-n.x,dy=o.y-n.y,ln=Math.hypot(dx,dy)||1;
+      if(dx>0.35*ln&&Math.abs(dy)<0.93*ln){var r=revLabel(n.label);if(r!==n.label){n.label=r;n.mirrored=1}}})})();
   N.forEach(function(n){
     n.px=n.x;n.py=-n.y;
     if(n.label){n.lay=layoutLabel(n.label);if(!n.lay.runs.length)n.lay=null}
@@ -404,7 +418,7 @@ function fixCode(c){if(typeof c!=="string")return c;
   var d=0,o="",k,ch;for(k=0;k<c.length;k++){ch=c.charAt(k);if(ch==="(")d++;else if(ch===")"){if(d===0)continue;d--}o+=ch}
   while(d-->0)o+=")";return o}
 var svg0=svg,parse0=parse;svg=function(c){return typeof c==="string"&&c.indexOf("\u0001S")===0?schemeSvg(c.slice(2)):svg0(fixCode(c))};parse=function(c){return parse0(fixCode(c))};
-g.CHEMFIG={svg:svg,parse:parse,split:split,fix:fixCode,version:"1.3"};
+g.CHEMFIG={svg:svg,parse:parse,split:split,fix:fixCode,version:"1.4"};
 })(typeof window!=="undefined"?window:this);
 if(typeof module!=="undefined")module.exports=(typeof window!=="undefined"?window:this).CHEMFIG;
 
