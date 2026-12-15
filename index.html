@@ -6496,7 +6496,7 @@ function omDeFoot(out){
   P.innerHTML='<h3>Text / Graph (SVG) se fix <small>(PDF se select karke)</small></h3>'
    +'<small id="mfTxHint"></small><div class="tg" id="mfTxKind"></div><div class="tg" id="mfTxTg"></div>'
    +'<button type="button" class="g tk" id="mfTxTake"></button>'
-   +'<div style="display:flex;align-items:center;gap:8px"><label><b style="font-size:14px" id="mfTxQL">Question</b></label><button type="button" class="sec" id="mfFRb" title="Find &amp; Replace" aria-label="Find and Replace" style="padding:4px 8px;display:inline-flex;align-items:center"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m21 21-6-6"/><path d="M7.5 10h5"/></svg></button></div><div id="mfFRp" hidden></div><textarea id="mfTxQ" rows="4" placeholder="Question ka text (PDF se select karo ya yahan type/edit karo)"></textarea>'
+   +'<div style="display:flex;align-items:center;gap:8px"><label><b style="font-size:14px" id="mfTxQL">Question</b></label><button type="button" class="sec" id="mfFRb" title="Find &amp; Replace" aria-label="Find and Replace" style="padding:4px 8px;display:inline-flex;align-items:center"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m21 21-6-6"/><path d="M7.5 10h5"/></svg></button><button type="button" class="mfPartAI" data-p="q" title="Sirf Question ka text AI se padho" style="margin-left:auto;padding:4px 10px;border:0;border-radius:8px;background:#7c3aed;color:#fff;font-weight:700;font-size:13px">AI</button></div><div id="mfFRp" hidden></div><textarea id="mfTxQ" rows="4" placeholder="Question ka text (PDF se select karo ya yahan type/edit karo)"></textarea>'
    +'<div id="mfTxOpts"></div><div id="mfTxFigs"></div><div class="tg" id="mfTxFigAct"></div>'
    +'<b style="font-size:14px">Preview</b><div id="mfTxPv"></div>'
    +'<div class="mfact" id="mfTxAct"><button type="button" class="g" id="mfTxSave">Save text</button> <button type="button" class="sec" id="mfTxClr">Clear</button>'
@@ -6508,8 +6508,9 @@ function omDeFoot(out){
     function dis(){try{pb.disabled=$("mfSPrev").disabled;nb.disabled=$("mfSNext").disabled}catch(e){}}
     pb.onclick=function(){mfStepQ(-1)};nb.onclick=function(){mfStepQ(1)};
     var _su=mfStickyUpd;mfStickyUpd=function(){var r=_su.apply(this,arguments);dis();return r};dis()})();
-  var oh="";for(var n=1;n<=4;n++)oh+='<div class="o" data-n="'+n+'"><b>('+n+')</b><textarea id="mfTxO'+n+'" rows="1" placeholder="khali = auto '+n+'"></textarea></div>';
+  var oh="";for(var n=1;n<=4;n++)oh+='<div class="o" data-n="'+n+'"><b>('+n+')</b><textarea id="mfTxO'+n+'" rows="1" placeholder="khali = auto '+n+'" style="padding-right:48px"></textarea><button type="button" class="mfPartAI" data-p="'+n+'" title="Sirf option '+n+' AI se padho" style="position:absolute;right:6px;top:6px;z-index:2;padding:4px 10px;border:0;border-radius:8px;background:#7c3aed;color:#fff;font-weight:700;font-size:13px">AI</button></div>';
   $("mfTxOpts").innerHTML=oh;
+  P.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest(".mfPartAI");if(!b)return;e.preventDefault();window.__mfAIOCR(b,b.getAttribute("data-p"))});
   /* v29-33: Find & Replace (icon next to "Question text") - tick Q / All opt / Sol */
   (function(){
     var btn=$("mfFRb"),pan=$("mfFRp");if(!btn||!pan)return;
@@ -7355,9 +7356,12 @@ function omDeFoot(out){
   window.__mfGOCR=async function(btn){window.__aiGraph=1;try{await window.__mfAIOCR(btn)}finally{window.__aiGraph=0}};
   window.__mfAdvOCR=async function(btn){window.__aiAdv=1;try{await window.__mfAIOCR(btn)}finally{window.__aiAdv=0}};
   setInterval(function(){try{var b=document.getElementById("mfAdvOCR");if(b){var on=aiSubj()==="chem";if(b.style.display!==(on?"":"none"))b.style.display=on?"":"none"}var g=document.getElementById("mfGOCR");if(g){var on2=aiSubj()==="phy";if(g.style.display!==(on2?"":"none"))g.style.display=on2?"":"none"}}catch(e){}},700);
-  window.__mfAIOCR=async function(btn){
+  window.__mfAIOCR=async function(btn,part){
+    var oldTg=TX.tg;
     try{
       if(!R||!MF.n)return;
+      if(part&&MF.step!=="q"){say("Ye AI button sirf Question step me kaam karta hai.",true);return}
+      if(part)TX.tg=part;
       if(!aiKey()){say("Pehle ⚙ Settings mein Gemini API key daalo.",true);return}
       var lab=btn&&btn.textContent,t0=Date.now(),tm=btn&&setInterval(function(){btn.textContent="⏱ "+((Date.now()-t0)/1000).toFixed(1)+"s"},100);
       try{
@@ -7370,10 +7374,10 @@ function omDeFoot(out){
           for(var pi=hp;pi<=Math.min(hp+1,dc.numPages);pi++){var pg=await dc.getPage(pi),vp=pg.getViewport({scale:1.8}),cv=document.createElement("canvas");cv.width=vp.width;cv.height=vp.height;await pg.render({canvasContext:cv.getContext("2d"),viewport:vp}).promise;arr.push({b64:cv.toDataURL("image/jpeg",0.9).split(",")[1],mime:"image/jpeg"});cv.width=cv.height=0}
           if(!arr.length){say("PDF page nahi mila — page par box drag karke AI OCR dabao.",true);return}
           window.__aiExtra="These pictures are consecutive PDF pages. Transcribe ONLY question number "+MF.n+(isQ0?" (its question text and its four options)":"'s solution")+" - ignore every other question on the pages. ";
-          try{await takeAI(arr,true)}finally{window.__aiExtra=""}
-        }else await takeAI(b,true)
-      }finally{if(tm)clearInterval(tm);if(btn)btn.textContent=lab}
-    }catch(e){say("AI OCR nahi chala: "+e.message,true)}};
+          try{await takeAI(arr,!part)}finally{window.__aiExtra=""}
+        }else await takeAI(b,!part)
+      }finally{if(tm)clearInterval(tm);if(btn)btn.textContent=lab;if(part){TX.tg=oldTg;try{drawTg()}catch(e){}}}
+    }catch(e){TX.tg=oldTg;say("AI OCR nahi chala: "+e.message,true)}};
   /* G-OCR / A-OCR check loop: draw the code (\graph or \chemfig/\chemscheme), show Gemini the original and the drawing, let it say MATCH or send a corrected code (max 3 rounds per picture) */
   function gPng(sv){return new Promise(function(res){try{if(!sv)return res(null);
     var im=new Image(),mm=/viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(sv)||[0,300,220],w=+mm[1]||300,h=+mm[2]||220,sc=Math.min(3,1600/Math.max(w,h));
