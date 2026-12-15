@@ -5115,7 +5115,7 @@ var OM=(function(){
       body.push('<text x="'+r1(x0-ox)+'" y="'+r1(z.base-oy)+'" font-size="'+r1(Math.max(4,z.fs))+'"'+tl+' fill="currentColor" stroke="none" xml:space="preserve">'+xe(lb)+'</text>')});
     if(!body.length)return null;
     return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+W+' '+H+'" width="'+W+'" style="max-width:100%;height:auto;overflow:hidden" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" font-family="Arial,sans-serif">'+(defs.length?'<defs>'+defs.join("")+'</defs>':'')+body.join("")+'</svg>'}
-  function fh(b){return String(b).indexOf("<svg")===0?'<div class="qfig" style="max-width:100%;margin:8px auto;text-align:center;background:#fff;color:#111;border-radius:6px">'+b+'</div>':'<img class="qfig" src="data:image/jpeg;base64,'+b+'" style="max-width:100%;display:block;margin:8px auto;border-radius:6px;background:#fff">'}
+  function fh(b){return String(b).indexOf("<svg")===0?'<div class="qfig" style="max-width:100%;margin:8px auto;text-align:center;'+(String(b).indexOf("data-code=")>=0?'color:inherit':'background:#fff;color:#111;border-radius:6px')+'">'+b+'</div>':'<img class="qfig" src="data:image/jpeg;base64,'+b+'" style="max-width:100%;display:block;margin:8px auto;border-radius:6px;background:#fff">'}
   function ocrText(t){
     var L=String(t||"").split(/\n+/).map(function(l){return l.trim()}).filter(Boolean),out=[],tm=false,i;
     for(i=0;i<L.length;i++){var l=L[i];
@@ -7374,23 +7374,32 @@ function omDeFoot(out){
         }else await takeAI(b,true)
       }finally{if(tm)clearInterval(tm);if(btn)btn.textContent=lab}
     }catch(e){say("AI OCR nahi chala: "+e.message,true)}};
-  /* G-OCR check loop: draw the \graph code, show Gemini the original and the drawing, let it say MATCH or send a corrected code (max 3 rounds per graph) */
-  function gSvgPng(code){return new Promise(function(res){try{var sv=CHEMFIG.svg("\u0001G"+code.replace(/;/g,"\n"));if(!sv)return res(null);
-    var im=new Image(),w=+(/viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(sv)||[0,300])[1]||300,h=+(/viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(sv)||[0,0,220])[2]||220;
-    sv=sv.replace("<svg ",'<svg color="#000" ');im.onload=function(){try{var c=document.createElement("canvas");c.width=w*3;c.height=h*3;var g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);var d=c.toDataURL("image/png").split(",")[1];c.width=c.height=0;res(d)}catch(e){res(null)}};
+  /* G-OCR / A-OCR check loop: draw the code (\graph or \chemfig/\chemscheme), show Gemini the original and the drawing, let it say MATCH or send a corrected code (max 3 rounds per picture) */
+  function gPng(sv){return new Promise(function(res){try{if(!sv)return res(null);
+    var im=new Image(),mm=/viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(sv)||[0,300,220],w=+mm[1]||300,h=+mm[2]||220,sc=Math.min(3,1600/Math.max(w,h));
+    sv=sv.replace("<svg ",'<svg color="#000" ');im.onload=function(){try{var c=document.createElement("canvas");c.width=Math.round(w*sc);c.height=Math.round(h*sc);var g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);var d=c.toDataURL("image/png").split(",")[1];c.width=c.height=0;res(d)}catch(e){res(null)}};
     im.onerror=function(){res(null)};im.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(sv)}catch(e){res(null)}})}
-  async function gVerify(b64){
-    var orig=Array.isArray(b64)?b64:[{b64:b64,mime:"image/jpeg"}],ids=["mfTxQ","mfTxO1","mfTxO2","mfTxO3","mfTxO4"],names=["the question","option 1","option 2","option 3","option 4"],RX=/\\graph\s*\{([^{}]*)\}/g,done=0;
-    for(var ii=0;ii<ids.length;ii++){var el=$(ids[ii]);if(!el)continue;var m,list=[];RX.lastIndex=0;while((m=RX.exec(el.value)))list.push(m[0]);
+  function gSvgPng(code){try{return gPng(CHEMFIG.svg("\u0001G"+code.replace(/;/g,"\n")))}catch(e){return Promise.resolve(null)}}
+  /* exact substrings of the text that are drawn pictures: kind "graph" = \graph{..}, "chem" = \chemfig{..} / \chemscheme{..} (with a trailing \chemmove{..}) */
+  function gSpans(t,kind){var out=[],re=kind==="chem"?/\\(?:chemfig|chemscheme)\s*(?:\[[^\]]*\])?\s*\{/g:/\\graph\s*\{/g,m;t=String(t);
+    function br(from){var d=0,k;for(k=from;k<t.length;k++){var c=t.charAt(k);if(c==="{")d++;else if(c==="}"){d--;if(!d)return k}}return -1}
+    while((m=re.exec(t))){var st=m.index,e=br(m.index+m[0].length-1);if(e<0)break;
+      if(kind==="chem"){var mq=/^\s*\\chemmove\s*(?:\[[^\]]*\])?\s*\{/.exec(t.slice(e+1));if(mq){var e2=br(e+1+mq[0].length-1);if(e2>0)e=e2}}
+      out.push(t.slice(st,e+1));re.lastIndex=e+1}
+    return out}
+  async function gVerify(b64,kind){
+    kind=kind||"graph";var orig=Array.isArray(b64)?b64:[{b64:b64,mime:"image/jpeg"}],ids=["mfTxQ","mfTxO1","mfTxO2","mfTxO3","mfTxO4"],names=["the question","option 1","option 2","option 3","option 4"],done=0,isC=kind==="chem";
+    for(var ii=0;ii<ids.length;ii++){var el=$(ids[ii]);if(!el)continue;var list=gSpans(el.value,kind);
       for(var gi=0;gi<list.length;gi++){var cur=list[gi];
         for(var rd=0;rd<3;rd++){
-          say("Graph check ("+names[ii]+", round "+(rd+1)+"/3) ...");
-          var inner=/\\graph\s*\{([^{}]*)\}/.exec(cur)[1],png=await gSvgPng(inner);if(!png)break;
-          var out="";
-          try{await aiStream(orig.concat([{b64:png,mime:"image/png"}]),"The LAST picture is my drawing made from this graph code: "+cur+"\nThe earlier picture(s) are the original paper. Look at the graph that belongs to "+names[ii]+(list.length>1?" (graph "+(gi+1)+" of "+list.length+" in it)":"")+" in the original and compare it with my drawing line by line: axis names, where the origin is, each line's start and end, its direction (up/down), its steepness, relative lengths, solid versus dotted, where dotted lines drop to an axis, curves, labels. If my drawing is 100% the same graph, reply exactly: MATCH. Otherwise reply ONLY the corrected code as \\graph{...} (commands separated by ;, no other words, same command rules: axes, range, line, curve, arrow, vdash, hdash, point, text; dash after the points for dotted pieces).",function(t){out=t});}catch(e){break}
-          out=String(out).trim();if(/^MATCH/i.test(out)){done++;break}
-          var nm=/\\graph\s*\{([^{}]*)\}/.exec(out);if(!nm)break;
-          if(nm[0]===cur)break;el.value=el.value.replace(cur,function(){return nm[0]});cur=nm[0];pv2()}}}
+          say((isC?"Structure":"Graph")+" check ("+names[ii]+", round "+(rd+1)+"/3) ...");
+          var png=null;try{if(isC){var pc=CHEMFIG.split(cur).filter(function(z){return z.c!=null})[0];png=pc?await gPng(CHEMFIG.svg(pc.c)):null}else png=await gSvgPng(/\\graph\s*\{([^{}]*)\}/.exec(cur)[1])}catch(e){}
+          if(!png)break;var out="";
+          var what=isC?"the chemical structure / reaction scheme":"the graph";
+          try{await aiStream(orig.concat([{b64:png,mime:"image/png"}]),"The LAST picture is my drawing made from this code: "+cur+"\nThe earlier picture(s) are the original paper. Look at "+what+" that belongs to "+names[ii]+(list.length>1?" (picture "+(gi+1)+" of "+list.length+" in it)":"")+" in the original and compare it with my drawing "+(isC?"atom by atom and bond by bond: every atom and group label, ring sizes, single / double / triple bonds and where each double bond sits, the direction and angle of every branch, wedge or hashed bonds, charges, arrows and the text on them, and the overall shape and orientation. ":"line by line: axis names, where the origin is, each line's start and end, its direction (up/down), its steepness, relative lengths, solid versus dotted, where dotted lines drop to an axis, curves, labels. ")+"If my drawing is 100% the same, reply exactly: MATCH. Otherwise reply ONLY the corrected code as "+(isC?"\\chemfig{...} (or \\chemscheme{...} for a whole scheme), using the same rules as before":"\\graph{...} (commands separated by ;, no other words: axes, range, line, curve, arrow, vdash, hdash, point, text; dash after the points for dotted pieces)")+", no other words.",function(t){out=t});}catch(e){break}
+          out=String(out).replace(/```[a-z]*/g,"").trim();if(/^MATCH/i.test(out)){done++;break}
+          var nm=gSpans(out,kind)[0];if(!nm)break;
+          if(nm===cur)break;el.value=el.value.replace(cur,function(){return nm});cur=nm;pv2()}}}
     return done}
   async function takeAI(b64pre,forceAll){
     if(!aiKey()){say("AI tick ON hai par Gemini key nahi hai — ⚙ Settings mein key daalo.",true);return}
@@ -7412,7 +7421,7 @@ function omDeFoot(out){
           if(isQ&&tg!=="q")txt=txt.replace(/^\(?\s*[1-4A-Da-d]\s*[).]\s*/,"").replace(/\s*\n+\s*/g," ");
           el.value=txt;pv2()});
         say("AI ne "+(!isQ?"solution":tg==="q"?"question":"option "+tg)+" bhar diya ("+((Date.now()-t0)/1000).toFixed(1)+"s). Preview check karo, phir Save text dabao.")}
-      if(window.__aiGraph&&window.CHEMFIG){try{var gv=await gVerify(b64);say("Graph check poora hua"+(gv?" ("+gv+" graph MATCH)":"")+". Preview dekho.")}catch(e){}}
+      if((window.__aiGraph||window.__aiAdv)&&window.CHEMFIG){try{var gv=await gVerify(b64,window.__aiAdv?"chem":"graph");say("Check poora hua"+(gv?" ("+gv+" graph MATCH)":"")+". Preview dekho.")}catch(e){}}
       MF.sel=null;mfSelDraw();pruneFigs();pv2()
     }catch(e){say("AI nahi chala: "+e.message,true)}
     finally{fin()}}
