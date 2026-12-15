@@ -6861,6 +6861,56 @@ function omDeFoot(out){
             o.push((fl?"fill ":"line ")+pts.join(" ")+opt);n++})}
         else{o.push("path"+opt+(fl?" fill":"")+" | "+d.replace(/\s+/g," ").trim());n++}});
       return n?o.join("\n"):""}catch(e){return ""}}
+  /* vSVG graph -> semantic code (axes / range / line / vdash ...): finds the two axes, turns pixels into units, drops arrowheads and the glyph blobs */
+  function svgToGraph(f,hint){
+    try{var doc=new DOMParser().parseFromString(String(f),"image/svg+xml"),sv=doc.documentElement,vb=(sv.getAttribute("viewBox")||"").split(/[\s,]+/).map(Number);
+      if(!vb||vb.length<4||!(vb[2]>0))return "";
+      var subs=[],txt=[];
+      Array.prototype.forEach.call(sv.querySelectorAll("path,text"),function(e){
+        if(e.closest&&e.closest("clipPath,defs"))return;
+        if(e.tagName.toLowerCase()==="text"){var t=(e.textContent||"").trim();if(t)txt.push({x:+e.getAttribute("x"),y:+e.getAttribute("y"),s:t});return}
+        if(e.getAttribute("fill")==="currentColor")return;
+        var da=e.getAttribute("stroke-dasharray")||"",tk=(e.getAttribute("d")||"").match(/[MLCZz]|-?[\d.]+/g)||[],cur=null,i=0,cmd="";
+        function num(){return parseFloat(tk[i++])}
+        while(i<tk.length){if(/[MLCZz]/.test(tk[i]))cmd=tk[i++];
+          if(cmd==="M"){cur={pts:[[num(),num()]],curve:false,dash:!!da};subs.push(cur)}
+          else if(cmd==="L"&&cur){cur.pts.push([num(),num()])}
+          else if(cmd==="C"&&cur){var c1=[num(),num()],c2=[num(),num()],en=[num(),num()],p0=cur.pts[cur.pts.length-1];
+            cur.pts.push([0.125*p0[0]+0.375*c1[0]+0.375*c2[0]+0.125*en[0],0.125*p0[1]+0.375*c1[1]+0.375*c2[1]+0.125*en[1]]);cur.pts.push(en);cur.curve=true}
+          else if(/[Zz]/.test(cmd)){if(cur)cur.pts.push(cur.pts[0]);cmd=""}
+          else i++}});
+      subs=subs.filter(function(z){return z.pts.length>=2});
+      function bb(z){var a=z.pts.map(function(q){return q[0]}),b=z.pts.map(function(q){return q[1]});return{x0:Math.min.apply(0,a),x1:Math.max.apply(0,a),y0:Math.min.apply(0,b),y1:Math.max.apply(0,b)}}
+      var hs=[],vs=[];
+      subs.forEach(function(z){var b=bb(z);z.b=b;z.straight=!z.curve&&z.pts.length===2;
+        if(z.straight&&!z.dash){if(b.y1-b.y0<1.5&&b.x1-b.x0>25)hs.push(z);else if(b.x1-b.x0<1.5&&b.y1-b.y0>25)vs.push(z)}});
+      if(!hs.length||!vs.length)return "";
+      hs.sort(function(a,b){return(b.b.x1-b.b.x0)-(a.b.x1-a.b.x0)});vs.sort(function(a,b){return(b.b.y1-b.b.y0)-(a.b.y1-a.b.y0)});
+      var xa=hs[0],ya=vs[0],ox=(ya.b.x0+ya.b.x1)/2,oy=(xa.b.y0+xa.b.y1)/2;
+      if(ox<xa.b.x0-3||ox>xa.b.x1+3||oy<ya.b.y0-3||oy>ya.b.y1+3)return "";
+      var data=subs.filter(function(z){return z!==xa&&z!==ya&&Math.max(z.b.x1-z.b.x0,z.b.y1-z.b.y0)>=10&&!(z.b.x1-z.b.x0>vb[2]*0.9&&z.b.y1-z.b.y0>vb[3]*0.9)});
+      var ext=0;data.forEach(function(z){z.pts.forEach(function(q){ext=Math.max(ext,Math.abs(q[0]-ox),Math.abs(q[1]-oy))})});
+      if(!(ext>0))ext=Math.min(xa.b.x1-xa.b.x0,ya.b.y1-ya.b.y0)/2;
+      var bestU=ext/3,bestE=1e9,k;
+      for(k=1;k<=8;k++){var u=ext/k,e=0,n=0;data.forEach(function(z){z.pts.forEach(function(q){[(q[0]-ox)/u,(oy-q[1])/u].forEach(function(v){var r=v*2;e+=Math.abs(r-Math.round(r));n++})})});
+        e=n?e/n:0;if(e<bestE-0.004){bestE=e;bestU=u}}
+      var u2=bestU;
+      function q2(v){var r=Math.round(v*2)/2;return String(Math.abs(v-r)<0.07?r:Math.round(v*100)/100)}
+      function ux(px){return(px-ox)/u2}function uy(py){return(oy-py)/u2}
+      var xn="x",yn="y",H=String(hint||"");
+      if(/velocity|\bv\s*[-–)]\s*t|\(v\)/i.test(H)){xn="t";yn="v"}else if(/acceleration|\ba\s*[-–]\s*t/i.test(H)){xn="t";yn="a"}else if(/displacement|position|\bx\s*[-–]\s*t/i.test(H)){xn="t";yn="x"}
+      var near=function(px,py,r){var m=null,d=1e9;txt.forEach(function(t){var dd=Math.hypot(t.x-px,t.y-py);if(dd<d&&dd<r){d=dd;m=t}});return m};
+      var tx=near(xa.b.x1,oy+10,22),ty=near(ox+6,ya.b.y0+10,22);if(tx&&/^[A-Za-z]$/.test(tx.s))xn=tx.s;if(ty&&/^[A-Za-z]$/.test(ty.s))yn=ty.s;
+      var o=["axes "+xn+" "+yn,"range "+q2(ux(xa.b.x0))+" "+q2(ux(xa.b.x1))+" "+q2(uy(ya.b.y1))+" "+q2(uy(ya.b.y0))];
+      var Wd=Math.round(xa.b.x1-xa.b.x0+56),Hd=Math.round(ya.b.y1-ya.b.y0+44);o.unshift("size "+Wd+" "+Hd);
+      data.forEach(function(z){var P=z.pts.map(function(q){return q2(ux(q[0]))+","+q2(uy(q[1]))});
+        if(z.dash&&z.straight){var a=z.pts[0],b=z.pts[1];
+          if(Math.abs(a[0]-b[0])<1.5&&(Math.abs(a[1]-oy)<3||Math.abs(b[1]-oy)<3)){var t=Math.abs(a[1]-oy)<3?b:a;o.push("vdash "+q2(ux(t[0]))+","+q2(uy(t[1])));return}
+          if(Math.abs(a[1]-b[1])<1.5&&(Math.abs(a[0]-ox)<3||Math.abs(b[0]-ox)<3)){var t2=Math.abs(a[0]-ox)<3?b:a;o.push("hdash "+q2(ux(t2[0]))+","+q2(uy(t2[1])));return}}
+        if(z.curve){var Q=[],i;for(i=0;i<P.length;i+=2)Q.push(P[i]);if(Q[Q.length-1]!==P[P.length-1])Q.push(P[P.length-1]);o.push("curve "+Q.join(" ")+(z.dash?" dash":""))}
+        else o.push("line "+P.join(" ")+(z.dash?" dash":""))});
+      txt.forEach(function(t){if(t===tx||t===ty)return;if(/^[0O]$/.test(t.s)&&Math.abs(t.x-ox)<20&&Math.abs(t.y-oy)<20)return;o.push("text "+q2(ux(t.x))+","+q2(uy(t.y))+" "+t.s.replace(/\s+/g," "))});
+      return o.join("\n")}catch(e){return ""}}
   function figCode(f){var m=String(f||"").match(/data-code="([^"]*)"/);try{return m?decodeURIComponent(m[1]):""}catch(e){return ""}}
   function codeDlg(k){
     var old=document.getElementById("cdBg");if(old)old.remove();
@@ -6869,7 +6919,7 @@ function omDeFoot(out){
     bx.innerHTML='<b>&lt;/&gt; Code se diagram</b><textarea id="cdTa" spellcheck="false" style="width:100%;height:150px;margin:8px 0;font:12px monospace;box-sizing:border-box"></textarea><div id="cdPv" style="background:#fff;color:#111;border:1px solid #ccd;border-radius:8px;text-align:center;min-height:80px;padding:6px"></div><details style="margin:6px 0;font-size:11.5px;color:#445"><summary>Commands</summary>axes X Y &nbsp;| range xmin xmax ymin ymax &nbsp;| line x,y x,y ... [dash] [red] &nbsp;| arrow x,y x,y &nbsp;| curve x,y x,y x,y &nbsp;| vdash x,y / hdash x,y (axis tak dotted) &nbsp;| text x,y label &nbsp;| point x,y label &nbsp;| size W H</details><div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" id="cdNo">Cancel</button><button type="button" id="cdOk" style="background:#157347;color:#fff;border:0;border-radius:7px;padding:7px 14px;font-weight:700">Apply</button></div>';
     bg.appendChild(bx);document.body.appendChild(bg);
     var ta=bx.querySelector("#cdTa"),pv=bx.querySelector("#cdPv");
-    ta.value=figCode(TX.figs[k])||(figIsSvg(TX.figs[k])&&svgToCode(TX.figs[k]))||CODE_SAMPLE;
+    ta.value=figCode(TX.figs[k])||(figIsSvg(TX.figs[k])&&(svgToGraph(TX.figs[k],($("mfTxQ")&&$("mfTxQ").value)||"")||svgToCode(TX.figs[k])))||CODE_SAMPLE;
     function up(){pv.innerHTML=codeSvg(ta.value)}ta.oninput=up;up();
     bx.querySelector("#cdNo").onclick=function(){bg.remove()};
     bx.querySelector("#cdOk").onclick=function(){TX.figs[k]=codeSvg(ta.value);bg.remove();figsHtml();pv2();say("Code se diagram ban gaya.")}}
