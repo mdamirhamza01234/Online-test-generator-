@@ -399,8 +399,13 @@ function schText(str,fs){var t=String(str).replace(/\\nu\b/g,"ν").replace(/\\De
     if((ch==="_"||ch==="^")&&i+1<t.length){var m=ch==="_"?1:2,tx;if(t.charAt(i+1)==="{"){var e=t.indexOf("}",i);if(e<0)e=t.length;tx=t.slice(i+2,e);i=e+1}else{tx=t.charAt(i+1);i+=2}put(tx,m);continue}
     var j=i;while(j<t.length&&t.charAt(j)!=="_"&&t.charAt(j)!=="^")j++;put(t.slice(i,j),0);i=j}
   return {w:w,h:fs*1.3,tsp:svg}}
+function schClean(b){b=String(b);
+  b=b.replace(/\$([^$]*)\$/g,function(m,x){return x});
+  for(var g=0;g<3;g++)b=b.replace(/\\(?:mathrm|text|textrm|mathbf|textbf|rm)\s*\{([^{}]*)\}/g,"$1");
+  for(g=0;g<3;g++)b=b.replace(/\\substack\s*\{([^{}]*)\}/g,"$1");
+  return b.replace(/\\[,;:!]/g," ").replace(/[ \t]{2,}/g," ")}
 function schemeSvg(body){
-  var FSZ=14,GAP=10,AR=0,items=String(body).split("##").map(function(x){return x.trim()});
+  var FSZ=14,GAP=10,AR=0,items=schClean(body).split("##").map(function(x){return x.trim()});
   function nodeOf(str){str=str.trim();var m0=/^\\chemfig\s*\{/.exec(str);
     if(m0){var d=0,e=-1,z;for(z=m0[0].length-1;z<str.length;z++){var cc=str.charAt(z);if(cc==="{")d++;else if(cc==="}"){d--;if(!d){e=z;break}}}
       if(e>0){var code=str.slice(m0[0].length,e),tail=str.slice(e+1).trim(),sv=svg(code),vb=/viewBox="([-\d.\s]+)"/.exec(sv||"");
