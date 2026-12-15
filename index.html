@@ -6736,7 +6736,7 @@ function omDeFoot(out){
         e.value=e.value.replace(/\s*\u2039fig:(\d+)\u203a/g,function(m,q){q=+q;return q===k?"":" \u2039fig:"+(q>k?q-1:q)+"\u203a"}).trim()});figsHtml();pv2()};
       d.appendChild(x);d.appendChild(l);
       var cb=document.createElement("b");cb.className="swp";cb.style.right="74px";cb.style.background="#0f766e";cb.style.fontSize="11px";cb.textContent="</>";cb.title="Code se diagram likho";cb.setAttribute("aria-label","Code diagram");
-      ["pointerdown","touchstart","mousedown"].forEach(function(ev){cb.addEventListener(ev,function(e){e.stopPropagation()})});cb.onclick=function(e){e.stopPropagation();codeDlg(k)};d.appendChild(cb);
+      ["pointerdown","touchstart","mousedown"].forEach(function(ev){cb.addEventListener(ev,function(e){e.stopPropagation()})});cb.onclick=function(e){e.stopPropagation();codeDlg(k)};
       var sp=document.createElement("b");sp.className="swp";sp.style.right="48px";sp.style.background="#8a3ffc";sp.textContent="\u2702";sp.title="Lines se Question / 4 options mein todo";sp.setAttribute("aria-label","Split diagram");
       ["pointerdown","touchstart","mousedown"].forEach(function(ev){sp.addEventListener(ev,function(e){e.stopPropagation()})});sp.onclick=function(e){e.stopPropagation();splitFig(k)};d.appendChild(sp);
       var sw=document.createElement("b");sw.className="swp";sw.textContent="\u21c4";sw.title="SVG / Img / Text badlo";sw.setAttribute("aria-label","Diagram type badlo");
@@ -7034,7 +7034,7 @@ function omDeFoot(out){
       +'<button type="button" class="sec" title="Question (upar wale Question button jaisa)" onclick="window.__mfQS(\'q\')" style="'+qb+'">Que</button>'
       +'<button type="button" class="sec" title="Solution (upar wale Solution button jaisa)" onclick="window.__mfQS(\'s\')" style="'+qb+'">Sol</button>'
       +'<button type="button" class="sec" title="Is question ko PDF se crop karke Gemini se OCR karao" onclick="window.__mfAIOCR(this)" style="'+qb+';color:#fff;background:#7c3aed;border-color:#7c3aed;font-weight:700">AI OCR</button>'
-      +'<button type="button" class="sec" id="mfAdvOCR" title="Chemistry: advanced structure / reaction scheme ke liye khaas prompt" onclick="window.__mfAdvOCR(this)" style="'+qb+';color:#fff;background:#0f766e;border-color:#0f766e;font-weight:700;display:none">A-OCR</button>'+'<button type="button" class="sec" id="mfGOCR" title="Physics: graph ko bhi code (\\graph) mein likhwao" onclick="window.__mfGOCR(this)" style="'+qb+';color:#fff;background:#b45309;border-color:#b45309;font-weight:700;display:none">G-OCR</button>'
+      +'<button type="button" class="sec" id="mfAdvOCR" title="Chemistry: advanced structure / reaction scheme ke liye khaas prompt" onclick="window.__mfAdvOCR(this)" style="'+qb+';color:#fff;background:#0f766e;border-color:#0f766e;font-weight:700;display:none">A-OCR</button>'
       +'</div><div id="mfTxSlot" style="margin-left:auto;display:flex;min-width:0"></div></div>'}
   /* v29-24: "All opt img/SVG to text" tick on the right of the ANSWER heading (question step only) */
   function hasOptFig(){try{for(var k=0;k<TX.figs.length;k++){if(/^mfTxO[1-4]$/.test(figWhere(k)))return true}}catch(e){}return false}
