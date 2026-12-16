@@ -7434,21 +7434,28 @@ function omDeFoot(out){
     secs.forEach(function(z){z.to=Math.min(z.to,R.n);z.k=keys[(secs.indexOf(z))%keys.length]});
     var fails=[];
     async function phase(label,secFn,fn,flag){
-      var tot=0,done=0;secs.forEach(function(z){z.d=0;z.t=Math.max(0,z.to-z.from+1);z.m="PDF bhej diya";tot+=z.t});
+      var tot=0,done=0,batchLeft=secs.length;secs.forEach(function(z){z.d=0;z.t=Math.max(0,z.to-z.from+1);z.m="PDF bhej diya";z.todo=null;tot+=z.t});
       function show(){$("st").textContent="AI OCR "+label+": "+secs.map(function(z){return z.name+" "+z.d+"/"+z.t+(z.m?" ("+z.m+")":"")}).join(" · ");$("bar").firstChild.style.width=Math.round(done/Math.max(1,tot)*100)+"%"}
       var byKey={};secs.forEach(function(z){(byKey[z.k]=byKey[z.k]||[]).push(z)});
       show();
+      function sleep(ms){return new Promise(function(r){setTimeout(r,ms)})}
       await Promise.all(Object.keys(byKey).map(async function(k){
+        /* 1) this key's own section(s): the whole section in ONE request */
         for(var si=0;si<byKey[k].length;si++){var z=byKey[k][si],got={};
-          /* 1) the whole section in ONE request */
           for(var at=0;at<2&&!Object.keys(got).length;at++){
-            try{var dn=await secFn(z,k,function(c){z.d=Math.min(z.t,c);show()});(dn||[]).forEach(function(n){got[n]=1})}catch(e){console.warn("section",z.name,e);z.m="dobara try";show();await new Promise(function(r){setTimeout(r,3000)})}}
-          z.d=Object.keys(got).length;done+=z.d;z.m="baaki ek-ek";show();
-          /* 2) whatever is missing: one question at a time */
-          for(var n=z.from;n<=z.to;n++){if(got[n])continue;var ok=false;
-            for(var at2=0;at2<2&&!ok;at2++){try{ok=await fn(n,k)}catch(e){if(at2===0)await new Promise(function(r){setTimeout(r,2500)})}}
-            if(!ok)fails.push(flag+n);z.d++;done++;show()}
-          z.m=""}}));
+            try{var dn=await secFn(z,k,function(c){z.d=Math.min(z.t,c);show()});(dn||[]).forEach(function(n){got[n]=1})}catch(e){console.warn("section",z.name,e);z.m="dobara try";show();await sleep(3000)}}
+          z.d=Object.keys(got).length;done+=z.d;z.todo=[];
+          for(var n=z.from;n<=z.to;n++)if(!got[n])z.todo.push(n);
+          z.m=z.todo.length?"baaki "+z.todo.length+" sab keys milke":"";batchLeft--;show()}
+        /* 2) left-over questions: every free key helps (own section from the front, other sections from the back) */
+        for(;;){var item=null,zz=null,mine=byKey[k],a;
+          for(a=0;a<mine.length&&!item;a++)if(mine[a].todo&&mine[a].todo.length){item=mine[a].todo.shift();zz=mine[a]}
+          if(!item)for(a=secs.length-1;a>=0&&!item;a--)if(secs[a].todo&&secs[a].todo.length){item=secs[a].todo.pop();zz=secs[a]}
+          if(!item){if(batchLeft>0){await sleep(800);continue}break}
+          var ok=false;
+          for(var at2=0;at2<2&&!ok;at2++){try{ok=await fn(item,k)}catch(e){if(at2===0)await sleep(2500)}}
+          if(!ok)fails.push(flag+item);zz.d++;done++;if(!zz.todo.length&&zz.d>=zz.t)zz.m="";show()}
+      }));
     }
     $("go").disabled=true;$("goAI").disabled=true;
     try{
