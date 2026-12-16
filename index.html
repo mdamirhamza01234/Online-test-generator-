@@ -6615,6 +6615,11 @@ function omDeFoot(out){
     }catch(er){say("Opt AI OCR nahi chala: "+er.message,true)}
     finally{clearInterval(tm);_optAIbusy=false;try{btn.textContent=lab}catch(e){}}}
   $("mfTxPv").addEventListener("click",function(e){var b=e.target&&e.target.closest&&e.target.closest("#mfOptAI");if(b)optAIOCR(b)});
+  $("mfTxPv").addEventListener("click",function(e){var b=e.target&&e.target.closest&&e.target.closest("#mfRmOptFig");if(!b)return;
+    var n=0;["mfTxO1","mfTxO2","mfTxO3","mfTxO4"].forEach(function(id){var t=$(id);if(!t)return;
+      t.value=t.value.replace(/[ \t]*\u2039fig:\d+\u203a[ \t]*/g,function(){n++;return " "}).replace(/[ \t]+$/,"")});
+    if(!n){say("Options mein koi img/SVG nahi mila.",true);return}
+    pruneFigs();pv2();say(n+" option img/SVG hata diye.")});
   $("mfTxPv").addEventListener("change",async function(e){var c=e.target;if(!c||c.id!=="mfAllTx")return;
     if(!c.checked)return;
     if(_allTxBusy){c.checked=false;return}
@@ -7040,7 +7045,7 @@ function omDeFoot(out){
       +'</div><div id="mfTxSlot" style="margin-left:auto;display:flex;min-width:0"></div></div>'}
   /* v29-24: "All opt img/SVG to text" tick on the right of the ANSWER heading (question step only) */
   function hasOptFig(){try{for(var k=0;k<TX.figs.length;k++){if(/^mfTxO[1-4]$/.test(figWhere(k)))return true}}catch(e){}return false}
-  function pvBox(lab,col,html){var tk=(lab==="Answer"&&MF.step==="q"&&hasOptFig())?'<button type="button" id="mfOptAI" style="background:#7c3aed;color:#fff;border:0;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:700;margin-right:8px">Opt AI OCR</button><label style="display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;letter-spacing:0;text-transform:none;color:#1d4ed8;cursor:pointer;white-space:nowrap"><input type="checkbox" id="mfAllTx" style="width:15px;height:15px;margin:0;flex:none;accent-color:#1d4ed8">All opt img/SVG to text</label>':"";
+  function pvBox(lab,col,html){var tk=(lab==="Answer"&&MF.step==="q"&&hasOptFig())?'<button type="button" id="mfOptAI" style="background:#7c3aed;color:#fff;border:0;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:700;margin-right:8px">Opt AI OCR</button><button type="button" id="mfRmOptFig" style="background:#dc2626;color:#fff;border:0;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:700;white-space:nowrap">Remove All opt img/SVG</button>':"";
     var sol=/^solution/i.test(lab),op=!!window.__pvSolOpen,arr=sol?'<button type="button" aria-label="Show or hide solution" onclick="window.__pvSolOpen=!window.__pvSolOpen;var o=window.__pvSolOpen,c=this.closest(\'[data-pvb]\').querySelector(\'.pvc\');c.style.display=o?\'\':\'none\';this.firstChild.style.transform=o?\'rotate(180deg)\':\'none\'" style="margin-left:auto;padding:2px 8px;background:#fff;border:1px solid #9fb0c8;border-radius:7px;color:#1d4ed8;display:inline-flex;align-items:center"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;transition:transform .15s;transform:'+(op?'rotate(180deg)':'none')+'"><path d="m6 9 6 6 6-6"/></svg></button>':"";
     return '<div data-pvb="1" style="margin-top:10px;padding-top:8px;border-top:1px dashed #9fb0c8"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px"><span style="font-size:12px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:'+col+'">'+lab+'</span>'+tk+arr+'</div><div class="pvc"'+(sol&&!op?' style="display:none"':'')+'>'+html+'</div></div>'}
   function qNum(html){var n=MF.n||1;return '<div style="display:flex;gap:8px;align-items:flex-start"><b style="flex:none;min-width:34px;text-align:center;background:#1d4ed8;color:#fff;border-radius:8px;padding:3px 8px;font-size:15px">Q'+n+'</b><div style="flex:1;min-width:0">'+html+'</div></div>'}
