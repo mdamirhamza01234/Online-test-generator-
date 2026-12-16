@@ -5658,7 +5658,7 @@ function optTouch(q,its,fs){
 /* auto: as soon as processing is done and a Gemini key is saved, send every "turned into picture" option to Gemini and put its LaTeX in place */
 (function(){var busy=false;
   setInterval(async function(){
-    try{if(busy||typeof R==="undefined"||!R||!R.n||window.__ocrR===R)return;
+    try{if(busy||window.__aiBusy||typeof R==="undefined"||!R||!R.n||window.__ocrR===R)return;
       var AI=window.OM_AI;if(!AI||!AI.key())return;
       var L=optPicList();if(!L.length)return;
       busy=true;window.__ocrR=R;var done=0,ok=0,tot=L.length,RR=R;
@@ -7422,17 +7422,17 @@ function omDeFoot(out){
     var pdf=await sectionPdfB64("q",z.from,z.to);if(!pdf)return [];
     var chem=aiSec(z.from)==="chem",cnt=z.to-z.from+1,out="";
     var style=QP_ALL.slice(QP_ALL.indexOf("Write it out")).replace(/^Write it out/,"Write each question out");
-    var pr="These pages are cut out of a question paper PDF (section: "+z.name+"). Transcribe ONLY the "+cnt+" questions numbered "+z.from+" to "+z.to+" counted from the start of the whole paper (if the paper restarts the numbering for each subject, take the first to the "+cnt+"th question of this subject). Skip every other question, header, instruction and answer key, also the tail or head of the neighbouring section that shares a page. Go in order and do not skip any. Put the marker [[Q<number>]] alone on its own line before each question, using the number from "+z.from+" to "+z.to+". Then each question: "+style+(chem?RULE_ADV+AIRULE+CHEMNAME:aiRule(z.from));
+    var pr="These pages are cut out of a question paper PDF (section: "+z.name+"). Transcribe ONLY the "+cnt+" questions numbered "+z.from+" to "+z.to+" counted from the start of the whole paper (if the paper restarts the numbering for each subject, take the first to the "+cnt+"th question of this subject). "+(z.skip?"The first "+z.skip+" questions of this subject are already done: start at number "+z.from+". ":"")+"Skip every other question, header, instruction and answer key, also the tail or head of the neighbouring section that shares a page. Go in order and do not skip any. Put the marker [[Q<number>]] alone on its own line before each question, using the number from "+z.from+" to "+z.to+". Then each question: "+style+(chem?RULE_ADV+AIRULE+CHEMNAME:aiRule(z.from));
     await aiStream([{b64:pdf,mime:"application/pdf"}],pr,function(t){out=t;tick((t.match(/\[\[\s*Q\s*\d+\s*\]\]/g)||[]).length)},"application/pdf",false,key,{think:chem?4096:512,maxOut:65000});
-    var done=[];parseBlocks(out,"Q",z.from,z.to).forEach(function(b){if(applyQ(b.n,b.t))done.push(b.n)});
+    var done=[];parseBlocks(out,"Q",z.from,z.to).forEach(function(b){if(!(z.have&&z.have[b.n])&&applyQ(b.n,b.t))done.push(b.n)});
     if(chem&&window.CHEMFIG){for(var di=0;di<done.length;di++){var nn=done[di],tx=R.q[nn-1];if(typeof tx==="string"&&gSpans(tx,"chem").length){try{var ib=await autoRegionB64(nn,"q");if(ib)R.q[nn-1]=await chemFixText(tx,ib,key)}catch(e){}}}}
     return done}
   async function aiSectionS(z,key,tick){
     if(!R.s)return [];var pdf=await sectionPdfB64("s",z.from,z.to);if(!pdf)return [];
     var cnt=z.to-z.from+1,out="";
-    var pr="These pages are cut out of the answer key / solutions PDF (section: "+z.name+"). Copy ONLY the solutions of the "+cnt+" questions numbered "+z.from+" to "+z.to+" counted from the start of the whole paper (if the numbering restarts for each subject, take the first to the "+cnt+"th question of this subject). Skip everything else. Put the marker [[S<number>]] alone on its own line before each solution (number from "+z.from+" to "+z.to+"), then write that full solution (steps and final answer) exactly as printed. "+aiRule(z.from);
+    var pr="These pages are cut out of the answer key / solutions PDF (section: "+z.name+"). Copy ONLY the solutions of the "+cnt+" questions numbered "+z.from+" to "+z.to+" counted from the start of the whole paper (if the numbering restarts for each subject, take the first to the "+cnt+"th question of this subject). "+(z.skip?"The first "+z.skip+" solutions of this subject are already done: start at number "+z.from+". ":"")+"Skip everything else. Put the marker [[S<number>]] alone on its own line before each solution (number from "+z.from+" to "+z.to+"), then write that full solution (steps and final answer) exactly as printed. "+aiRule(z.from);
     await aiStream([{b64:pdf,mime:"application/pdf"}],pr,function(t){out=t;tick((t.match(/\[\[\s*S\s*\d+\s*\]\]/g)||[]).length)},"application/pdf",false,key,{think:512,maxOut:65000});
-    var done=[];parseBlocks(out,"S",z.from,z.to).forEach(function(b){if(applyS(b.n,b.t))done.push(b.n)});return done}
+    var done=[];parseBlocks(out,"S",z.from,z.to).forEach(function(b){if(!(z.have&&z.have[b.n])&&applyS(b.n,b.t))done.push(b.n)});return done}
   window.__aiAll=async function(){
     if(!R||!R.n)return;var keys=aiKeys();if(!keys.length){$("st").textContent="AI OCR: pehle \u2699 Settings mein Gemini API key daalo.";try{$("thGear").click()}catch(e){}return}
     var secs=aiSecList();if(!secs.length)secs=[{name:"All",from:1,to:R.n}];
@@ -7447,8 +7447,13 @@ function omDeFoot(out){
       await Promise.all(Object.keys(byKey).map(async function(k){
         /* 1) this key's own section(s): the whole section in ONE request */
         for(var si=0;si<byKey[k].length;si++){var z=byKey[k][si],got={};
-          for(var at=0;at<2&&!Object.keys(got).length;at++){
-            try{var dn=await secFn(z,k,function(c){z.d=Math.min(z.t,c);show()});(dn||[]).forEach(function(n){got[n]=1})}catch(e){console.warn("section",z.name,e);z.m="dobara try";show();await sleep(3000)}}
+          /* PDF request; if the answer stops early, the NEXT request is again a PDF of the remaining questions (no per-question requests) */
+          var bad=0;
+          for(var rd=0;rd<8&&bad<2;rd++){
+            var fm=z.from;while(fm<=z.to&&got[fm])fm++;if(fm>z.to)break;
+            var z2={name:z.name,from:fm,to:z.to,skip:fm-z.from,have:got},b4=Object.keys(got).length;
+            try{var dn=await secFn(z2,k,function(c){z.d=Math.min(z.t,b4+c);show()});(dn||[]).forEach(function(n){got[n]=1})}catch(e){console.warn("section",z.name,e);z.m="dobara try";show();await sleep(3000)}
+            if(Object.keys(got).length>b4){bad=0;z.m="baaki PDF dobara bheja";z.d=Object.keys(got).length;show()}else bad++}
           z.d=Object.keys(got).length;done+=z.d;z.todo=[];
           for(var n=z.from;n<=z.to;n++)if(!got[n])z.todo.push(n);
           z.m=z.todo.length?"baaki "+z.todo.length+" sab keys milke":"";batchLeft--;show()}
@@ -7472,8 +7477,9 @@ function omDeFoot(out){
     finally{$("go").disabled=false;$("goAI").disabled=false}};
   $("goAI").onclick=async function(){
     if(!aiKeys().length){$("st").textContent="AI OCR: pehle \u2699 Settings mein Gemini API key daalo (Key 1-4).";try{$("thGear").click()}catch(e){}return}
-    await $("go").onclick();
-    if(R&&R.n)await window.__aiAll()};
+    window.__aiBusy=1;
+    try{await $("go").onclick();
+      if(R&&R.n)await window.__aiAll()}finally{window.__aiBusy=0}};
   window.__mfGOCR=async function(btn){window.__aiGraph=1;try{await window.__mfAIOCR(btn)}finally{window.__aiGraph=0}};
   window.__mfAdvOCR=async function(btn){window.__aiAdv=1;try{await window.__mfAIOCR(btn)}finally{window.__aiAdv=0}};
   setInterval(function(){try{var b=document.getElementById("mfAdvOCR");if(b){var on=aiSubj()==="chem";if(b.style.display!==(on?"":"none"))b.style.display=on?"":"none"}var g=document.getElementById("mfGOCR");if(g){var on2=aiSubj()==="phy";if(g.style.display!==(on2?"":"none"))g.style.display=on2?"":"none"}}catch(e){}},700);
