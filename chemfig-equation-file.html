@@ -422,6 +422,16 @@ function schText(str,fs){var t=String(str).replace(/\\nu\b/g,"ν").replace(/\\De
     var j=i;while(j<t.length&&t.charAt(j)!=="_"&&t.charAt(j)!=="^")j++;put(t.slice(i,j),0);i=j}
   return {w:w,h:fs*1.3,tsp:svg}}
 function schClean(b){b=String(b);
+  var _an=0,_o="",_p=0,_k;
+  while((_k=b.indexOf("\\arrow",_p))>=0){
+    var _j=_k+6,_t="";while(b.charAt(_j)===" ")_j++;
+    if(b.charAt(_j)==="{"){var _d=0,_e=-1,_z;for(_z=_j;_z<b.length;_z++){var _c=b.charAt(_z);if(_c==="{")_d++;else if(_c==="}"){_d--;if(!_d){_e=_z;break}}}
+      if(_e>0){var _x=b.slice(_j+1,_e),_m=/\[((?:[^\[\]]|\[[^\]]*\])*)\]\s*(?:\[((?:[^\[\]]|\[[^\]]*\])*)\])?/.exec(_x);
+        var _a1=_m?_m[1]||"":"",_a2=_m?_m[2]||"":"";_t=[_a1,_a2].filter(function(v){return v.trim()}).join(" \\\\ ");_j=_e+1}}
+    _o+=b.slice(_p,_k)+(_an++?" >> ":" ## ")+_t+" >> ";_p=_j}
+  b=_o+b.slice(_p);
+  b=b.replace(/\\(?:schemestart|schemestop)/g," ");
+  b=b.replace(/(>>\s*)(?=>>)/g,"$1");
   b=b.replace(/\$([^$]*)\$/g,function(m,x){return x});
   for(var g=0;g<3;g++)b=b.replace(/\\(?:mathrm|text|textrm|mathbf|textbf|rm)\s*\{([^{}]*)\}/g,"$1");
   for(g=0;g<3;g++)b=b.replace(/\\substack\s*\{([^{}]*)\}/g,"$1");
