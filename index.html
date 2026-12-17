@@ -7294,17 +7294,17 @@ function omDeFoot(out){
   function aiRule(nn,adv){if(adv||window.__aiAdv)return RULE_ADV+AIRULE;var s=aiSubj(nn);return s==="bio"?RULE_BIO:s==="phy"?RULE_PHY+(window.__aiGraph?RULE_GRAPH:""):AIRULE}
   var AIMODEL="gemini-2.5-flash";
   /* streaming call: onText(fullTextSoFar) is called on every chunk, so the boxes fill live */
-  async function aiStream(b64,prompt,onText,mime,fast,keyOv,opts){
+  async function aiStream0(b64,prompt,onText,mime,fast,keyOv,opts){
     opts=opts||{};var key=keyOv||aiKey();if(!key)throw new Error("Pehle ⚙ Settings mein Gemini API key daalo (Save dabao).");
     var imgs=Array.isArray(b64)?b64:[{b64:b64,mime:mime}],body={contents:[{parts:[{text:(window.__aiExtra||"")+prompt+"\n\nFORMAT: bold = **text**, italic (species names and foreign words printed in italics) = *text*; never write \\textbf, \\textit, \\emph or \\underline outside dollar signs."}].concat(imgs.map(function(x){return {inline_data:{mime_type:x.mime||"image/jpeg",data:x.b64}}}))}],generationConfig:{temperature:0,mediaResolution:"MEDIA_RESOLUTION_HIGH",thinkingConfig:{thinkingBudget:opts.think!=null?opts.think:768}}};if(opts.maxOut)body.generationConfig.maxOutputTokens=opts.maxOut;try{if(opts.think!=null)throw 0;var _sj=aiSubj();body.generationConfig.thinkingConfig={thinkingBudget:_sj==="bio"?0:_sj==="phy"?256:1536}}catch(e){}if(fast)body.generationConfig.thinkingConfig={thinkingBudget:0};
     var ML=["gemini-2.5-flash","gemini-2.5-flash-lite","gemini-flash-lite-latest","gemini-3.5-flash-lite","gemini-flash-latest"],last="";
     try{last=localStorage.getItem("om_ai_model")||""}catch(e){}if(last==="gemini-flash-latest")last="";
     if(last){ML=ML.filter(function(m){return m!==last});ML.unshift(last)}
     var r=null,err="";
-    async function call(m,bd){return fetch("https://generativelanguage.googleapis.com/v1beta/models/"+m+":streamGenerateContent?alt=sse&key="+encodeURIComponent(key),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(bd)})}
+    async function call(m,bd){return fetch("https://generativelanguage.googleapis.com/v1beta/models/"+m+":streamGenerateContent?alt=sse&key="+encodeURIComponent(key),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(bd),signal:opts.signal})}
     var tried={},errs=[],fatal=false;
     async function tryList(L){
-      for(var mi=0;mi<L.length&&!r&&!fatal;mi++){
+      for(var mi=0;mi<L.length&&!r&&!fatal&&!(opts.signal&&opts.signal.aborted);mi++){
         var m=L[mi];if(tried[m])continue;tried[m]=1;
         var rr;try{rr=await call(m,body)}catch(e){errs.push(m+": "+e.message);continue}
         if(!rr.ok){var b2=JSON.parse(JSON.stringify(body));delete b2.generationConfig.mediaResolution;delete b2.generationConfig.thinkingConfig;
@@ -7314,7 +7314,7 @@ function omDeFoot(out){
         if(rr.status===401||rr.status===403||(rr.status===400&&/API key/i.test(err)))fatal=true}}
     await tryList(ML);
     if(!r&&!fatal){/* every built-in model failed: ask Google which flash models this key can use */
-      try{var lr=await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key="+encodeURIComponent(key)),lj=await lr.json(),L2=((lj&&lj.models)||[]).filter(function(m){return /generateContent/.test((m.supportedGenerationMethods||[]).join())&&/flash/.test(m.name)&&!/tts|image|live|audio|embed|exp|thinking|robotics|computer|gemma|learnlm|vision/.test(m.name)}).map(function(m){return m.name.replace("models/","")});
+      try{if(opts.signal&&opts.signal.aborted)throw new Error("aborted");var lr=await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key="+encodeURIComponent(key),{signal:opts.signal}),lj=await lr.json(),L2=((lj&&lj.models)||[]).filter(function(m){return /generateContent/.test((m.supportedGenerationMethods||[]).join())&&/flash/.test(m.name)&&!/tts|image|live|audio|embed|exp|thinking|robotics|computer|gemma|learnlm|vision/.test(m.name)}).map(function(m){return m.name.replace("models/","")});
         function sc(n){var v=/gemini-(\d+(?:\.\d+)?)/.exec(n);return (v?+v[1]:0)*10-(/lite/.test(n)?5:0)-(/preview/.test(n)?1:0)}
         L2.sort(function(a,b){return sc(b)-sc(a)});await tryList(L2.slice(0,6))}catch(e){errs.push("model list: "+e.message)}}
     if(!r&&errs.length)err=errs.slice(-3).join(" | ");
@@ -7327,6 +7327,21 @@ function omDeFoot(out){
       if(buf)eat(buf)}
     else{(await r.text()).split("\n").forEach(eat)}
     if(!full.trim())throw new Error("Gemini ne kuch nahi likha (area saaf select karo).");return full}
+
+  /* every AI request: a timer chip shows how long it runs; tapping the chip stops all running AI requests (and the multi-key section loops) */
+  var AIACT=new Set(),aiT0=0,aiTick=0,aiChip=null;
+  function aiChipUpd(){if(!AIACT.size){if(aiChip){aiChip.style.display="none"}clearInterval(aiTick);aiTick=0;return}
+    if(!aiChip){aiChip=document.createElement("button");aiChip.type="button";aiChip.id="aiTimer";aiChip.style.cssText="position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:100050;padding:9px 16px;border:0;border-radius:22px;background:#1e1b4b;color:#fff;font:700 13px Arial,sans-serif;box-shadow:0 3px 14px rgba(0,0,0,.35);white-space:nowrap";
+      aiChip.addEventListener("click",function(e){e.stopPropagation();window.__aiStopAll=true;AIACT.forEach(function(c){try{c.abort()}catch(x){}})},true);document.body.appendChild(aiChip)}
+    var t=Math.floor((Date.now()-aiT0)/1000);aiChip.textContent="\u23F1 AI "+Math.floor(t/60)+":"+("0"+t%60).slice(-2)+(AIACT.size>1?" \u00D7"+AIACT.size:"")+"  \u2022  tap = roko";aiChip.style.display="";
+    if(!aiTick)aiTick=setInterval(aiChipUpd,500)}
+  document.addEventListener("click",function(e){if(e.target&&e.target.id==="aiTimer")return;window.__aiStopAll=false},true);
+  async function aiStream(b64,prompt,onText,mime,fast,keyOv,opts){
+    if(window.__aiStopAll&&!AIACT.size)throw new Error("AI roka gaya");
+    var ac=new AbortController();if(!AIACT.size)aiT0=Date.now();AIACT.add(ac);aiChipUpd();opts=Object.assign({},opts||{},{signal:ac.signal});
+    try{return await aiStream0(b64,prompt,onText,mime,fast,keyOv,opts)}
+    catch(e){if(ac.signal.aborted)throw new Error("AI roka gaya (timer tap)");throw e}
+    finally{AIACT.delete(ac);aiChipUpd()}}
   /* a math span must not contain ordinary words (the model sometimes writes $a_1 and a_2 respectively$): move the words out of the dollars */
   var AIFN=/^(sin|cos|tan|cot|sec|cosec|csc|log|ln|exp|max|min|lim|sinh|cosh|tanh|det|mod|arg|deg|rad|sup|inf)$/;
   function aiSpan(m,body){
@@ -8251,13 +8266,15 @@ setInterval(go,700)})();
   window.__checkUpdate=function(){last=0;lss("tg_upd_skip","");auto()};
 })();
 </script>
-<script>/* MQAST: type a question (+4 options, answer, solution) by hand, draw diagrams (\f1, \f2 ...), preview, add to the test */
+<script>/* MQAST: type a question (+4 options, answer, solution) by hand or with AI, English + Hindi, draw diagrams (\f1, \f2 ...), preview, add to the test, download */
 (function(){
-var $=function(i){return document.getElementById(i)},LS="om_mqast_v1";
-var S={q:"",o:["","","",""],a:"",s:"",figs:[],queue:[]},ov=null,busy=false,view=-1,stash=null,card=null,ph=null,lastTa="mqQ",pvT=0;
-function load(){try{var j=JSON.parse(localStorage.getItem(LS)||"null");if(j&&j.o){S=j;S.queue=S.queue||[]}}catch(e){}}
+var $=function(i){return document.getElementById(i)},LS="om_mqast_v2";
+function blank(){return {q:"",o:["","","",""],a:"",s:"",h:{q:"",o:["","","",""],s:""},lg:"en",figs:[],queue:[]}}
+var S=blank(),ov=null,busy=false,view=-1,stash=null,card=null,ph=null,lastTa="mqQ",pvT=0;
+function load(){try{var j=JSON.parse(localStorage.getItem(LS)||"null");if(j&&j.o){S=j;S.queue=S.queue||[];S.h=S.h||{q:"",o:["","","",""],s:""};S.lg=S.lg||"en";S.figs=S.figs||[]}}catch(e){}}
 function save(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
 function esc(t){return String(t).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;")}
+function C(){return S.lg==="hi"?S.h:S}
 /* ---------- shapes -> svg ---------- */
 function f1(x){return Math.round(x*10)/10}
 function shapeSvg(h,inner){var d=h.d?' stroke-dasharray="'+(4+h.w*1.5)+' '+(3+h.w)+'"':"";return {d:d}}
@@ -8283,22 +8300,22 @@ function exportSvg(sh){if(!sh.length)return "";var b=[1e9,1e9,-1e9,-1e9];
   return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="'+f1(x)+" "+f1(y)+" "+f1(w)+" "+f1(h)+'" width="'+Math.round(w)+'" height="'+Math.round(h)+'" style="max-width:100%;height:auto" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">'+sh.map(shapeHtml).join("")+'</svg>'}
 /* ---------- token helpers ---------- */
 var TKR=/\\f(\d+)(?!\d)/g;
-function mapTok(text,list){var used=[],nl=[];var out=String(text).replace(TKR,function(m,n){n=+n-1;if(!list[n])return "";var k=used.indexOf(n);if(k<0){used.push(n);nl.push(list[n]);k=used.length-1}return "‹fig:"+k+"›"});return {t:out,f:nl}}
-function composeAll(){var t=S.q.trim();for(var i=0;i<4;i++){var v=(S.o[i]||"").trim();t+="\n("+(i+1)+") "+(v||String(i+1))}return t}
+function mapTok(text,list){var used=[],nl=[];var out=String(text).replace(TKR,function(m,n){n=+n-1;if(!list[n])return "";var k=used.indexOf(n);if(k<0){used.push(n);nl.push(list[n]);k=used.length-1}return "\u2039fig:"+k+"\u203a"});return {t:out,f:nl}}
+function composeAll(o){o=o||S;var t=(o.q||"").trim();for(var i=0;i<4;i++){var v=(o.o[i]||"").trim();t+="\n("+(i+1)+") "+(v||String(i+1))}return t}
 function FL(){return S.figs.map(function(f){return f.o!==undefined?f.o:f.svg})}
-function render(){var box=$("mqPv");if(!box)return;var qs=mapTok(composeAll(),FL()),ss=mapTok(S.s,FL()),h="";
+function render(){var box=$("mqPv");if(!box)return;var c=C(),fl=FL(),qs=mapTok(composeAll(c),fl),ss=mapTok(c.s||"",fl),h="";
   function R2(t,f){try{return rmG(t,f)}catch(e){return esc(t)}}
-  h+='<div style="display:flex;gap:8px;align-items:flex-start"><b style="flex:none;min-width:34px;text-align:center;background:#1d4ed8;color:#fff;border-radius:8px;padding:3px 8px;font-size:15px">Q'+(view>=0?view+1:(window.R&&R.n||0)+1)+'</b><div style="flex:1;min-width:0">'+R2(qs.t,qs.f)+'</div></div>';
-  h+='<div style="margin-top:10px;padding-top:8px;border-top:1px dashed #9fb0c8"><div style="font-size:12px;font-weight:800;letter-spacing:.5px;color:#157347;margin-bottom:4px">ANSWER</div>'+(S.a?'<b style="display:inline-block;background:#e7f6ee;color:#157347;border:1px solid #9fd8b8;border-radius:8px;padding:3px 9px">'+"ABCD".charAt(+S.a-1)+'</b>':'<i style="color:#b42318">answer abhi set nahi</i>')+'</div>';
-  h+='<div style="margin-top:10px;padding-top:8px;border-top:1px dashed #9fb0c8"><div style="font-size:12px;font-weight:800;letter-spacing:.5px;color:#1d4ed8;margin-bottom:4px">SOLUTION</div>'+(S.s.trim()?R2(ss.t,ss.f):'<i style="color:#b42318">solution abhi nahi likha</i>')+'</div>';
+  h+='<div class="mqPq"><b class="mqQn">Q'+(view>=0?view+1:(window.R&&R.n||0)+1)+'</b><div class="mqPqt">'+R2(qs.t,qs.f)+'</div></div>';
+  h+='<div class="mqPs"><span class="mqPl mqPlg">ANSWER</span>'+(S.a?'<b class="mqAnsB">'+"ABCD".charAt(+S.a-1)+'</b>':'<i class="mqMiss">answer abhi set nahi</i>')+'</div>';
+  h+='<div class="mqPs"><span class="mqPl mqPlb">SOLUTION</span>'+((c.s||"").trim()?R2(ss.t,ss.f):'<i class="mqMiss">solution abhi nahi likha</i>')+'</div>';
   box.innerHTML=h;
-  var fl=$("mqFigs");if(fl)fl.innerHTML=S.figs.map(function(f,i){return '<span style="display:inline-flex;align-items:center;gap:6px;border:1px solid #cbd5e1;border-radius:10px;padding:4px 8px;margin:4px 6px 0 0;background:#f8fafc"><span style="width:44px;height:34px;display:inline-flex;align-items:center;justify-content:center;overflow:hidden">'+(f.o!==undefined?"img":f.svg.replace(/width="\d+" height="\d+"/,'width="44" height="34"'))+'</span><b>\\f'+(i+1)+'</b><button type="button" data-fe="'+i+'" style="border:1px solid #1d4ed8;color:#1d4ed8;background:#fff;border-radius:7px;padding:3px 8px;font-size:12px">Edit</button><button type="button" data-fi="'+i+'" style="border:1px solid #1d4ed8;color:#1d4ed8;background:#fff;border-radius:7px;padding:3px 8px;font-size:12px">Daalo</button><button type="button" data-fd="'+i+'" style="border:0;color:#fff;background:#dc2626;border-radius:7px;padding:3px 8px;font-size:12px">X</button></span>'}).join("")}
+  var fg=$("mqFigs");if(fg)fg.innerHTML=S.figs.map(function(f,i){return '<span class="mqFg"><span class="mqFt">'+(f.o!==undefined?"img":f.svg.replace(/width="\d+" height="\d+"/,'width="44" height="34"'))+'</span><b>\\f'+(i+1)+'</b><button type="button" data-fe="'+i+'" class="mqSm">Edit</button><button type="button" data-fi="'+i+'" class="mqSm">Daalo</button><button type="button" data-fd="'+i+'" class="mqSm mqDel">\u2715</button></span>'}).join("")}
 function later(){clearTimeout(pvT);pvT=setTimeout(function(){save();render()},150)}
 function insertTok(n){var ta=$(lastTa)||$("mqQ"),a=ta.selectionStart==null?ta.value.length:ta.selectionStart,b=ta.selectionEnd==null?a:ta.selectionEnd,tk="\\f"+n;
   ta.value=ta.value.slice(0,a)+tk+ta.value.slice(b);ta.selectionStart=ta.selectionEnd=a+tk.length;syncIn();render()}
-function syncIn(){S.q=$("mqQ").value;for(var i=0;i<4;i++)S.o[i]=$("mqO"+(i+1)).value;S.s=$("mqS").value;save()}
-function delFig(i){var n=i+1;S.figs.splice(i,1);function fix(v){return v.replace(TKR,function(m,k){k=+k;return k===n?"":k>n?"\\f"+(k-1):m})}
-  ["mqQ","mqO1","mqO2","mqO3","mqO4","mqS"].forEach(function(id){$(id).value=fix($(id).value)});syncIn();render()}
+function syncIn(){if(!$("mqQ"))return;var c=C();c.q=$("mqQ").value;for(var i=0;i<4;i++)c.o[i]=$("mqO"+(i+1)).value;c.s=$("mqS").value;save()}
+function delFig(i){var n=i+1;S.figs.splice(i,1);function fix(v){return String(v||"").replace(TKR,function(m,k){k=+k;return k===n?"":k>n?"\\f"+(k-1):m})}
+  [S,S.h].forEach(function(c){c.q=fix(c.q);c.s=fix(c.s);c.o=c.o.map(fix)});save();fill();render()}
 /* ---------- drawing editor ---------- */
 function editor(idx){var shapes=idx!=null?JSON.parse(JSON.stringify(S.figs[idx].shapes)):[],tool="line",dash=0,ar=0,lw=2,snap=1,sel=-1,drag=null,W=360,H=260;
   var o=document.createElement("div");o.style.cssText="position:fixed;inset:0;z-index:100001;background:#fff;color:#1f2937;overflow:auto;padding:10px;font:14px Arial,sans-serif";
@@ -8345,26 +8362,6 @@ function editor(idx){var shapes=idx!=null?JSON.parse(JSON.stringify(S.figs[idx].
     else{S.figs.push({svg:svgTxt,shapes:shapes});save();render();insertTok(S.figs.length)}
     o.remove()};
   drawTools();redraw()}
-/* ---------- add to the test ---------- */
-function addToTest(){syncIn();
-  if(view>=0){if(!S.q.trim()){alert("Question likho.");return}if(!S.a){alert("Answer chuno (A-D).");return}saveExisting();try{mfFill();pv()}catch(e){}say("Q"+(view+1)+" update ho gaya.");render();return}
-  if(!S.q.trim()){alert("Question likho.");return}
-  if(!S.a){alert("Answer chuno (A-D).");return}
-  if(typeof R==="undefined"||!R)R={stems:[],n:0,q:[],s:[],ans:[],raw:[],qh:null,sh:null,solOne:false,qf:[],sf:[],qfp:[],sfp:[],qfh:null,sfh:null};
-  if(!R.qf){R.qf=[];R.sf=R.sf||[];R.qfp=R.qfp||[];R.sfp=R.sfp||[];for(var z=0;z<R.n;z++){R.qf.push([]);R.sf.push([]);R.qfp.push([]);R.sfp.push([])}}
-  if(!R.sf){R.sf=[];for(var z2=0;z2<R.n;z2++)R.sf.push([])}
-  var fl=FL(),qs=mapTok(composeAll(),fl),ss=mapTok(S.s,fl);
-  R.q.push(qs.t);R.s.push(S.s.trim()?ss.t:BLANK);R.ans.push(+S.a);if(R.raw)R.raw.push("ABCD".charAt(+S.a-1));
-  R.qf.push(qs.f);R.sf.push(S.s.trim()?ss.f:[]);if(R.qfp)R.qfp.push([]);if(R.sfp)R.sfp.push([]);
-  if(R.qh){R.qh.push(BLANK);if(R.qfh)R.qfh.push([])}if(R.sh&&!R.solOne){R.sh.push(BLANK);if(R.sfh)R.sfh.push([])}
-  R.n++;
-  try{var sc=$("secs");if(sc){var ls=sc.value.split("\n"),li=-1;ls.forEach(function(l,i){var p=l.split("|");if(p.length>=2&&parseInt(p[1],10))li=i});
-    if(li>=0){var p2=ls[li].split("|");p2[1]=" "+(parseInt(p2[1],10)+1)+" ";ls[li]=p2.join("|");sc.value=ls.join("\n");sc.dispatchEvent(new Event("input",{bubbles:true}))}}}catch(e){}
-  try{mfFill()}catch(e){}try{pv()}catch(e){}
-  var n=R.n,qu=S.queue||[],nx=qu.shift();S=nx?{q:nx.q||"",o:nx.o||["","","",""],a:nx.a||"",s:nx.s||"",figs:[],queue:qu}:{q:"",o:["","","",""],a:"",s:"",figs:[],queue:[]};save();fill();render();
-  var m=$("mqMsg");if(m)m.textContent="Q"+n+" test mein jud gaya."+(nx?" Agla question neeche aa gaya, check karke jodo.":" Ab agla question likh sakte ho.")}
-function fill(){bar();var qe=$("mqQu");if(qe)qe.textContent=(S.queue&&S.queue.length)?("Line mein aur "+S.queue.length+" question hain (jodne par agla aayega)"):"";$("mqQ").value=S.q;for(var i=0;i<4;i++)$("mqO"+(i+1)).value=S.o[i]||"";$("mqS").value=S.s;
-  Array.prototype.forEach.call(document.querySelectorAll("#mqAns button"),function(b){var on=b.getAttribute("data-a")===String(S.a);b.style.background=on?"#157347":"#fff";b.style.color=on?"#fff":"#1f2937"})}
 /* ---------- image pick + crop ---------- */
 function cropOne(file,idx,tot){return new Promise(function(res){var url=URL.createObjectURL(file),img=new Image();
   img.onerror=function(){URL.revokeObjectURL(url);res(null)};
@@ -8413,76 +8410,179 @@ function splitQ(t){t=String(t||"").trim();var m=/^([\s\S]*?)(?:^|\n)[ \t]*\(1\)(
 function blocks(t,tag){var rx=new RegExp("\\[\\[\\s*"+tag+"\\s*(\\d+)\\s*\\]\\]","g"),m,pos=[];while((m=rx.exec(t)))pos.push({n:+m[1],s:rx.lastIndex,h:m.index});
   return pos.map(function(x,k){return {n:x.n,t:t.slice(x.s,k+1<pos.length?pos[k+1].h:t.length).trim()}}).filter(function(b){return b.t})}
 async function run(label,fn){if(busy){say("Ek AI kaam chal raha hai, ruko.",true);return}busy=true;try{say(label+" ...");await fn()}catch(e){say("AI nahi chala: "+e.message,true)}busy=false}
+/* ---------- bilingual AI ---------- */
+var LANGQ=" LANGUAGE: if the printed text is Hindi (Devanagari), write BOTH versions: first a line [[HI]] and the question exactly as printed in Hindi, then a line [[EN]] and the same question translated into natural English (same LaTeX, same numbers, same (1)(2)(3)(4) option structure). If the picture is English only, output just the English text and no [[HI]]/[[EN]] markers. ";
+var LANGS=" LANGUAGE: if the printed text is Hindi (Devanagari), write BOTH versions: first a line [[HI]] and the solution exactly as printed in Hindi, then a line [[EN]] and the same solution translated into natural English (same LaTeX, same numbers and steps). If it is English only, output just the English text and no [[HI]]/[[EN]] markers. ";
+function langSplit(t){t=String(t||"");var hi="",en=t,m=/\[\[\s*HI\s*\]\]/.exec(t),m2=/\[\[\s*EN\s*\]\]/.exec(t);
+  if(m){if(m2&&m2.index>m.index){hi=t.slice(m.index+m[0].length,m2.index);en=t.slice(m2.index+m2[0].length)}else if(m2){en=t.slice(m2.index+m2[0].length,m.index);hi=t.slice(m.index+m[0].length)}else{hi=t.slice(m.index+m[0].length);en=""}}
+  else if(m2){en=t.slice(m2.index+m2[0].length)}
+  return {en:en.trim(),hi:hi.trim()}}
+function mkDraft(t){var l=langSplit(t),e=splitQ(l.en||l.hi),h=l.hi?splitQ(l.hi):null;return {q:e.q,o:e.o,a:"",s:"",h:{q:h?h.q:"",o:h?h.o:["","","",""],s:""}}}
+function applyDraft(d,keepAS){S.q=d.q;S.o=d.o;S.h=d.h||{q:"",o:["","","",""],s:""};if(!keepAS){S.a=d.a||"";S.s=d.s||""}}
 async function aiQ(multi){var AI=haveAI();if(!AI)return;syncIn();var imgs=await pickCrops(multi);if(!imgs.length)return;
   await run("AI OCR chal raha hai",async function(){var out="",many=multi||imgs.length>1,style=AI.qp.slice(AI.qp.indexOf("Write it out")).replace(/^Write it out/,"Write each question out"),
     pr=many?("These pictures contain several questions (top to bottom, picture after picture). "+style+" Put the marker [[Q<k>]] alone on its own line before each question, k = 1, 2, 3 ... in order. Do not skip any question. "):AI.qp;
-    await AI.stream(imgs,pr+rule(),function(t){out=t},"image/jpeg",false,null,{think:512,maxOut:65000});out=AI.clean(out);
+    await AI.stream(imgs,pr+LANGQ+rule(),function(t){out=t},"image/jpeg",false,null,{think:512,maxOut:65000});out=AI.clean(out);
     var bl=many?blocks(out,"Q"):[];if(!bl.length)bl=[{n:1,t:out.replace(/\[\[\s*Q\s*\d+\s*\]\]/g,"").trim()}];
-    var d=bl.map(function(b){var x=splitQ(b.t);return {q:x.q,o:x.o,a:"",s:""}});
+    var d=bl.map(function(b){return mkDraft(b.t)});
     if(!d.length||!d[0].q){say("AI ne kuch nahi likha, dobara try karo.",true);return}
-    if(!many){S.q=d[0].q;S.o=d[0].o;save();fill();render();say("Question aur options aa gaye. Check karo.");return}
+    if(!many){applyDraft(d[0],true);save();fill();render();say("Question aur options aa gaye"+(d[0].h.q?" (Hindi + English dono).":".")+" Check karo.");return}
     var first=d.shift(),has=S.q.trim()||S.o.some(function(v){return v.trim()});
     if(has&&!confirm("Abhi likha hua question replace ho jayega. Theek hai? (Cancel = sab line mein lag jayenge)")){S.queue=(S.queue||[]).concat([first]).concat(d)}
-    else{S.q=first.q;S.o=first.o;S.a="";S.s="";S.queue=d.concat(S.queue||[])}
+    else{applyDraft(first,false);S.queue=d.concat(S.queue||[])}
     save();fill();render();say((d.length+1)+" question padh liye. Pehla neeche hai, baaki line mein.")})}
-async function aiSolve(){var AI=haveAI();if(!AI)return;syncIn();if(!S.q.trim()){say("Pehle question likho.",true);return}
-  await run("AI solve kar raha hai",async function(){var out="",qt=composeAll().replace(TKR,"[figure]"),
-    pr="Solve this NEET/JEE question step by step and write a clear, complete solution. Use LaTeX inside $...$ for every symbol, formula, unit and chemical formula; plain words stay outside the dollars. Keep it concise (short steps). End the solution with the final result in words, and then add one last line exactly like: ANSWER: <number 1-4 of the correct option>. Output ONLY the solution text, no headings, no markdown.\n\nQUESTION:\n"+qt;
+async function aiSolve(){var AI=haveAI();if(!AI)return;syncIn();if(!S.q.trim()){say("Pehle English question likho.",true);return}
+  await run("AI solve kar raha hai",async function(){var out="",qt=composeAll(S).replace(TKR,"[figure]"),
+    pr="Solve this NEET/JEE question step by step and write a clear, complete solution in English. Use LaTeX inside $...$ for every symbol, formula, unit and chemical formula; plain words stay outside the dollars. Keep it concise (short steps). End the solution with the final result in words, and then add one last line exactly like: ANSWER: <number 1-4 of the correct option>. Output ONLY the solution text, no headings, no markdown.\n\nQUESTION:\n"+qt;
     await AI.stream([],pr,function(t){out=t},"text/plain",false,null,{think:2048,maxOut:8000});out=AI.clean(out);
     var am=/\n?\s*ANSWER\s*:\s*\(?\s*([1-4A-Da-d])/i.exec(out);if(am){out=out.slice(0,am.index).trim();var v=am[1].toUpperCase();if(!S.a)S.a=/\d/.test(v)?v:String("ABCD".indexOf(v)+1)}
-    S.s=out;save();fill();render();say("Solution aa gaya"+(am?" (answer bhi set kiya)":"")+". Check zaroor karo.")})}
-async function aiSolImg(){var AI=haveAI();if(!AI)return;var imgs=await pickCrops(false);if(!imgs.length)return;
-  await run("Solution OCR chal raha hai",async function(){var out="";await AI.stream(imgs,"This picture contains the full solution (steps and final answer) of a question. Return ONLY that text. "+rule(),function(t){out=t},"image/jpeg",false,null,{think:512,maxOut:20000});
-    S.s=AI.clean(out);save();fill();render();say("Solution aa gaya. Check karo.")})}
+    S.s=out;if(S.lg==="en")$("mqS").value=out;save();fill();render();say("Solution aa gaya"+(am?" (answer bhi set kiya)":"")+". Check zaroor karo.")})}
+async function aiSolImg(){var AI=haveAI();if(!AI)return;syncIn();var imgs=await pickCrops(false);if(!imgs.length)return;
+  await run("Solution OCR chal raha hai",async function(){var out="";await AI.stream(imgs,"This picture contains the full solution (steps and final answer) of a question. Return ONLY that text. "+LANGS+rule(),function(t){out=t},"image/jpeg",false,null,{think:512,maxOut:20000});
+    var l=langSplit(AI.clean(out));S.s=l.en||l.hi;if(l.hi)S.h.s=l.hi;save();fill();render();say("Solution aa gaya"+(l.hi?" (Hindi + English)":"")+". Check karo.")})}
 async function aiSolMany(){var AI=haveAI();if(!AI)return;syncIn();var imgs=await pickCrops(true);if(!imgs.length)return;
-  await run("Solutions OCR chal raha hai",async function(){var out="";await AI.stream(imgs,"These pictures contain the solutions of several questions (top to bottom, picture after picture). Copy each full solution (steps and final answer) exactly as printed. Put the marker [[S<k>]] alone on its own line before each solution, k = 1, 2, 3 ... in the order the solutions appear. Do not skip any. "+rule(),function(t){out=t},"image/jpeg",false,null,{think:512,maxOut:65000});
+  await run("Solutions OCR chal raha hai",async function(){var out="";await AI.stream(imgs,"These pictures contain the solutions of several questions (top to bottom, picture after picture). Copy each full solution (steps and final answer) exactly as printed. Put the marker [[S<k>]] alone on its own line before each solution, k = 1, 2, 3 ... in the order the solutions appear. Do not skip any. "+LANGS+rule(),function(t){out=t},"image/jpeg",false,null,{think:512,maxOut:65000});
     var bl=blocks(AI.clean(out),"S");if(!bl.length){say("Solution alag-alag nahi mile, dobara try karo.",true);return}
-    var ok=0;bl.forEach(function(b,k){var n=b.n||k+1;if(n===1){S.s=b.t;ok++}else if(S.queue&&S.queue[n-2]){S.queue[n-2].s=b.t;ok++}});
+    var ok=0;bl.forEach(function(b,k){var n=b.n||k+1,l=langSplit(b.t),en=l.en||l.hi;
+      if(n===1){S.s=en;if(l.hi)S.h.s=l.hi;ok++}else if(S.queue&&S.queue[n-2]){var it=S.queue[n-2];it.s=en;it.h=it.h||{q:"",o:["","","",""],s:""};if(l.hi)it.h.s=l.hi;ok++}});
     save();fill();render();say(ok+" solution jod diye (1 = abhi wala question, 2+ = line mein agle). Check karo.")})}
+/* ---------- test data ---------- */
+function nQ(){return (window.R&&R.n)||0}
+function ensureHindi(){if(!R.qh){R.qh=R.q.map(function(){return BLANK});R.qfh=R.q.map(function(){return []});R.sh=R.s.slice();R.sfh=R.q.map(function(){return []});R.solOne=true}
+  if(!R.qfh)R.qfh=R.q.map(function(){return []});if(!R.sfh)R.sfh=R.q.map(function(){return []})}
+function hasH(){return !!((S.h.q||"").trim())}
+function hindiParts(fl,en){/* Hindi question / solution pieces for the test arrays */
+  var hq=mapTok(composeAll(S.h),fl),hs=(S.h.s||"").trim()?mapTok(S.h.s,fl):null;return {q:hq,s:hs?hs:{t:en.s?en.t:BLANK,f:en.s?en.f:[]},own:!!hs}}
+function figOf(f){return typeof f==="string"&&/^<svg/.test(f)?{svg:f,shapes:[]}:{svg:"",o:f}}
+function figIdx(f){for(var i=0;i<S.figs.length;i++){var g=S.figs[i];if((g.o!==undefined?g.o:g.svg)===f)return i}S.figs.push(figOf(f));return S.figs.length-1}
+function unTok(t,list){return String(t).replace(/\u2039fig:(\d+)\u203a/g,function(m,k){return list[+k]!==undefined?"\\f"+(+k+1):""})}
+function loadExisting(i){var fl=(R.qf&&R.qf[i])||[],sfl=(R.sf&&R.sf[i])||[],qs=splitQ(unTok(R.q[i],fl)),sol=R.s[i]===BLANK?"":unTok(R.s[i],sfl);
+  var figs=fl.map(figOf),off=figs.length;sol=sol.replace(/\\f(\d+)(?!\d)/g,function(m,k){return "\\f"+(+k+off)});sfl.forEach(function(f){figs.push(figOf(f))});
+  S=blank();S.q=qs.q;S.o=qs.o;S.a=R.ans[i]?String(R.ans[i]):"";S.s=sol;S.figs=figs;
+  function hk(t,list){return String(t).replace(/\u2039fig:(\d+)\u203a/g,function(m,k){var f=list[+k];return f===undefined?"":"\\f"+(figIdx(f)+1)})}
+  if(R.qh&&R.qh[i]&&R.qh[i]!==BLANK){var hq=splitQ(hk(R.qh[i],(R.qfh&&R.qfh[i])||[]));S.h.q=hq.q;S.h.o=hq.o}
+  if(R.qh&&!R.solOne&&R.sh&&R.sh[i]&&R.sh[i]!==BLANK)S.h.s=hk(R.sh[i],(R.sfh&&R.sfh[i])||[])}
+function writeInto(idx,push){/* write S into R at idx (or push) */
+  var fl=FL(),qs=mapTok(composeAll(S),fl),ss=mapTok(S.s,fl),sol=S.s.trim()?ss:{t:BLANK,f:[]};
+  function put(arr,v){if(push)arr.push(v);else arr[idx]=v}
+  put(R.q,qs.t);put(R.s,sol.t);put(R.ans,+S.a);if(R.raw)put(R.raw,"ABCD".charAt(+S.a-1));put(R.qf,qs.f);put(R.sf,sol.f);if(push){if(R.qfp)R.qfp.push([]);if(R.sfp)R.sfp.push([])}
+  var wantH=hasH();
+  if(wantH&&!R.qh){/* n existing questions are not in Hindi yet: build the arrays for them first (without the new one) */
+    var keepQ=R.q.length;if(push){R.q.length--;R.s.length--}ensureHindi();if(push){R.q.push(qs.t);R.s.push(sol.t)}}
+  if(R.qh){
+    var hp=wantH?hindiParts(fl,{s:S.s.trim(),t:sol.t,f:sol.f}):null;
+    if(wantH&&hp.own&&R.solOne)R.solOne=false;
+    function put2(arr,v){if(!arr)return;if(push)arr.push(v);else arr[idx]=v}
+    if(wantH){put2(R.qh,hp.q.t);put2(R.qfh,hp.q.f);put2(R.sh,hp.s.t);put2(R.sfh,hp.s.f)}
+    else{put2(R.qh,BLANK);put2(R.qfh,[]);put2(R.sh,R.solOne?sol.t:BLANK);put2(R.sfh,[])}}}
+function saveExisting(){if(view<0||!window.R)return true;syncIn();if(!S.q.trim()||!S.a)return false;writeInto(view,false);return true}
+function addToTest(){syncIn();
+  if(!S.q.trim()){alert("English question likho (Hindi ke liye upar EN/\u0939\u093f\u0928\u094d\u0926\u0940 switch hai).");return}
+  if(!S.a){alert("Sahi option ka letter (A-D) dabao.");return}
+  if(view>=0){saveExisting();try{mfFill();pv()}catch(e){}say("Q"+(view+1)+" update ho gaya.");render();return}
+  if(typeof R==="undefined"||!R)R={stems:[],n:0,q:[],s:[],ans:[],raw:[],qh:null,sh:null,solOne:false,qf:[],sf:[],qfp:[],sfp:[],qfh:null,sfh:null};
+  if(!R.qf){R.qf=[];R.sf=R.sf||[];R.qfp=R.qfp||[];R.sfp=R.sfp||[];for(var z=0;z<R.n;z++){R.qf.push([]);R.sf.push([]);R.qfp.push([]);R.sfp.push([])}}
+  if(!R.sf){R.sf=[];for(var z2=0;z2<R.n;z2++)R.sf.push([])}
+  writeInto(0,true);R.n++;
+  try{var sc=$("secs");if(sc){var ls=sc.value.split("\n"),li=-1;ls.forEach(function(l,i){var p=l.split("|");if(p.length>=2&&parseInt(p[1],10))li=i});
+    if(li>=0){var p2=ls[li].split("|");p2[1]=" "+(parseInt(p2[1],10)+1)+" ";ls[li]=p2.join("|");sc.value=ls.join("\n");sc.dispatchEvent(new Event("input",{bubbles:true}))}}}catch(e){}
+  try{mfFill()}catch(e){}try{pv()}catch(e){}
+  var n=R.n,qu=S.queue||[],nx=qu.shift(),lg=S.lg;S=blank();S.lg=lg;if(nx){S.q=nx.q||"";S.o=nx.o||["","","",""];S.a=nx.a||"";S.s=nx.s||"";S.h=nx.h||S.h}S.queue=qu;save();fill();render();
+  say("Q"+n+" test mein jud gaya"+(R.qh?" (Hindi + English)":"")+"."+(nx?" Agla question neeche aa gaya, check karke jodo.":" Ab agla question likh sakte ho."))}
+function nav(d){syncIn();var n=nQ(),cur=view>=0?view:n,to=cur+d;if(to<0||to>n)return;
+  if(view>=0){if(!saveExisting()&&!confirm("Is question mein Answer/Question adhoora hai, badlav save nahi honge. Aage jayen?"))return}else stash=JSON.parse(JSON.stringify(S));
+  var lg=S.lg;if(to===n){view=-1;S=stash||blank();stash=null}else{view=to;loadExisting(to)}S.lg=lg;
+  save();fill();render();try{mfFill();pv()}catch(e){}}
+/* ---------- settings card moves into MQAST ---------- */
 function findCard(){var h=document.querySelectorAll(".card>h2");for(var i=0;i<h.length;i++)if(/Test Settings/.test(h[i].textContent))return h[i].parentNode;return null}
 function putCard(){if(card&&ph&&ph.parentNode&&card.parentNode!==ph.parentNode)ph.parentNode.insertBefore(card,ph)}
 function showPane(n){var p0=$("mqP0"),p1=$("mqP1"),bar=$("mqBar");
-  if(n===0){card=card||findCard();if(card){if(!ph||!ph.parentNode){ph=document.createComment("mq");card.parentNode.insertBefore(ph,card)}card.classList.remove("tscl");$("mqHost").appendChild(card)}p0.style.display="";p1.style.display="none";if(bar)bar.style.display="none"}
+  if(n===0){card=card||findCard();if(card){if(!ph||!ph.parentNode){ph=document.createComment("mq");card.parentNode.insertBefore(ph,card)}card.classList.remove("tscl");$("mqHost").appendChild(card);Array.prototype.forEach.call(card.querySelectorAll("section.grp.cs"),function(g){var bt=g.querySelector("button.cth");if(bt)bt.click();else g.classList.remove("cs")})}p0.style.display="";p1.style.display="none";if(bar)bar.style.display="none"}
   else{putCard();p0.style.display="none";p1.style.display="";if(bar)bar.style.display="flex";fill();render()}
-  ov.scrollTop=0}
-function nQ(){return (window.R&&R.n)||0}
-function blank(){return {q:"",o:["","","",""],a:"",s:"",figs:[],queue:[]}}
-function bar(){var n=nQ(),p=$("mqPos");if(p)p.textContent=(view>=0?"Q"+(view+1):"Naya")+"/"+n;var a=$("mqAdd");if(a)a.textContent=view>=0?"Update karo":"Test mein jodo";var pr=$("mqPrev"),nx=$("mqNext");if(pr)pr.disabled=!(n>0&&view!==0);if(nx)nx.disabled=view<0;[pr,nx].forEach(function(b){if(b)b.style.opacity=b.disabled?".35":"1"})}
-function unTok(t,list){return String(t).replace(/\u2039fig:(\d+)\u203a/g,function(m,k){return list[+k]!==undefined?"\\f"+(+k+1):""})}
-function figOf(f){return typeof f==="string"&&/^<svg/.test(f)?{svg:f,shapes:[]}:{svg:"",o:f}}
-function loadExisting(i){var fl=(R.qf&&R.qf[i])||[],sfl=(R.sf&&R.sf[i])||[],qs=splitQ(unTok(R.q[i],fl)),sol=R.s[i]===BLANK?"":unTok(R.s[i],sfl);
-  var figs=fl.map(figOf),off=figs.length;sol=sol.replace(/\\f(\d+)(?!\d)/g,function(m,k){return "\\f"+(+k+off)});sfl.forEach(function(f){figs.push(figOf(f))});
-  S={q:qs.q,o:qs.o,a:R.ans[i]?String(R.ans[i]):"",s:sol,figs:figs,queue:[]}}
-function saveExisting(){if(view<0||!window.R)return true;syncIn();if(!S.q.trim()||!S.a)return false;
-  var fl=FL(),qs=mapTok(composeAll(),fl),ss=mapTok(S.s,fl);R.q[view]=qs.t;R.s[view]=S.s.trim()?ss.t:BLANK;R.ans[view]=+S.a;if(R.raw)R.raw[view]="ABCD".charAt(+S.a-1);R.qf[view]=qs.f;R.sf[view]=S.s.trim()?ss.f:[];return true}
-function nav(d){syncIn();var n=nQ(),cur=view>=0?view:n,to=cur+d;if(to<0||to>n)return;
-  if(view>=0){if(!saveExisting()&&!confirm("Is question mein Answer/Question adhoora hai, badlav save nahi honge. Aage jayen?"))return}else stash=JSON.parse(JSON.stringify(S));
-  if(to===n){view=-1;S=stash||blank();stash=null}else{view=to;loadExisting(to)}
-  save();fill();render();try{mfFill();pv()}catch(e){}}
-function open(){load();if(!ov){ov=document.createElement("div");ov.id="mqOv";ov.style.cssText="position:fixed;inset:0;z-index:100000;background:#f2f4f8;color:#1f2937;overflow:auto;font:15px Arial,sans-serif";
-  var ta='width:100%;box-sizing:border-box;border:1px solid #94a3b8;border-radius:10px;padding:8px;font:15px Arial,sans-serif;background:#fff;color:#1f2937;resize:vertical';
-  ov.innerHTML='<div style="max-width:640px;margin:0 auto;padding:12px 12px 90px"><b style="font-size:18px;display:block;margin-bottom:8px">MQAST — manual Que / Ans / Sol</b><div id="mqP0" style="display:none"><div id="mqHost"></div><button type="button" id="mqGo" style="width:100%;margin-top:12px;padding:14px;border:0;border-radius:12px;background:#157347;color:#fff;font-weight:700;font-size:16px">Aage: questions likho \u2192</button></div><div id="mqP1"><div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><select id="mqSubj" style="padding:8px;border-radius:9px;border:1px solid #94a3b8;background:#fff;color:#1f2937;font-size:13px"><option value="auto">Subject: Auto</option><option value="phy">Physics / Maths</option><option value="chem">Chemistry</option><option value="bio">Biology</option></select><span style="flex:1"></span><button type="button" id="mqAIm" title="Photo / gallery se kai question ek sath AI OCR" style="padding:8px 14px;border-radius:9px;border:0;background:#7c3aed;color:#fff;font-weight:700;font-size:14px">AI</button><button type="button" id="mqSO" title="Kai questions ke solution ek sath AI OCR" style="padding:8px 12px;border-radius:9px;border:0;background:#1d4ed8;color:#fff;font-weight:700;font-size:14px">S OCR</button><button type="button" id="mqSet" title="Test settings" style="padding:8px 10px;border-radius:9px;border:1px solid #94a3b8;background:#fff;color:#1f2937;font-size:14px">\u2699</button><button type="button" id="mqX" style="padding:8px 14px;border-radius:9px;border:1px solid #94a3b8;background:#fff;color:#1f2937;font-size:14px">Band karo</button></div><div id="mqQu" style="color:#b45309;font-weight:700;font-size:13px;margin-bottom:6px"></div>'
-   +'<div style="display:flex;align-items:center;gap:8px"><b>Question</b><button type="button" id="mqAI1" title="Ek question ka photo / crop se OCR" style="padding:6px 12px;border-radius:9px;border:0;background:#7c3aed;color:#fff;font-weight:700">AI</button><button type="button" id="mqDg" style="padding:6px 12px;border-radius:9px;border:0;background:#7c3aed;color:#fff;font-weight:700">✎ Diagram tool</button></div>'
-   +'<textarea id="mqQ" rows="4" style="'+ta+'" placeholder="Question likho (\\f1 = pehla diagram, \\f2 = doosra)"></textarea><div id="mqFigs"></div>'
-   +[1,2,3,4].map(function(n){return '<div style="margin-top:8px"><b>Option '+n+'</b><textarea id="mqO'+n+'" rows="2" style="'+ta+'"></textarea></div>'}).join("")
-   +'<div style="margin-top:10px"><b>Answer</b> <span id="mqAns" style="display:inline-flex;gap:6px;margin-left:8px">'+["A","B","C","D"].map(function(l,i){return '<button type="button" data-a="'+(i+1)+'" style="min-width:44px;padding:8px;border-radius:9px;border:1px solid #157347;background:#fff;color:#1f2937;font-weight:700">'+l+'</button>'}).join("")+'</span></div>'
-   +'<div style="margin-top:10px;display:flex;align-items:center;gap:8px"><b>Solution</b><button type="button" id="mqSolve" title="AI upar likhe question ko solve karke solution likhe" style="padding:6px 12px;border-radius:9px;border:0;background:#7c3aed;color:#fff;font-weight:700">AI solve</button><button type="button" id="mqSI" title="Solution ke photo / crop se OCR" style="padding:6px 12px;border-radius:9px;border:0;background:#1d4ed8;color:#fff;font-weight:700">Img OCR</button></div><div style="margin-top:4px"><textarea id="mqS" rows="4" style="'+ta+'"></textarea></div>'
-   +'<div style="margin-top:14px;padding:10px;background:#fff;border:1px dashed #9fb0c8;border-radius:12px"><b style="font-size:14px">Preview</b><div id="mqPv" style="margin-top:6px"></div></div>'
-   +'<div id="mqMsg" style="margin-top:8px;color:#157347;font-weight:700"></div>'
-   +'<div id="mqBar" style="position:fixed;left:0;right:0;bottom:0;padding:8px;background:#fff;border-top:1px solid #cbd5e1;display:flex;gap:6px;align-items:center;max-width:640px;margin:0 auto"><button type="button" id="mqClr" style="padding:11px 8px;border-radius:10px;border:1px solid #94a3b8;background:#fff;color:#1f2937;font-size:13px">Clear</button><button type="button" id="mqPrev" title="Pichla question" style="padding:11px 12px;border-radius:10px;border:1px solid #94a3b8;background:#fff;color:#1f2937;font-weight:700">\u2039</button><span id="mqPos" style="font-size:12px;font-weight:700;min-width:44px;text-align:center;color:#1f2937"></span><button type="button" id="mqNext" title="Agla question" style="padding:11px 12px;border-radius:10px;border:1px solid #94a3b8;background:#fff;color:#1f2937;font-weight:700">\u203A</button><button type="button" id="mqView" title="Poora test student jaisa dekho" style="padding:11px 12px;border-radius:10px;border:1px solid #1d4ed8;background:#fff;color:#1d4ed8"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg></button><button type="button" id="mqAdd" style="flex:1;padding:12px;border-radius:10px;border:0;background:#157347;color:#fff;font-weight:700;font-size:15px">Test mein jodo</button></div></div></div>';
+  $("mqScr").scrollTop=0}
+function fill(){if(!$("mqQ"))return;var c=C(),qe=$("mqQu");
+  $("mqQ").value=c.q||"";for(var i=0;i<4;i++)$("mqO"+(i+1)).value=c.o[i]||"";$("mqS").value=c.s||"";
+  qe.textContent=(S.queue&&S.queue.length)?("Line mein aur "+S.queue.length+" question hain \u2014 jodne par agla aayega"):"";qe.style.display=qe.textContent?"":"none";
+  Array.prototype.forEach.call(ov.querySelectorAll("button[data-a]"),function(b){b.classList.toggle("on",b.getAttribute("data-a")===String(S.a))});
+  Array.prototype.forEach.call(ov.querySelectorAll("button[data-lg]"),function(b){b.classList.toggle("on",b.getAttribute("data-lg")===S.lg)});
+  var hd=$("mqHinN");if(hd)hd.style.display=S.lg==="hi"?"":"none";
+  var n=nQ(),p=$("mqPos");if(p)p.textContent=(view>=0?"Q"+(view+1):"Naya")+" / "+n;var a=$("mqAdd");if(a)a.textContent=view>=0?"Update karo":"Test mein jodo";
+  var pr=$("mqPrev"),nx=$("mqNext");if(pr)pr.disabled=!(n>0&&view!==0);if(nx)nx.disabled=view<0;[pr,nx].forEach(function(b){if(b)b.style.opacity=b.disabled?".35":"1"})}
+/* ---------- UI ---------- */
+var IC={gear:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+ eye:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+ dl:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v3h16v-3"/></svg>',
+ x:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+ ai:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l1.8 5.2L19 9l-5.2 1.8L12 16l-1.8-5.2L5 9l5.2-1.8zM19 14l.9 2.5L22.5 17.5l-2.6.9L19 21l-.9-2.6-2.6-.9 2.6-.9z"/></svg>',
+ pen:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',
+ img:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>'};
+var CSS='#mqOv{position:fixed;inset:0;z-index:100000;background:#eef1f6;color:#1f2937;font:15px/1.4 Arial,Helvetica,sans-serif;display:flex;flex-direction:column;--p:#4f46e5;--g:#15803d;--bd:#d5dbe6;--mu:#64748b}'
++'#mqOv *{box-sizing:border-box}#mqOv button{font-family:inherit;cursor:pointer}'
++'.mqTop{background:#fff;border-bottom:1px solid var(--bd);box-shadow:0 1px 6px rgba(15,23,42,.06);flex:none}'
++'.mqTopIn{max-width:640px;margin:0 auto;padding:8px 10px;display:flex;align-items:center;gap:2px}'
++'.mqTtl{flex:1;min-width:0;line-height:1.15;padding-left:4px}.mqTtl b{display:block;font-size:18px;letter-spacing:.3px}.mqTtl span{font-size:11px;color:var(--mu)}'
++'.mqIc{display:flex;flex-direction:column;align-items:center;gap:1px;min-width:50px;padding:5px 4px;border:0;background:transparent;border-radius:10px;color:#334155;font-size:10px;font-weight:700}.mqIc svg{width:21px;height:21px}.mqIc:active{background:#eef2ff}.mqIc.mqXc{color:#b91c1c}'
++'#mqScr{flex:1;overflow:auto}.mqW{max-width:640px;margin:0 auto;padding:12px 12px 110px}'
++'.mqCard{background:#fff;border:1px solid var(--bd);border-radius:16px;padding:12px;margin-bottom:12px;box-shadow:0 1px 3px rgba(15,23,42,.05)}'
++'.mqCH{display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap}.mqCH h3{margin:0;font-size:15px;flex:1;min-width:80px;color:#111827}'
++'.mqBtn{display:inline-flex;align-items:center;gap:6px;border:0;border-radius:10px;padding:8px 12px;font-size:13px;font-weight:700;color:#fff;background:var(--p);line-height:1}.mqBtn svg{width:15px;height:15px}'
++'.mqAi{background:linear-gradient(135deg,#7c3aed,#6366f1)}.mqBl{background:#2563eb}.mqGr{background:var(--g)}.mqOut{background:#fff;color:#334155;border:1px solid var(--bd)}'
++'.mqTa{width:100%;border:1px solid var(--bd);border-radius:12px;padding:10px;font:15px/1.45 Arial,Helvetica,sans-serif;background:#fbfcfe;color:#1f2937;resize:vertical;min-height:78px;display:block}.mqTa:focus{outline:2px solid #c7d2fe;border-color:#818cf8;background:#fff}'
++'.mqOpt{display:flex;gap:10px;align-items:flex-start;margin-bottom:10px}.mqOpt:last-child{margin-bottom:0}.mqOpt .mqTa{min-height:56px}'
++'.mqLt{flex:none;width:38px;height:38px;border-radius:50%;border:2px solid #cbd5e1;background:#fff;color:#475569;font-weight:800;font-size:15px;margin-top:2px;padding:0}.mqLt.on{background:var(--g);border-color:var(--g);color:#fff;box-shadow:0 2px 8px rgba(21,128,61,.35)}'
++'.mqHint{font-size:12px;color:var(--mu);margin:-4px 0 10px}'
++'.mqRow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.mqRow+.mqRow{margin-top:10px}'
++'.mqSeg{display:inline-flex;border:1px solid var(--bd);border-radius:10px;overflow:hidden;background:#fff}.mqSeg button{border:0;background:#fff;padding:8px 14px;font-size:13px;font-weight:700;color:#475569}.mqSeg button.on{background:var(--p);color:#fff}'
++'.mqSel{padding:8px;border:1px solid var(--bd);border-radius:10px;background:#fff;color:#1f2937;font-size:13px;font-weight:600;max-width:100%}'
++'.mqFg{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--bd);border-radius:10px;padding:4px 8px;margin:8px 6px 0 0;background:#f8fafc}.mqFt{width:44px;height:34px;display:inline-flex;align-items:center;justify-content:center;overflow:hidden;color:#111}'
++'.mqSm{border:1px solid #6366f1;color:#4338ca;background:#fff;border-radius:8px;padding:4px 9px;font-size:12px;font-weight:700}.mqSm.mqDel{border-color:#dc2626;color:#dc2626}'
++'.mqPq{display:flex;gap:10px;align-items:flex-start}.mqQn{flex:none;min-width:38px;text-align:center;background:#1d4ed8;color:#fff;border-radius:9px;padding:4px 8px;font-size:15px}.mqPqt{flex:1;min-width:0}'
++'.mqPs{margin-top:12px;padding-top:10px;border-top:1px dashed #b6c2d6}.mqPl{display:block;font-size:11px;font-weight:800;letter-spacing:.8px;margin-bottom:5px}.mqPlg{color:#15803d}.mqPlb{color:#1d4ed8}'
++'.mqAnsB{display:inline-block;background:#e7f6ee;color:#15803d;border:1px solid #9fd8b8;border-radius:8px;padding:3px 11px}.mqMiss{color:#b42318}'
++'#mqQu{background:#fff7ed;border:1px solid #fdba74;color:#9a3412;font-weight:700;font-size:13px;border-radius:10px;padding:8px 10px;margin-bottom:12px}'
++'#mqMsg{font-weight:700;font-size:13px;margin:0 2px 12px;min-height:0}'
++'#mqBar{position:absolute;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--bd);box-shadow:0 -2px 10px rgba(15,23,42,.06);padding:8px 10px calc(8px + env(safe-area-inset-bottom));display:flex;justify-content:center}'
++'.mqBarIn{display:flex;gap:6px;align-items:center;width:100%;max-width:640px}.mqNv{display:inline-flex;align-items:center;border:1px solid var(--bd);border-radius:12px;overflow:hidden;flex:none}.mqNv button{border:0;background:#fff;padding:11px 12px;font-size:20px;line-height:1;color:#334155;font-weight:700}.mqNv span{font-size:12px;font-weight:700;padding:0 6px;min-width:62px;text-align:center;color:#334155}'
++'.mqEye{flex:none;border:1px solid #6366f1;background:#fff;color:#4338ca;border-radius:12px;padding:10px 12px;display:inline-flex}.mqEye svg{width:20px;height:20px}'
++'#mqAdd{flex:1;border:0;background:linear-gradient(135deg,#16a34a,#15803d);color:#fff;border-radius:12px;padding:13px 10px;font-weight:800;font-size:15px;box-shadow:0 2px 8px rgba(21,128,61,.35)}'
++'#mqGo{width:100%;margin-top:6px;padding:14px;border:0;border-radius:12px;background:linear-gradient(135deg,#16a34a,#15803d);color:#fff;font-weight:800;font-size:16px}';
+function open(){load();
+  if(!ov){var st=document.createElement("style");st.id="mqCss";st.textContent=CSS;document.head.appendChild(st);
+  ov=document.createElement("div");ov.id="mqOv";
+  ov.innerHTML='<div class="mqTop"><div class="mqTopIn"><div class="mqTtl"><b>MQAST</b><span>Manual Que \u2022 Ans \u2022 Sol</span></div>'
+   +'<button type="button" class="mqIc" id="mqSet" title="Test settings">'+IC.gear+'Settings</button>'
+   +'<button type="button" class="mqIc" id="mqDl" title="Test download karo">'+IC.dl+'Download</button>'
+   +'<button type="button" class="mqIc mqXc" id="mqX" title="Band karo">'+IC.x+'Band</button></div></div>'
+   +'<div id="mqScr"><div class="mqW">'
+   +'<div id="mqP0" style="display:none"><div id="mqHost"></div><button type="button" id="mqGo">Aage: questions likho \u2192</button></div>'
+   +'<div id="mqP1">'
+   +'<div class="mqCard"><div class="mqRow"><select id="mqSubj" class="mqSel"><option value="auto">Subject: Auto</option><option value="phy">Physics / Maths</option><option value="chem">Chemistry</option><option value="bio">Biology</option></select><span style="flex:1"></span><div class="mqSeg" title="Language"><button type="button" data-lg="en">English</button><button type="button" data-lg="hi">\u0939\u093f\u0928\u094d\u0926\u0940</button></div></div>'
+   +'<div class="mqRow"><button type="button" class="mqBtn mqAi" id="mqAIm" title="Photo / gallery se kai question ek sath AI OCR">'+IC.ai+'AI \u2022 kai Que</button><button type="button" class="mqBtn mqBl" id="mqSO" title="Kai questions ke solution ek sath AI OCR">'+IC.ai+'S OCR \u2022 kai Sol</button><span style="flex:1"></span><button type="button" class="mqBtn mqOut" id="mqClr">Clear</button></div></div>'
+   +'<div id="mqQu" style="display:none"></div>'
+   +'<div class="mqCard"><div class="mqCH"><h3>Question</h3><button type="button" class="mqBtn mqAi" id="mqAI1" title="Ek question ka photo / crop se OCR">'+IC.ai+'AI</button><button type="button" class="mqBtn mqBl" id="mqDg">'+IC.pen+'Diagram</button></div>'
+   +'<div class="mqHint" id="mqHinN" style="display:none">Hindi version likh rahe ho \u2014 diagram wahi \\f1, \\f2 se judte hain.</div>'
+   +'<textarea id="mqQ" class="mqTa" rows="4" placeholder="Question likho  (diagram ke liye \\f1, \\f2 \u2026)"></textarea><div id="mqFigs"></div></div>'
+   +'<div class="mqCard"><div class="mqCH"><h3>Options</h3></div><div class="mqHint">Sahi option ke letter par tap karo \u2014 wahi Answer ban jayega.</div>'
+   +[1,2,3,4].map(function(n){return '<div class="mqOpt"><button type="button" class="mqLt" data-a="'+n+'">'+"ABCD".charAt(n-1)+'</button><textarea id="mqO'+n+'" class="mqTa" rows="2" placeholder="Option '+"ABCD".charAt(n-1)+'"></textarea></div>'}).join("")+'</div>'
+   +'<div class="mqCard"><div class="mqCH"><h3>Solution</h3><button type="button" class="mqBtn mqAi" id="mqSolve" title="AI upar likhe question ko solve kare">'+IC.ai+'AI solve</button><button type="button" class="mqBtn mqBl" id="mqSI" title="Solution ke photo / crop se OCR">'+IC.img+'Img OCR</button></div><textarea id="mqS" class="mqTa" rows="4" placeholder="Solution likho"></textarea></div>'
+   +'<div class="mqCard"><div class="mqCH"><h3>Preview</h3></div><div id="mqPv"></div></div>'
+   +'<div id="mqMsg"></div></div></div></div>'
+   +'<div id="mqBar"><div class="mqBarIn"><div class="mqNv"><button type="button" id="mqPrev" title="Pichla question">\u2039</button><span id="mqPos"></span><button type="button" id="mqNext" title="Agla question">\u203A</button></div><button type="button" class="mqEye" id="mqView" title="Poora test student jaisa dekho">'+IC.eye+'</button><button type="button" id="mqAdd">Test mein jodo</button></div></div>';
   document.body.appendChild(ov);
   ov.addEventListener("focusin",function(e){if(e.target&&/^mq[QOS]/.test(e.target.id||""))lastTa=e.target.id});
   ov.addEventListener("input",function(e){if(e.target&&/^mq[QOS]/.test(e.target.id||"")){syncIn();later()}});
   ov.addEventListener("click",function(e){var b=e.target.closest("button");if(!b)return;
-    if(b.id==="mqX"){putCard();ov.style.display="none";return}
+    if(b.id==="mqX"){syncIn();putCard();ov.style.display="none";return}
     if(b.id==="mqGo"){showPane(1);return}if(b.id==="mqSet"){syncIn();showPane(0);return}
     if(b.id==="mqPrev"){nav(-1);return}if(b.id==="mqNext"){nav(1);return}
-    if(b.id==="mqView"){syncIn();putCard();ov.style.display="none";var rb=document.createElement("button");rb.type="button";rb.textContent="\u2190 MQAST par wapas";rb.style.cssText="position:fixed;right:10px;bottom:90px;z-index:100010;padding:12px 16px;border:0;border-radius:24px;background:#0f766e;color:#fff;font-weight:700;box-shadow:0 2px 10px rgba(0,0,0,.3)";rb.onclick=function(){rb.remove();ov.style.display="";showPane(1)};document.body.appendChild(rb);try{$("pvBtn").click()}catch(e){alert("Preview nahi bana: "+e.message)}return}
+    if(b.id==="mqDl"){syncIn();if(!nQ()){say("Pehle kam se kam ek question jodo, phir download karo.",true);showPane(1);return}putCard();try{$("dl").onclick()}catch(x){alert("Download nahi hua: "+x.message)}return}
+    if(b.id==="mqView"){syncIn();putCard();ov.style.display="none";var rb=document.createElement("button");rb.type="button";rb.textContent="\u2190 MQAST par wapas";rb.style.cssText="position:fixed;right:10px;bottom:90px;z-index:100010;padding:12px 16px;border:0;border-radius:24px;background:#0f766e;color:#fff;font-weight:700;box-shadow:0 2px 10px rgba(0,0,0,.3)";rb.onclick=function(){rb.remove();ov.style.display="";showPane(1)};document.body.appendChild(rb);try{$("pvBtn").click()}catch(x){alert("Preview nahi bana: "+x.message)}return}
     if(b.id==="mqDg"){syncIn();editor(null);return}
     if(b.id==="mqAI1"){aiQ(false);return}if(b.id==="mqAIm"){aiQ(true);return}
     if(b.id==="mqSolve"){aiSolve();return}if(b.id==="mqSI"){aiSolImg();return}if(b.id==="mqSO"){aiSolMany();return}
     if(b.id==="mqAdd"){addToTest();return}
-    if(b.id==="mqClr"){if(confirm("Sab likha hua hata dein?")){S={q:"",o:["","","",""],a:"",s:"",figs:[],queue:[]};save();fill();render()}return}
+    if(b.id==="mqClr"){if(confirm("Sab likha hua hata dein?")){var lg=S.lg;S=blank();S.lg=lg;view=-1;stash=null;save();fill();render()}return}
+    if(b.hasAttribute("data-lg")){syncIn();S.lg=b.getAttribute("data-lg");save();fill();render();return}
     if(b.hasAttribute("data-a")){S.a=b.getAttribute("data-a");save();fill();render();return}
     if(b.hasAttribute("data-fe")){editor(+b.getAttribute("data-fe"));return}
     if(b.hasAttribute("data-fi")){insertTok(+b.getAttribute("data-fi")+1);return}
