@@ -8495,9 +8495,13 @@ function nav(d){syncIn();var n=nQ(),cur=view>=0?view:n,to=cur+d;if(to<0||to>n)re
   save();fill();render();try{mfFill();pv()}catch(e){}}
 /* ---------- settings card moves into MQAST ---------- */
 function findCard(){var h=document.querySelectorAll(".card>h2");for(var i=0;i<h.length;i++)if(/Test Settings/.test(h[i].textContent))return h[i].parentNode;return null}
-function putCard(){if(card&&ph&&ph.parentNode&&card.parentNode!==ph.parentNode)ph.parentNode.insertBefore(card,ph)}
+function labels(on){if(!card)return;var NEW={mins:"(default 180)",pos:"(default 4)",neg:"(default 1)"};
+  Array.prototype.forEach.call(card.querySelectorAll("label small"),function(sm){if(on){if(/PDF/.test(sm.textContent)&&sm.dataset.mq===undefined){sm.dataset.mq=sm.textContent;var id=(sm.parentNode.getAttribute("for")||"");sm.textContent=NEW[id]||"(editable)"}}else if(sm.dataset.mq!==undefined){sm.textContent=sm.dataset.mq;delete sm.dataset.mq}});
+  Array.prototype.forEach.call(card.querySelectorAll("input[placeholder]"),function(i){if(on){if(/from the PDF/i.test(i.placeholder)&&i.dataset.mqp===undefined){i.dataset.mqp=i.placeholder;i.placeholder=i.id==="subtitle"||/sub/i.test(i.id)?"e.g. PART TEST - 01":"Test ka naam likho"}}else if(i.dataset.mqp!==undefined){i.placeholder=i.dataset.mqp;delete i.dataset.mqp}});
+  if(on){var d=$("dt");if(d&&!d.value.trim()){var t=new Date(),z=function(n){return ("0"+n).slice(-2)};d.value=z(t.getDate())+"-"+z(t.getMonth()+1)+"-"+t.getFullYear();try{d.dispatchEvent(new Event("input",{bubbles:true}))}catch(e){}}}}
+function putCard(){labels(false);if(card&&ph&&ph.parentNode&&card.parentNode!==ph.parentNode)ph.parentNode.insertBefore(card,ph)}
 function showPane(n){var p0=$("mqP0"),p1=$("mqP1"),bar=$("mqBar");
-  if(n===0){card=card||findCard();if(card){if(!ph||!ph.parentNode){ph=document.createComment("mq");card.parentNode.insertBefore(ph,card)}card.classList.remove("tscl");$("mqHost").appendChild(card);Array.prototype.forEach.call(card.querySelectorAll("section.grp.cs"),function(g){var bt=g.querySelector("button.cth");if(bt)bt.click();else g.classList.remove("cs")})}p0.style.display="";p1.style.display="none";if(bar)bar.style.display="none"}
+  if(n===0){card=card||findCard();if(card){if(!ph||!ph.parentNode){ph=document.createComment("mq");card.parentNode.insertBefore(ph,card)}card.classList.remove("tscl");$("mqHost").appendChild(card);Array.prototype.forEach.call(card.querySelectorAll("section.grp.cs"),function(g){var bt=g.querySelector("button.cth");if(bt)bt.click();else g.classList.remove("cs")});labels(true)}p0.style.display="";p1.style.display="none";if(bar)bar.style.display="none"}
   else{putCard();p0.style.display="none";p1.style.display="";if(bar)bar.style.display="flex";fill();render()}
   $("mqScr").scrollTop=0}
 function fill(){if(!$("mqQ"))return;var c=C(),qe=$("mqQu");
