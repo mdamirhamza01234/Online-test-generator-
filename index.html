@@ -393,6 +393,11 @@ body:not(.needUp) #eqSecs>section:has(#bzFile),body:not(.needUp) #eqSecs>section
       </div>
       <small style="display:block">Last number = add at the end. A middle number (e.g. 59) = new blank question(s) are put after Q59 and every later question moves down, so the numbers stay correct. Then crop the new question, its solution and tick its answer.</small>
     </details>
+    <details class="mfdet" id="mfEpRow" style="margin-top:8px">
+      <summary>Edit &amp; Preview (Q1 se dekho / theek karo)</summary>
+      <div class="mfbar" style="align-items:center"><span style="font-size:13.5px">Q number</span><input type="number" id="mfEpN" min="1" value="1" style="width:76px" aria-label="Question number"><button type="button" class="sec" id="mfEpGo">Kholo</button></div>
+      <small style="display:block">Arrow kholte hi Q1 khul jata hai. Aage/peeche ke buttons se har question dekho, crop / answer / text theek karo.</small>
+    </details>
     <details class="mfdet" id="hlRow" style="margin-top:8px">
       <summary>Missing questions auto bharo (Q number nahi mila)</summary>
       <div style="font-size:13px;margin:6px 0" id="hlList"></div>
@@ -8830,6 +8835,12 @@ function open(){load();
 document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("#mqast");if(b)open()});
 window.__mqast=open;
 })();
+</script>
+<script>
+(function(){var d=document.getElementById("mfEpRow");if(!d)return;
+function go(n){try{if(!window.R||!R.n)return;n=Math.max(1,Math.min(R.n,+n||1));document.getElementById("mfEpN").max=R.n;document.getElementById("mfEpN").value=n;mfOpen(n,"q")}catch(e){console.warn(e)}}
+d.addEventListener("toggle",function(){if(d.open)go(1)});
+document.getElementById("mfEpGo").onclick=function(){go(document.getElementById("mfEpN").value)}})();
 </script>
 </body>
 </html>
