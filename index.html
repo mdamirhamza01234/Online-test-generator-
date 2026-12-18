@@ -8838,7 +8838,7 @@ window.__mqast=open;
 </script>
 <script>
 (function(){var d=document.getElementById("mfEpRow");if(!d)return;
-function go(n){try{if(!window.R||!R.n)return;n=Math.max(1,Math.min(R.n,+n||1));document.getElementById("mfEpN").max=R.n;document.getElementById("mfEpN").value=n;mfOpen(n,"q")}catch(e){console.warn(e)}}
+function go(n){try{if(!window.R||!R.n)return;n=Math.max(1,Math.min(R.n,+n||1));document.getElementById("mfEpN").max=R.n;document.getElementById("mfEpN").value=n;document.getElementById("mfAll").checked=true;document.getElementById("mfBody").hidden=false;try{mfClearParts()}catch(e){}mfOpen(n,"q");var b=document.getElementById("mfBody");if(b&&b.scrollIntoView)setTimeout(function(){b.scrollIntoView({block:"start",behavior:"smooth"})},150)}catch(e){console.warn(e)}}
 d.addEventListener("toggle",function(){if(d.open)go(1)});
 document.getElementById("mfEpGo").onclick=function(){go(document.getElementById("mfEpN").value)}})();
 </script>
