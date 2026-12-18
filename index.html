@@ -7394,27 +7394,43 @@ function omDeFoot(out){
         var nm=gSpans(out,"chem")[0];if(!nm||nm===cur)break;
         t=t.replace(cur,function(){return nm});cur=nm}}
     return t}
+  var LH_Q=" LANGUAGE: if the printed text is Hindi (Devanagari), write BOTH versions: first a line [[HI]] and the question exactly as printed in Hindi, then a line [[EN]] and the same question translated into natural English (same LaTeX, same numbers, same (1)(2)(3)(4) option structure). If it is English only, output just the English text and no [[HI]]/[[EN]] markers. ";
+  var LH_S=" LANGUAGE: if the printed text is Hindi (Devanagari), write BOTH versions: first a line [[HI]] and the solution exactly as printed in Hindi, then a line [[EN]] and the same solution translated into natural English (same LaTeX, same numbers and steps). If it is English only, output just the English text and no [[HI]]/[[EN]] markers. ";
+  function lsplit(t){t=String(t||"");var hi="",en=t,m=/\[\[\s*HI\s*\]\]/.exec(t),m2=/\[\[\s*EN\s*\]\]/.exec(t);
+    if(m){if(m2&&m2.index>m.index){hi=t.slice(m.index+m[0].length,m2.index);en=t.slice(m2.index+m2[0].length)}else if(m2){en=t.slice(m2.index+m2[0].length,m.index);hi=t.slice(m.index+m[0].length)}else{hi=t.slice(m.index+m[0].length);en=""}}
+    else if(m2){en=t.slice(m2.index+m2[0].length)}
+    return {en:en.trim(),hi:hi.trim()}}
+  function needHi(){if(!R.qh){R.qh=R.q.map(function(){return BLANK});R.qfh=R.q.map(function(){return []});R.sh=R.s?R.s.slice():R.q.map(function(){return BLANK});R.sfh=R.q.map(function(){return []});R.solOne=true}
+    if(!R.qfh)R.qfh=R.q.map(function(){return []});if(!R.sfh)R.sfh=R.q.map(function(){return []})}
   function applyQ(n,out){
-    var i=n-1,old=R.q&&R.q[i];
-    var o=split(aiClean(out).replace(/^\s*(?:Q\.?\s*)?\d{1,3}\s*[.)]\s*/i,""));
+    var i=n-1,old=R.q&&R.q[i],L=lsplit(aiClean(out));if(L.hi&&!L.en){L.en=L.hi;L.hi=""}
+    var o=split(L.en.replace(/^\s*(?:Q\.?\s*)?\d{1,3}\s*[.)]\s*/i,""));
     if(!o.o.some(Boolean)||!o.q)return null;
     var ex=(typeof old==="string"&&old!==BLANK&&!isImg(old))?split(old):{q:"",o:["","","",""]};
-    var q=o.q+(ex.q.match(TKR)||[]).join(""),op=o.o.map(function(v,k){return v+((ex.o[k].match(TKR)||[]).join(""))});
-    var fin=hangMark(comp4(q,op));R.q[i]=fin;return fin}
+    var tq=(ex.q.match(TKR)||[]).join(""),to=ex.o.map(function(v){return (v.match(TKR)||[]).join("")});
+    var q=o.q+tq,op=o.o.map(function(v,k){return v+to[k]});
+    var fin=hangMark(comp4(q,op));R.q[i]=fin;
+    if(L.hi){var h=split(L.hi.replace(/^\s*(?:Q\.?\s*)?\d{1,3}\s*[.)]\s*/i,""));
+      if(h.o.some(Boolean)&&h.q){needHi();R.qh[i]=hangMark(comp4(h.q+tq,h.o.map(function(v,k){return v+to[k]})));R.qfh[i]=((R.qf&&R.qf[i])||[]).slice()}}
+    return fin}
   function applyS(n,out){
-    var i=n-1;if(!R.s)return null;var old=R.s[i];
-    var txt=aiClean(out).replace(/^\s*(?:Q\.?\s*)?\d{1,3}\s*[.)]\s*/i,"");if(!txt.trim())return null;
-    if(typeof old==="string"&&old!==BLANK&&!isImg(old))txt+=(old.match(TKR)||[]).join("");
-    txt=hangMark(txt);R.s[i]=txt;if(R.solOne&&R.sh)R.sh[i]=txt;return txt}
+    var i=n-1;if(!R.s)return null;var old=R.s[i],L=lsplit(aiClean(out));if(L.hi&&!L.en){L.en=L.hi;L.hi=""}
+    var txt=L.en.replace(/^\s*(?:Q\.?\s*)?\d{1,3}\s*[.)]\s*/i,"");if(!txt.trim())return null;
+    var tk=(typeof old==="string"&&old!==BLANK&&!isImg(old))?(old.match(TKR)||[]).join(""):"";
+    txt=hangMark(txt+tk);R.s[i]=txt;
+    if(L.hi&&L.hi.trim()){needHi();R.solOne=false;R.sh[i]=hangMark(L.hi.replace(/^\s*(?:Q\.?\s*)?\d{1,3}\s*[.)]\s*/i,"")+tk);R.sfh[i]=((R.sf&&R.sf[i])||[]).slice()}
+    else if(R.solOne&&R.sh)R.sh[i]=txt;
+    return txt}
+  window.__aiApply={q:function(n,t){return applyQ(n,t)},s:function(n,t){return applyS(n,t)}};
   async function aiOneQ(n,key){
     var b=await autoRegionB64(n,"q");if(!b)return false;
     var chem=aiSec(n)==="chem",out="";
-    await aiStream(b,QP_ALL+(chem?RULE_ADV+AIRULE+CHEMNAME:aiRule(n)),function(t){out=t},"image/jpeg",false,key);
+    await aiStream(b,QP_ALL+LH_Q+(chem?RULE_ADV+AIRULE+CHEMNAME:aiRule(n)),function(t){out=t},"image/jpeg",false,key);
     var fin=applyQ(n,out);if(!fin)return false;
     if(chem){try{R.q[n-1]=await chemFixText(fin,b,key)}catch(e){}}return true}
   async function aiOneS(n,key){
     if(!R.s)return false;var b=await autoRegionB64(n,"s");if(!b)return false;
-    var out="";await aiStream(b,"This picture contains the full solution (steps and final answer) of this question. Return ONLY that text. "+aiRule(n),function(t){out=t},"image/jpeg",false,key);
+    var out="";await aiStream(b,"This picture contains the full solution (steps and final answer) of this question. Return ONLY that text. "+LH_S+aiRule(n),function(t){out=t},"image/jpeg",false,key);
     return !!applyS(n,out)}
   /* ---- one request per SECTION: the section's pages are cut out of the PDF and sent together ---- */
   async function sectionPdfB64(stp,from,to){
@@ -7438,7 +7454,7 @@ function omDeFoot(out){
     var pdf=await sectionPdfB64("q",z.from,z.to);if(!pdf)return [];
     var chem=aiSec(z.from)==="chem",cnt=z.to-z.from+1,out="";
     var style=QP_ALL.slice(QP_ALL.indexOf("Write it out")).replace(/^Write it out/,"Write each question out");
-    var pr="These pages are cut out of a question paper PDF (section: "+z.name+"). Transcribe ONLY the "+cnt+" questions numbered "+z.from+" to "+z.to+" counted from the start of the whole paper (if the paper restarts the numbering for each subject, take the first to the "+cnt+"th question of this subject). "+(z.skip?"The first "+z.skip+" questions of this subject are already done: start at number "+z.from+". ":"")+"Skip every other question, header, instruction and answer key, also the tail or head of the neighbouring section that shares a page. Go in order and do not skip any. Put the marker [[Q<number>]] alone on its own line before each question, using the number from "+z.from+" to "+z.to+". Then each question: "+style+(chem?RULE_ADV+AIRULE+CHEMNAME:aiRule(z.from));
+    var pr="These pages are cut out of a question paper PDF (section: "+z.name+"). Transcribe ONLY the "+cnt+" questions numbered "+z.from+" to "+z.to+" counted from the start of the whole paper (if the paper restarts the numbering for each subject, take the first to the "+cnt+"th question of this subject). "+(z.skip?"The first "+z.skip+" questions of this subject are already done: start at number "+z.from+". ":"")+"Skip every other question, header, instruction and answer key, also the tail or head of the neighbouring section that shares a page. Go in order and do not skip any. Put the marker [[Q<number>]] alone on its own line before each question, using the number from "+z.from+" to "+z.to+". Then each question: "+style+LH_Q+(chem?RULE_ADV+AIRULE+CHEMNAME:aiRule(z.from));
     await aiStream([{b64:pdf,mime:"application/pdf"}],pr,function(t){out=t;tick((t.match(/\[\[\s*Q\s*\d+\s*\]\]/g)||[]).length)},"application/pdf",false,key,{think:chem?4096:512,maxOut:65000});
     var done=[];parseBlocks(out,"Q",z.from,z.to).forEach(function(b){if(!(z.have&&z.have[b.n])&&applyQ(b.n,b.t))done.push(b.n)});
     if(chem&&window.CHEMFIG){for(var di=0;di<done.length;di++){var nn=done[di],tx=R.q[nn-1];if(typeof tx==="string"&&gSpans(tx,"chem").length){try{var ib=await autoRegionB64(nn,"q");if(ib)R.q[nn-1]=await chemFixText(tx,ib,key)}catch(e){}}}}
@@ -7446,7 +7462,7 @@ function omDeFoot(out){
   async function aiSectionS(z,key,tick){
     if(!R.s)return [];var pdf=await sectionPdfB64("s",z.from,z.to);if(!pdf)return [];
     var cnt=z.to-z.from+1,out="";
-    var pr="These pages are cut out of the answer key / solutions PDF (section: "+z.name+"). Copy ONLY the solutions of the "+cnt+" questions numbered "+z.from+" to "+z.to+" counted from the start of the whole paper (if the numbering restarts for each subject, take the first to the "+cnt+"th question of this subject). "+(z.skip?"The first "+z.skip+" solutions of this subject are already done: start at number "+z.from+". ":"")+"Skip everything else. Put the marker [[S<number>]] alone on its own line before each solution (number from "+z.from+" to "+z.to+"), then write that full solution (steps and final answer) exactly as printed. "+aiRule(z.from);
+    var pr="These pages are cut out of the answer key / solutions PDF (section: "+z.name+"). Copy ONLY the solutions of the "+cnt+" questions numbered "+z.from+" to "+z.to+" counted from the start of the whole paper (if the numbering restarts for each subject, take the first to the "+cnt+"th question of this subject). "+(z.skip?"The first "+z.skip+" solutions of this subject are already done: start at number "+z.from+". ":"")+"Skip everything else. Put the marker [[S<number>]] alone on its own line before each solution (number from "+z.from+" to "+z.to+"), then write that full solution (steps and final answer) exactly as printed. "+LH_S+aiRule(z.from);
     await aiStream([{b64:pdf,mime:"application/pdf"}],pr,function(t){out=t;tick((t.match(/\[\[\s*S\s*\d+\s*\]\]/g)||[]).length)},"application/pdf",false,key,{think:512,maxOut:65000});
     var done=[];parseBlocks(out,"S",z.from,z.to).forEach(function(b){if(!(z.have&&z.have[b.n])&&applyS(b.n,b.t))done.push(b.n)});return done}
   window.__aiAll=async function(){
@@ -8384,8 +8400,8 @@ function syncIn(){if(!$("mqQ"))return;var c=C();c.q=$("mqQ").value;for(var i=0;i
 function delFig(i){var n=i+1;S.figs.splice(i,1);function fix(v){return String(v||"").replace(TKR,function(m,k){k=+k;return k===n?"":k>n?"\\f"+(k-1):m})}
   [S,S.h].forEach(function(c){c.q=fix(c.q);c.s=fix(c.s);c.o=c.o.map(fix)});save();fill();render()}
 /* ---------- drawing editor ---------- */
-function editor(idx){
-  var shapes=idx!=null?JSON.parse(JSON.stringify(S.figs[idx].shapes||[])).map(migrate):[],undo=[],redo=[],gid=0;
+function editor(idx,pre){
+  var shapes=idx!=null?JSON.parse(JSON.stringify(S.figs[idx].shapes||[])).map(migrate):(pre||[]).map(migrate),undo=[],redo=[],gid=0;
   shapes.forEach(function(h){if(h.g&&h.g>gid)gid=h.g});
   var tool="mv",P={w:2,d:0,f:0,ar:0},snap=1,GR=10,sel=null,drag=null,W=400,H=300,box=false;
   var o=document.createElement("div");o.style.cssText="position:fixed;inset:0;z-index:100001;background:#eef1f6;color:#1f2937;overflow:auto;font:14px Arial,sans-serif";
@@ -8642,6 +8658,101 @@ var IC={gear:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-
  ai:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l1.8 5.2L19 9l-5.2 1.8L12 16l-1.8-5.2L5 9l5.2-1.8zM19 14l.9 2.5L22.5 17.5l-2.6.9L19 21l-.9-2.6-2.6-.9 2.6-.9z"/></svg>',
  pen:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',
  img:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>'};
+/* ---------- test overview: problems, reorder, find&replace, section rename ---------- */
+var LS_KEYS=["q","s","ans","raw","qf","sf","qfp","sfp","qh","sh","qfh","sfh"];
+function swapQ(i){/* swap question i and i+1 (0-based) everywhere */
+  var n=nQ();if(i<0||i+1>=n)return;var a=i+1,b=i+2;
+  LS_KEYS.forEach(function(k){var A=R[k];if(A&&A.length>i+1){var t=A[i];A[i]=A[i+1];A[i+1]=t}});
+  function swO(o){if(!o)return o;var x=o[a],y=o[b];delete o[a];delete o[b];if(x!==undefined)o[b]=x;if(y!==undefined)o[a]=y;return o}
+  try{["q","s","qp","sp"].forEach(function(t){if(PGH[t])swO(PGH[t])});swO(TOV)}catch(e){}
+  function swA(L){var ha=L.indexOf(a)>=0,hb=L.indexOf(b)>=0;L=L.filter(function(x){return x!==a&&x!==b});if(ha)L.push(b);if(hb)L.push(a);return L.sort(function(x,y){return x-y})}
+  try{HOLES=swA(HOLES);SYNL=swA(SYNL)}catch(e){}
+  try{var jk=jeeKeyFrom($("jkey").value);if($("jkey").value.trim()){var x=jk[a],y=jk[b];delete jk[a];delete jk[b];if(x!==undefined)jk[b]=x;if(y!==undefined)jk[a]=y;$("jkey").value=Object.keys(jk).map(Number).sort(function(p,q){return p-q}).map(function(k){return k+"-"+jk[k]}).join(", ")}}catch(e){}
+  try{var bv=$("bonus").value.trim();if(bv)$("bonus").value=swA(bv.split(/[\s,;]+/).map(Number).filter(Boolean)).join(", ")}catch(e){}
+  try{MF.hist=[];mfClearParts()}catch(e){}
+  try{mfFill();pv()}catch(e){}}
+function qProblems(i){var p=[],q=R.q[i]||"",ans=R.ans[i];
+  var sp=splitQ(q);if(!(ans>=1&&ans<=4))p.push("Answer nahi");
+  if(!R.s[i]||R.s[i]===BLANK)p.push("Solution nahi");
+  if(!sp.o.every(function(x){return x.trim()||/\u2039fig:/.test(x)}))p.push("Options 4 nahi mile");
+  if(R.qh&&(!R.qh[i]||R.qh[i]===BLANK))p.push("Hindi nahi");
+  var bad=0,all=[q,R.s[i]===BLANK?"":R.s[i]];if(R.qh)all.push(R.qh[i]===BLANK?"":R.qh[i]);
+  all.forEach(function(t){String(t||"").replace(/\$\$([\s\S]+?)\$\$|\$([^$]+?)\$/g,function(m,a,b){var x=a||b;if(window.katex){try{katex.renderToString(x,{throwOnError:true,strict:false})}catch(e){bad++}}return m})});
+  if(bad)p.push("Render error x"+bad);
+  var fk=function(t,f){var c=0;String(t||"").replace(/\u2039fig:(\d+)\u203a/g,function(m,k){if(!f||f[+k]===undefined)c++;return m});return c};
+  if(fk(q,R.qf&&R.qf[i])||fk(R.s[i],R.sf&&R.sf[i]))p.push("Figure gayab");
+  return p}
+function frCount(f,cs,sc){var c=0,keys=[];if(sc!=="hi")keys.push("q","s");if(sc!=="en"&&R.qh)keys.push("qh","sh");
+  var rx=new RegExp(f.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"),cs?"g":"gi");
+  keys.forEach(function(k){(R[k]||[]).forEach(function(t,i){if(typeof t==="string"&&t!==BLANK){var m=t.replace(/\u2039fig:\d+\u203a/g,"\u0001").match(rx);if(m)c+=m.length}})});return {c:c,rx:rx,keys:keys}}
+function frDo(f,r,cs,sc){var z=frCount(f,cs,sc);if(!z.c)return 0;
+  z.keys.forEach(function(k){(R[k]||[]).forEach(function(t,i){if(typeof t==="string"&&t!==BLANK){R[k][i]=t.split(/(\u2039fig:\d+\u203a)/).map(function(part){return /^\u2039fig:\d+\u203a$/.test(part)?part:part.replace(z.rx,function(){return r})}).join("")}})});
+  try{mfFill();pv()}catch(e){}return z.c}
+function secLines(){var v=($("secs")||{}).value||"";return v.split("\n")}
+function ovw(){syncIn();if(!nQ()){say("Abhi test mein koi question nahi hai.",true);return}
+  if(view>=0){saveExisting();var lg0=S.lg;view=-1;S=stash||blank();stash=null;S.lg=lg0;save();fill();render()}
+  var o=document.getElementById("mqLs");if(o)o.remove();
+  o=document.createElement("div");o.id="mqLs";ov.appendChild(o);
+  var only=false,lang="both",cs=false;
+  function cut(t){return String(t||"").replace(/\u2039fig:\d+\u203a/g," [fig] ").replace(/\$/g,"").replace(/\\[a-zA-Z]+/g," ").replace(/\s+/g," ").trim().slice(0,80)}
+  function draw(){var n=nQ(),rows="",bad=0,pl=[];
+    for(var i=0;i<n;i++){var p=qProblems(i);pl.push(p);if(p.length)bad++}
+    for(var j=0;j<n;j++){if(only&&!pl[j].length)continue;
+      rows+='<div class="mqLr'+(pl[j].length?' bad':'')+'"><b class="mqLn">'+(j+1)+'</b><div class="mqLt2"><div>'+(cut(R.q[j])||"(khali)").replace(/</g,"&lt;")+'</div>'
+        +'<div class="mqLb"><span class="ok">Ans: '+(R.ans[j]>=1&&R.ans[j]<=4?"ABCD".charAt(R.ans[j]-1):"?")+'</span>'+pl[j].map(function(x){return '<span class="pr">'+x+'</span>'}).join("")+'</div></div>'
+        +'<div class="mqLa"><button data-up="'+j+'"'+(j?'':' disabled')+'>\u2191</button><button data-dn="'+j+'"'+(j<n-1?'':' disabled')+'>\u2193</button><button data-ed="'+j+'">\u270E</button><button data-rm="'+j+'" class="x">\u2715</button></div></div>'}
+    var sl=secLines().map(function(l,ix){var p=l.split("|");return p.length>=2&&parseInt(p[1],10)?'<div class="mqSecR"><input data-sec="'+ix+'" value="'+p[0].trim().replace(/"/g,"&quot;")+'"><span>'+parseInt(p[1],10)+' Q</span></div>':""}).join("");
+    o.innerHTML='<div class="mqTop"><div class="mqTopIn"><div class="mqTtl"><b>Test overview</b><span>'+n+' questions \u2022 '+bad+' mein problem</span></div><button class="mqIc mqXc" id="mqLx">Band</button></div></div>'
+     +'<div id="mqLsc"><div class="mqW"><div class="mqCard"><div class="mqCH"><h3>Find &amp; Replace</h3></div>'
+     +'<input id="mqFf" class="mqIn" placeholder="Dhundo (jaise: Ans.)"><input id="mqFr" class="mqIn" style="margin-top:6px" placeholder="Is se badlo (khali = hata do)">'
+     +'<div class="mqRow"><div class="mqSeg"><button data-fl="both" class="'+(lang==="both"?"on":"")+'">Dono</button><button data-fl="en" class="'+(lang==="en"?"on":"")+'">English</button><button data-fl="hi" class="'+(lang==="hi"?"on":"")+'">\u0939\u093f\u0928\u094d\u0926\u0940</button></div><label style="font-size:13px"><input type="checkbox" id="mqFc"'+(cs?" checked":"")+'> Capital/small farq</label><span style="flex:1"></span><button class="mqBtn mqAi" id="mqFg">Sab badlo</button></div><div class="mqHint" id="mqFm"></div></div>'
+     +(sl?'<div class="mqCard"><div class="mqCH"><h3>Section ke naam</h3></div>'+sl+'<div class="mqHint">Naam badal kar bahar tap karo.</div></div>':"")
+     +'<div class="mqCard"><div class="mqCH"><h3>Questions</h3><label style="font-size:13px"><input type="checkbox" id="mqLo"'+(only?" checked":"")+'> Sirf problem wale</label></div>'+(rows||'<div class="mqHint">Koi problem nahi mili \u2705</div>')+'</div></div></div>'}
+  function keep(){var f=$("mqFf"),r=$("mqFr");return [f?f.value:"",r?r.value:""]}
+  var fv=["",""];
+  function redraw(){fv=keep();draw();$("mqFf").value=fv[0];$("mqFr").value=fv[1]}
+  o.addEventListener("input",function(e){if(e.target.id==="mqFf"||e.target.id==="mqFc"){var f=$("mqFf").value;cs=$("mqFc").checked;$("mqFm").textContent=f?frCount(f,cs,lang).c+" jagah mila":""}});
+  o.addEventListener("change",function(e){var t=e.target;if(t.id==="mqLo"){only=t.checked;redraw();return}
+    if(t.hasAttribute("data-sec")){var ls=secLines(),ix=+t.getAttribute("data-sec"),p=ls[ix].split("|");p[0]=t.value+" ";ls[ix]=p.join("|");$("secs").value=ls.join("\n");try{$("secs").dispatchEvent(new Event("input",{bubbles:true}))}catch(x){}}});
+  o.addEventListener("click",function(e){var b=e.target.closest("button");if(!b)return;
+    if(b.id==="mqLx"){o.remove();return}
+    if(b.hasAttribute("data-fl")){lang=b.getAttribute("data-fl");redraw();return}
+    if(b.id==="mqFg"){var f=$("mqFf").value,r=$("mqFr").value;if(!f){return}var c=frCount(f,$("mqFc").checked,lang).c;if(!c){$("mqFm").textContent="Kuch nahi mila";return}
+      if(!confirm(c+" jagah \""+f+"\" ko \""+r+"\" se badlein?"))return;cs=$("mqFc").checked;var d=frDo(f,r,cs,lang);redraw();$("mqFm").textContent=d+" jagah badal diya";if(view>=0){loadExisting(view);fill();render()}return}
+    if(b.hasAttribute("data-up")||b.hasAttribute("data-dn")){var i=b.hasAttribute("data-up")?+b.getAttribute("data-up")-1:+b.getAttribute("data-dn");swapQ(i);
+      redraw();return}
+    if(b.hasAttribute("data-ed")){var k=+b.getAttribute("data-ed");stash=JSON.parse(JSON.stringify(S));var lg=S.lg;view=k;loadExisting(k);S.lg=lg;save();fill();render();o.remove();return}
+    if(b.hasAttribute("data-rm")){var d=+b.getAttribute("data-rm")+1;mfDelQ(d);redraw();fill();render()}});
+  draw()}
+
+/* ---------- AI: verify answer key ---------- */
+async function aiCheck(){var AI=haveAI();if(!AI)return;syncIn();if(!S.q.trim()){say("Pehle question likho.",true);return}
+  await run("AI answer check kar raha hai",async function(){var out="",qt=composeAll(S).replace(TKR,"[figure]"),
+    pr="You are a strict NEET/JEE examiner. Solve the question below completely on your own FIRST, ignoring the given key. Then compare with the given answer key and the given solution. Reply in EXACTLY this format and nothing else:\nMY_ANSWER: <1-4>\nKEY_OK: YES or NO\nSOLUTION_OK: YES or NO\nREASON: <one or two short sentences in simple Hinglish; if the key or solution is wrong say what is wrong>\n\nQUESTION:\n"+qt+"\n\nGIVEN ANSWER KEY: "+(S.a||"(none)")+"\n\nGIVEN SOLUTION:\n"+(S.s||"(none)");
+    await AI.stream([],pr,function(t){out=t},"text/plain",false,null,{think:2048,maxOut:3000});out=AI.clean(out);
+    var my=/MY_ANSWER\s*:\s*\(?\s*([1-4])/i.exec(out),ko=/KEY_OK\s*:\s*(YES|NO)/i.exec(out),so=/SOLUTION_OK\s*:\s*(YES|NO)/i.exec(out),rs=/REASON\s*:\s*([\s\S]*)$/i.exec(out);
+    if(!my){say("AI ka jawab samajh nahi aaya, dobara try karo.",true);return}
+    var okk=my[1]===String(S.a),txt=(okk?"\u2705 Answer key sahi lag raha hai (AI bhi "+"ABCD".charAt(+my[1]-1)+" nikala)":"\u26A0 AI ka answer "+"ABCD".charAt(+my[1]-1)+" hai, aapka key "+(S.a?"ABCD".charAt(+S.a-1):"nahi hai"))+(so&&/NO/i.test(so[1])?" \u2022 Solution mein galti ho sakti hai":"")+(rs?"\n"+rs[1].trim():"");
+    say(txt,!okk||(so&&/NO/i.test(so[1])));
+    if(!okk&&confirm(txt+"\n\nAnswer key AI wale ("+"ABCD".charAt(+my[1]-1)+") se badal dein?")){S.a=my[1];save();fill();render()}})}
+/* ---------- AI: diagram from a photo ---------- */
+async function aiDiagram(){var AI=haveAI();if(!AI)return;syncIn();var imgs=await pickCrops(false);if(!imgs.length)return;
+  await run("AI diagram bana raha hai",async function(){var out="";
+    var pr="Look at this diagram and redraw it as simple vector shapes on a canvas 400 wide and 300 high (x right, y down; keep proportions and use the whole canvas). Return ONLY a JSON array, no markdown, no comments. Allowed shapes: "
+     +"{\"t\":\"line\",\"p\":[[x1,y1],[x2,y2]],\"w\":2,\"d\":0,\"ar\":0} (d: 0 solid, 1 dashed, 2 dotted; ar: 0 none, 1 arrow at end, 2 both ends); "
+     +"{\"t\":\"curve\",\"p\":[[x1,y1],[cx,cy],[x2,y2]],\"w\":2,\"d\":0,\"ar\":0} (quadratic curve through control point); "
+     +"{\"t\":\"poly\",\"p\":[[x,y],...],\"w\":2,\"d\":0,\"f\":0} (closed polygon: rectangle = 4 points, triangle = 3; f=1 filled); "
+     +"{\"t\":\"ell\",\"cx\":0,\"cy\":0,\"rx\":30,\"ry\":30,\"w\":2,\"d\":0,\"f\":0} (circle/ellipse); "
+     +"{\"t\":\"txt\",\"x\":0,\"y\":0,\"s\":\"label\",\"fs\":16,\"f\":0} (text label at its left-baseline point; use LaTeX like x_1, \\\\theta, 5\\\\ \\\\Omega for symbols). Use w=2 for normal lines. Draw every line, arrow, label and value that is printed in the picture; do not add anything that is not there. Zig-zag resistors etc. can be drawn as a polyline with line shapes. Output must be valid JSON.";
+    await AI.stream(imgs,pr,function(t){out=t},"image/jpeg",false,null,{think:1024,maxOut:20000});out=AI.clean(out);
+    var a=out.indexOf("["),b=out.lastIndexOf("]");if(a<0||b<a){say("AI diagram nahi bana paya, dobara try karo.",true);return}
+    var arr;try{arr=JSON.parse(out.slice(a,b+1))}catch(e){say("AI ka diagram padh nahi paya (JSON galat). Dobara try karo.",true);return}
+    arr=arr.filter(function(h){return h&&typeof h==="object"&&/^(line|curve|poly|ell|txt)$/.test(h.t)});
+    arr.forEach(function(h){h.w=h.w||2;h.d=h.d||0;h.f=h.f||0;h.ar=h.ar||0;if(h.t==="txt"){h.fs=h.fs||16;h.s=String(h.s==null?"":h.s)}});
+    arr=arr.filter(function(h){return h.t==="ell"?isFinite(h.cx)&&isFinite(h.cy)&&h.rx>0:h.t==="txt"?isFinite(h.x)&&isFinite(h.y):Array.isArray(h.p)&&h.p.every(function(q){return Array.isArray(q)&&isFinite(q[0])&&isFinite(q[1])})});
+    if(!arr.length){say("Diagram mein koi shape nahi mila.",true);return}
+    say(arr.length+" shapes bane \u2014 editor mein check/theek karke Save karo.");editor(null,arr)})}
+
 var CSS='#mqOv{position:fixed;inset:0;z-index:100000;background:#eef1f6;color:#1f2937;font:15px/1.4 Arial,Helvetica,sans-serif;display:flex;flex-direction:column;--p:#4f46e5;--g:#15803d;--bd:#d5dbe6;--mu:#64748b}'
 +'#mqOv *{box-sizing:border-box}#mqOv button{font-family:inherit;cursor:pointer}'
 +'.mqTop{background:#fff;border-bottom:1px solid var(--bd);box-shadow:0 1px 6px rgba(15,23,42,.06);flex:none}'
@@ -8665,6 +8776,8 @@ var CSS='#mqOv{position:fixed;inset:0;z-index:100000;background:#eef1f6;color:#1
 +'.mqPq{display:flex;gap:10px;align-items:flex-start}.mqQn{flex:none;min-width:38px;text-align:center;background:#1d4ed8;color:#fff;border-radius:9px;padding:4px 8px;font-size:15px}.mqPqt{flex:1;min-width:0}'
 +'.mqPs{margin-top:12px;padding-top:10px;border-top:1px dashed #b6c2d6}.mqPl{display:block;font-size:11px;font-weight:800;letter-spacing:.8px;margin-bottom:5px}.mqPlg{color:#15803d}.mqPlb{color:#1d4ed8}'
 +'.mqAnsB{display:inline-block;background:#e7f6ee;color:#15803d;border:1px solid #9fd8b8;border-radius:8px;padding:3px 11px}.mqMiss{color:#b42318}'
++'#mqLs{position:absolute;inset:0;z-index:5;background:#eef1f6;display:flex;flex-direction:column}#mqLsc{flex:1;overflow:auto}.mqIn{width:100%;box-sizing:border-box;padding:9px;border:1px solid var(--bd);border-radius:10px;font-size:14px;background:#fff;color:#1f2937}'
++'.mqLr{display:flex;gap:8px;align-items:center;padding:8px 0;border-top:1px solid #e5e9f0}.mqLr.bad{background:#fff7f5}.mqLn{flex:none;min-width:34px;text-align:center;background:#1d4ed8;color:#fff;border-radius:8px;padding:3px 6px}.mqLt2{flex:1;min-width:0;font-size:13px}.mqLb{margin-top:3px;display:flex;flex-wrap:wrap;gap:4px}.mqLb span{font-size:11px;font-weight:700;border-radius:6px;padding:1px 6px}.mqLb .ok{background:#e7f6ee;color:#15803d}.mqLb .pr{background:#fee4e2;color:#b42318}.mqLa{display:flex;gap:4px;flex:none}.mqLa button{width:34px;height:34px;border:1px solid var(--bd);border-radius:8px;background:#fff;color:#334155;font-size:16px}.mqLa button.x{color:#dc2626}.mqLa button:disabled{opacity:.35}.mqSecR{display:flex;gap:8px;align-items:center;margin-top:6px}.mqSecR input{flex:1;padding:8px;border:1px solid var(--bd);border-radius:8px;font-size:14px}.mqSecR span{font-size:12px;color:var(--mu)}'
 +'#mqQu{background:#fff7ed;border:1px solid #fdba74;color:#9a3412;font-weight:700;font-size:13px;border-radius:10px;padding:8px 10px;margin-bottom:12px}'
 +'#mqMsg{font-weight:700;font-size:13px;margin:0 2px 12px;min-height:0}'
 +'#mqBar{position:absolute;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--bd);box-shadow:0 -2px 10px rgba(15,23,42,.06);padding:8px 10px calc(8px + env(safe-area-inset-bottom));display:flex;justify-content:center}'
@@ -8683,14 +8796,14 @@ function open(){load();
    +'<div id="mqP0" style="display:none"><div id="mqHost"></div><button type="button" id="mqGo">Aage: questions likho \u2192</button></div>'
    +'<div id="mqP1">'
    +'<div class="mqCard"><div class="mqRow"><select id="mqSubj" class="mqSel"><option value="auto">Subject: Auto</option><option value="phy">Physics / Maths</option><option value="chem">Chemistry</option><option value="bio">Biology</option></select><span style="flex:1"></span><div class="mqSeg" title="Language"><button type="button" data-lg="en">English</button><button type="button" data-lg="hi">\u0939\u093f\u0928\u094d\u0926\u0940</button></div></div>'
-   +'<div class="mqRow"><button type="button" class="mqBtn mqAi" id="mqAIm" title="Photo / gallery se kai question ek sath AI OCR">'+IC.ai+'AI \u2022 kai Que</button><button type="button" class="mqBtn mqBl" id="mqSO" title="Kai questions ke solution ek sath AI OCR">'+IC.ai+'S OCR \u2022 kai Sol</button><span style="flex:1"></span><button type="button" class="mqBtn mqOut" id="mqClr">Clear</button></div></div>'
+   +'<div class="mqRow"><button type="button" class="mqBtn mqAi" id="mqAIm" title="Photo / gallery se kai question ek sath AI OCR">'+IC.ai+'AI \u2022 kai Que</button><button type="button" class="mqBtn mqBl" id="mqSO" title="Kai questions ke solution ek sath AI OCR">'+IC.ai+'S OCR \u2022 kai Sol</button><span style="flex:1"></span><button type="button" class="mqBtn mqBl" id="mqLsB" title="Poora test: problems, order, find-replace">Test list</button><button type="button" class="mqBtn mqOut" id="mqClr">Clear</button></div></div>'
    +'<div id="mqQu" style="display:none"></div>'
-   +'<div class="mqCard"><div class="mqCH"><h3>Question</h3><button type="button" class="mqBtn mqAi" id="mqAI1" title="Ek question ka photo / crop se OCR">'+IC.ai+'AI</button><button type="button" class="mqBtn mqBl" id="mqDg">'+IC.pen+'Diagram</button></div>'
+   +'<div class="mqCard"><div class="mqCH"><h3>Question</h3><button type="button" class="mqBtn mqAi" id="mqAI1" title="Ek question ka photo / crop se OCR">'+IC.ai+'AI</button><button type="button" class="mqBtn mqAi" id="mqAIg" title="Diagram ki photo se AI shapes banaye">'+IC.ai+'AI Diagram</button><button type="button" class="mqBtn mqBl" id="mqDg">'+IC.pen+'Diagram</button></div>'
    +'<div class="mqHint" id="mqHinN" style="display:none">Hindi version likh rahe ho \u2014 diagram wahi \\f1, \\f2 se judte hain.</div>'
    +'<textarea id="mqQ" class="mqTa" rows="4" placeholder="Question likho  (diagram ke liye \\f1, \\f2 \u2026)"></textarea><div id="mqFigs"></div></div>'
    +'<div class="mqCard"><div class="mqCH"><h3>Options</h3></div><div class="mqHint">Sahi option ke letter par tap karo \u2014 wahi Answer ban jayega.</div>'
    +[1,2,3,4].map(function(n){return '<div class="mqOpt"><button type="button" class="mqLt" data-a="'+n+'">'+"ABCD".charAt(n-1)+'</button><textarea id="mqO'+n+'" class="mqTa" rows="2" placeholder="Option '+"ABCD".charAt(n-1)+'"></textarea></div>'}).join("")+'</div>'
-   +'<div class="mqCard"><div class="mqCH"><h3>Solution</h3><button type="button" class="mqBtn mqAi" id="mqSolve" title="AI upar likhe question ko solve kare">'+IC.ai+'AI solve</button><button type="button" class="mqBtn mqBl" id="mqSI" title="Solution ke photo / crop se OCR">'+IC.img+'Img OCR</button></div><textarea id="mqS" class="mqTa" rows="4" placeholder="Solution likho"></textarea></div>'
+   +'<div class="mqCard"><div class="mqCH"><h3>Solution</h3><button type="button" class="mqBtn mqAi" id="mqSolve" title="AI upar likhe question ko solve kare">'+IC.ai+'AI solve</button><button type="button" class="mqBtn mqOut" id="mqChk" title="AI khud solve karke answer key check kare">'+IC.ai+'AI check</button><button type="button" class="mqBtn mqBl" id="mqSI" title="Solution ke photo / crop se OCR">'+IC.img+'Img OCR</button></div><textarea id="mqS" class="mqTa" rows="4" placeholder="Solution likho"></textarea></div>'
    +'<div class="mqCard"><div class="mqCH"><h3>Preview</h3></div><div id="mqPv"></div></div>'
    +'<div id="mqMsg"></div></div></div></div>'
    +'<div id="mqBar"><div class="mqBarIn"><div class="mqNv"><button type="button" id="mqPrev" title="Pichla question">\u2039</button><span id="mqPos"></span><button type="button" id="mqNext" title="Agla question">\u203A</button></div><button type="button" class="mqEye" id="mqView" title="Poora test student jaisa dekho">'+IC.eye+'</button><button type="button" id="mqAdd">Test mein jodo</button></div></div>';
@@ -8703,7 +8816,7 @@ function open(){load();
     if(b.id==="mqPrev"){nav(-1);return}if(b.id==="mqNext"){nav(1);return}
     if(b.id==="mqDl"){syncIn();if(!nQ()){say("Pehle kam se kam ek question jodo, phir download karo.",true);showPane(1);return}putCard();try{$("dl").onclick()}catch(x){alert("Download nahi hua: "+x.message)}return}
     if(b.id==="mqView"){syncIn();putCard();ov.style.display="none";var rb=document.createElement("button");rb.type="button";rb.textContent="\u2190 MQAST par wapas";rb.style.cssText="position:fixed;right:10px;bottom:90px;z-index:100010;padding:12px 16px;border:0;border-radius:24px;background:#0f766e;color:#fff;font-weight:700;box-shadow:0 2px 10px rgba(0,0,0,.3)";rb.onclick=function(){rb.remove();ov.style.display="";showPane(1)};document.body.appendChild(rb);try{$("pvBtn").click()}catch(x){alert("Preview nahi bana: "+x.message)}return}
-    if(b.id==="mqDg"){syncIn();editor(null);return}
+    if(b.id==="mqDg"){syncIn();editor(null);return}if(b.id==="mqAIg"){aiDiagram();return}if(b.id==="mqChk"){aiCheck();return}if(b.id==="mqLsB"){ovw();return}
     if(b.id==="mqAI1"){aiQ(false);return}if(b.id==="mqAIm"){aiQ(true);return}
     if(b.id==="mqSolve"){aiSolve();return}if(b.id==="mqSI"){aiSolImg();return}if(b.id==="mqSO"){aiSolMany();return}
     if(b.id==="mqAdd"){addToTest();return}
