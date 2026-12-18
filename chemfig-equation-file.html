@@ -393,8 +393,25 @@ function unMath(t){
     if(inM)mb+=c;else o+=c;i++}
   if(inM)o+="$"+mb;
   return o}
+/* AI often writes \chemscheme in a messy way (inside $...$, \arrow(@c1->){...}, \xrightarrow[..]{..}); make it the plain form before anything else */
+function normScheme(t){t=String(t);if(t.indexOf("\\chemscheme")<0)return t;
+  var o="",p=0,k,RX=/\\chemscheme\s*(?:\[[^\]]*\])?\s*\{/g,m;
+  while((m=RX.exec(t))){k=m.index;var j=k+m[0].length-1,d=0,e=-1,z;
+    for(z=j;z<t.length;z++){var c=t.charAt(z);if(c==="{")d++;else if(c==="}"){d--;if(!d){e=z;break}}}
+    if(e<0)break;
+    var body=t.slice(j+1,e),pre=t.slice(p,k),post=t.slice(e+1);
+    if(/\$\s*$/.test(pre)&&/^\s*\$/.test(post)){pre=pre.replace(/\$\s*$/,"");post=post.replace(/^\s*\$/,"")}
+    body=body.replace(/\\chemmove\s*\{(?:[^{}]|\{[^{}]*\})*\}/g,"");
+    body=body.replace(/\$/g," ");
+    body=body.replace(/\\arrow\s*\([^)]*\)\s*(?=\{)/g,"\\arrow");
+    body=body.replace(/\\(?:xrightarrow|xrightleftharpoons|xleftrightarrow)\s*(?:\[((?:[^\[\]]|\[[^\]]*\])*)\])?\s*\{((?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*)\}/g,function(mm,b,a){return "\\arrow{->["+(a||"")+"]["+(b||"")+"]}"});
+    body=body.replace(/\\(?:xrightarrow|longrightarrow|rightarrow|to)\b(?![A-Za-z])/g,"\\arrow{->[][]}");
+    body=body.replace(/\\(?:textbf|textit|mathit|mathrm|text|textrm|mathbf)\s*\{([^{}]*)\}/g,"$1");
+    o+=pre+"\\chemscheme{"+body+"}";t=post;RX.lastIndex=0;p=0;
+    o+="";var rest=normScheme(t);return o+rest}
+  return o+t.slice(p)}
 function split(text){
-  var out=[],s=unMath(String(text)),p=0,k;
+  var out=[],s=unMath(normScheme(String(text))),p=0,k;
   s=s.replace(/\\chemscheme\s*\{/g,"\\chemfig{\u0001S");s=s.replace(/\\graph\s*\{([^{}]*)\}/g,function(m,b){return "\\chemfig{\u0001G"+b.replace(/;/g,"\n")+"}"});
   while((k=s.indexOf("\\chemfig",p))>=0){
     var j=k+8;while(s.charAt(j)===" ")j++;
@@ -519,7 +536,7 @@ function fixCode(c){if(typeof c!=="string")return c;
     return '<svg xmlns="http://www.w3.org/2000/svg" data-code="'+encodeURIComponent(code)+'" viewBox="0 0 '+W+' '+H+'" width="'+W+'" style="max-width:100%;height:auto;overflow:hidden" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" font-family="Arial,sans-serif">'+s+'</svg>'}
 
 var svg0=svg,parse0=parse;svg=function(c){return typeof c==="string"&&c.indexOf("\u0001G")===0?codeSvg(c.slice(2)):typeof c==="string"&&c.indexOf("\u0001S")===0?schemeSvg(c.slice(2)):svg0(fixCode(c))};parse=function(c){return parse0(fixCode(c))};
-g.CHEMFIG={svg:svg,parse:parse,split:split,fix:fixCode,version:"1.8"};
+g.CHEMFIG={svg:svg,parse:parse,split:split,fix:fixCode,version:"1.9"};
 })(typeof window!=="undefined"?window:this);
 if(typeof module!=="undefined")module.exports=(typeof window!=="undefined"?window:this).CHEMFIG;
 
