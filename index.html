@@ -8275,29 +8275,96 @@ function load(){try{var j=JSON.parse(localStorage.getItem(LS)||"null");if(j&&j.o
 function save(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
 function esc(t){return String(t).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;")}
 function C(){return S.lg==="hi"?S.h:S}
-/* ---------- shapes -> svg ---------- */
+/* ---------- drawing: shapes ---------- */
 function f1(x){return Math.round(x*10)/10}
-function shapeSvg(h,inner){var d=h.d?' stroke-dasharray="'+(4+h.w*1.5)+' '+(3+h.w)+'"':"";return {d:d}}
-function shapeHtml(h){var da=h.d?' stroke-dasharray="'+f1(4+h.w*1.5)+' '+f1(3+h.w)+'"':"",sw=' stroke-width="'+h.w+'"';
-  if(h.t==="line"){var s='<line x1="'+f1(h.x1)+'" y1="'+f1(h.y1)+'" x2="'+f1(h.x2)+'" y2="'+f1(h.y2)+'"'+sw+da+'/>';
-    if(h.ar){var a=Math.atan2(h.y2-h.y1,h.x2-h.x1),L=8+h.w*2,sp=0.42;
-      s+='<path d="M'+f1(h.x2)+" "+f1(h.y2)+"L"+f1(h.x2-L*Math.cos(a-sp))+" "+f1(h.y2-L*Math.sin(a-sp))+"L"+f1(h.x2-L*Math.cos(a+sp))+" "+f1(h.y2-L*Math.sin(a+sp))+'Z" fill="currentColor"'+sw+' stroke-linejoin="round"/>'}
-    return s}
-  if(h.t==="rect")return '<rect x="'+f1(h.x)+'" y="'+f1(h.y)+'" width="'+f1(h.w2)+'" height="'+f1(h.h2)+'"'+sw+da+'/>';
-  if(h.t==="ell")return '<ellipse cx="'+f1(h.cx)+'" cy="'+f1(h.cy)+'" rx="'+f1(h.rx)+'" ry="'+f1(h.ry)+'"'+sw+da+'/>';
-  if(h.t==="pen")return '<path d="M'+h.pts.map(function(p){return f1(p[0])+" "+f1(p[1])}).join("L")+'"'+sw+da+'/>';
-  if(h.t==="txt")return '<text x="'+f1(h.x)+'" y="'+f1(h.y)+'" font-size="'+h.fs+'" fill="currentColor" stroke="none" font-family="Arial,Helvetica,sans-serif">'+esc(h.s)+'</text>';
+var GREEK={alpha:"\u03b1",beta:"\u03b2",gamma:"\u03b3",delta:"\u03b4",theta:"\u03b8",lambda:"\u03bb",mu:"\u03bc",pi:"\u03c0",rho:"\u03c1",sigma:"\u03c3",tau:"\u03c4",phi:"\u03c6",omega:"\u03c9",Omega:"\u03a9",Delta:"\u0394",epsilon:"\u03b5",eta:"\u03b7",nu:"\u03bd",degree:"\u00b0",infty:"\u221e",times:"\u00d7",pm:"\u00b1",rightarrow:"\u2192",leftarrow:"\u2190",cdot:"\u00b7"};
+function txtHtml(h){var s=String(h.s).replace(/\\([A-Za-z]+)/g,function(m,k){return GREEK[k]||m}),out="",i=0,fs=h.fs;
+  while(i<s.length){var c=s.charAt(i);
+    if((c==="_"||c==="^")&&i+1<s.length){var sub=c==="_",t;if(s.charAt(i+1)==="{"){var e=s.indexOf("}",i+2);if(e<0)e=s.length;t=s.slice(i+2,e);i=e+1}else{t=s.charAt(i+1);i+=2}
+      out+='<tspan font-size="'+f1(fs*0.68)+'" dy="'+f1(sub?fs*0.28:-fs*0.4)+'">'+esc(t)+'</tspan><tspan dy="'+f1(sub?-fs*0.28:fs*0.4)+'"> </tspan>'.replace(" ","")}
+    else{out+=esc(c);i++}}
+  return '<text x="'+f1(h.x)+'" y="'+f1(h.y)+'" font-size="'+h.fs+'" fill="currentColor" stroke="none" font-family="Arial,Helvetica,sans-serif"'+(h.b?' font-weight="bold"':'')+(h.i?' font-style="italic"':'')+(h.rot?' transform="rotate('+f1(h.rot)+' '+f1(h.x)+' '+f1(h.y)+')"':'')+'>'+out+'</text>'}
+function arrowHead(x,y,ang,w){var L=8+w*2,sp=0.42;return '<path d="M'+f1(x)+" "+f1(y)+"L"+f1(x-L*Math.cos(ang-sp))+" "+f1(y-L*Math.sin(ang-sp))+"L"+f1(x-L*Math.cos(ang+sp))+" "+f1(y-L*Math.sin(ang+sp))+'Z" fill="currentColor" stroke-width="1" stroke-linejoin="round"/>'}
+function dashAttr(h){return h.d===1?' stroke-dasharray="'+f1(4+h.w*1.5)+' '+f1(3+h.w)+'"':h.d===2?' stroke-dasharray="0.1 '+f1(3+h.w*1.4)+'"':""}
+function shapeHtml(h){var sw=' stroke-width="'+h.w+'"',da=dashAttr(h),P=h.p;
+  if(h.t==="line"){var s='<line x1="'+f1(P[0][0])+'" y1="'+f1(P[0][1])+'" x2="'+f1(P[1][0])+'" y2="'+f1(P[1][1])+'"'+sw+da+'/>';
+    if(h.ar)s+=arrowHead(P[1][0],P[1][1],Math.atan2(P[1][1]-P[0][1],P[1][0]-P[0][0]),h.w);
+    if(h.ar===2)s+=arrowHead(P[0][0],P[0][1],Math.atan2(P[0][1]-P[1][1],P[0][0]-P[1][0]),h.w);return s}
+  if(h.t==="curve"){var s2='<path d="M'+f1(P[0][0])+" "+f1(P[0][1])+"Q"+f1(P[1][0])+" "+f1(P[1][1])+" "+f1(P[2][0])+" "+f1(P[2][1])+'"'+sw+da+' fill="none"/>';
+    if(h.ar)s2+=arrowHead(P[2][0],P[2][1],Math.atan2(P[2][1]-P[1][1],P[2][0]-P[1][0]),h.w);
+    if(h.ar===2)s2+=arrowHead(P[0][0],P[0][1],Math.atan2(P[0][1]-P[1][1],P[0][0]-P[1][0]),h.w);return s2}
+  if(h.t==="poly")return '<polygon points="'+P.map(function(q){return f1(q[0])+","+f1(q[1])}).join(" ")+'"'+sw+da+(h.f?' fill="currentColor"':' fill="none"')+'/>';
+  if(h.t==="pen")return '<path d="M'+P.map(function(q){return f1(q[0])+" "+f1(q[1])}).join("L")+'"'+sw+da+' fill="none"/>';
+  if(h.t==="ell")return '<ellipse cx="'+f1(h.cx)+'" cy="'+f1(h.cy)+'" rx="'+f1(h.rx)+'" ry="'+f1(h.ry)+'"'+sw+da+(h.f?' fill="currentColor"':' fill="none"')+(h.rot?' transform="rotate('+f1(h.rot)+' '+f1(h.cx)+' '+f1(h.cy)+')"':'')+'/>';
+  if(h.t==="txt")return txtHtml(h);
   return ""}
-function bbox(h){var p=h.w/2+1;
-  if(h.t==="line")return [Math.min(h.x1,h.x2)-p-(h.ar?6:0),Math.min(h.y1,h.y2)-p-(h.ar?6:0),Math.max(h.x1,h.x2)+p+(h.ar?6:0),Math.max(h.y1,h.y2)+p+(h.ar?6:0)];
-  if(h.t==="rect")return [Math.min(h.x,h.x+h.w2)-p,Math.min(h.y,h.y+h.h2)-p,Math.max(h.x,h.x+h.w2)+p,Math.max(h.y,h.y+h.h2)+p];
-  if(h.t==="ell")return [h.cx-h.rx-p,h.cy-h.ry-p,h.cx+h.rx+p,h.cy+h.ry+p];
-  if(h.t==="pen"){var xs=h.pts.map(function(q){return q[0]}),ys=h.pts.map(function(q){return q[1]});return [Math.min.apply(0,xs)-p,Math.min.apply(0,ys)-p,Math.max.apply(0,xs)+p,Math.max.apply(0,ys)+p]}
-  return [h.x,h.y-h.fs,h.x+h.s.length*h.fs*0.62,h.y+h.fs*0.3]}
+function ptsOf(h){if(h.p)return h.p;if(h.t==="ell"){var r=Math.max(h.rx,h.ry);return [[h.cx-r,h.cy-r],[h.cx+r,h.cy+r]]}
+  if(h.t==="txt"){var w=String(h.s).length*h.fs*0.6,a=h.rot?h.rot*Math.PI/180:0,pts=[[0,-h.fs],[w,-h.fs],[w,h.fs*0.3],[0,h.fs*0.3]];return pts.map(function(q){return [h.x+q[0]*Math.cos(a)-q[1]*Math.sin(a),h.y+q[0]*Math.sin(a)+q[1]*Math.cos(a)]})}
+  return []}
+function bbox(h){var pp=ptsOf(h),p=(h.w||1)/2+1+(h.ar?6:0);if(!pp.length)return [0,0,0,0];var b=[1e9,1e9,-1e9,-1e9];
+  pp.forEach(function(q){b[0]=Math.min(b[0],q[0]);b[1]=Math.min(b[1],q[1]);b[2]=Math.max(b[2],q[0]);b[3]=Math.max(b[3],q[1])});
+  if(h.t==="curve"){var m=[(P0(h)[0]+2*h.p[1][0]+h.p[2][0])/4,(P0(h)[1]+2*h.p[1][1]+h.p[2][1])/4];b=[Math.min(b[0],m[0]),Math.min(b[1],m[1]),Math.max(b[2],m[0]),Math.max(b[3],m[1])]}
+  return [b[0]-p,b[1]-p,b[2]+p,b[3]+p]}
+function P0(h){return h.p[0]}
 function exportSvg(sh){if(!sh.length)return "";var b=[1e9,1e9,-1e9,-1e9];
   sh.forEach(function(h){var q=bbox(h);b[0]=Math.min(b[0],q[0]);b[1]=Math.min(b[1],q[1]);b[2]=Math.max(b[2],q[2]);b[3]=Math.max(b[3],q[3])});
   var pad=6,x=b[0]-pad,y=b[1]-pad,w=b[2]-b[0]+2*pad,h=b[3]-b[1]+2*pad;
   return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="'+f1(x)+" "+f1(y)+" "+f1(w)+" "+f1(h)+'" width="'+Math.round(w)+'" height="'+Math.round(h)+'" style="max-width:100%;height:auto" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">'+sh.map(shapeHtml).join("")+'</svg>'}
+/* old saved drawings (rect with x,y,w2,h2 / line with x1.. / pen with pts) -> new model */
+function migrate(h){if(h.p||h.t==="ell"&&h.cx!==undefined&&h.f!==undefined||h.t==="txt"&&h.f!==undefined)return h;
+  if(h.t==="line"&&h.x1!==undefined)return {t:"line",p:[[h.x1,h.y1],[h.x2,h.y2]],w:h.w,d:h.d?1:0,ar:h.ar?1:0};
+  if(h.t==="rect")return {t:"poly",p:[[h.x,h.y],[h.x+h.w2,h.y],[h.x+h.w2,h.y+h.h2],[h.x,h.y+h.h2]],w:h.w,d:h.d?1:0,f:0};
+  if(h.t==="pen"&&h.pts)return {t:"pen",p:h.pts,w:h.w,d:h.d?1:0};
+  if(h.t==="ell"){h.d=h.d?1:0;h.f=0;return h}
+  if(h.t==="txt"){h.f=0;return h}return h}
+/* ---------- drawing: transforms ---------- */
+function gBox(list){var b=[1e9,1e9,-1e9,-1e9];list.forEach(function(h){var q=bbox(h);b[0]=Math.min(b[0],q[0]);b[1]=Math.min(b[1],q[1]);b[2]=Math.max(b[2],q[2]);b[3]=Math.max(b[3],q[3])});return b}
+function mapPts(h,fn){if(h.p)h.p=h.p.map(fn);if(h.t==="ell"||h.t==="txt"){var a=h.t==="ell"?[h.cx,h.cy]:[h.x,h.y],r=fn(a);if(h.t==="ell"){h.cx=r[0];h.cy=r[1]}else{h.x=r[0];h.y=r[1]}}}
+function moveG(list,dx,dy){list.forEach(function(h){mapPts(h,function(q){return [q[0]+dx,q[1]+dy]})})}
+function rotG(list,deg){var b=gBox(list),cx=(b[0]+b[2])/2,cy=(b[1]+b[3])/2,a=deg*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+  list.forEach(function(h){mapPts(h,function(q){var x=q[0]-cx,y=q[1]-cy;return [cx+x*c-y*s,cy+x*s+y*c]});if(h.t==="ell"||h.t==="txt")h.rot=((h.rot||0)+deg)%360})}
+function scaleG(list,k){var b=gBox(list),cx=(b[0]+b[2])/2,cy=(b[1]+b[3])/2;
+  list.forEach(function(h){mapPts(h,function(q){return [cx+(q[0]-cx)*k,cy+(q[1]-cy)*k]});if(h.t==="ell"){h.rx*=k;h.ry*=k}if(h.t==="txt")h.fs=Math.max(6,Math.round(h.fs*k))})}
+function flipG(list){var b=gBox(list),cx=(b[0]+b[2])/2;list.forEach(function(h){mapPts(h,function(q){return [2*cx-q[0],q[1]]});if(h.rot)h.rot=-h.rot})}
+/* ---------- drawing: symbol library (drawn around 0,0) ---------- */
+function L2(a,b,o){return Object.assign({t:"line",p:[a,b],w:2,d:0,ar:0},o||{})}
+function PL(pts,o){return Object.assign({t:"pen",p:pts,w:2,d:0},o||{})}
+function PG(pts,o){return Object.assign({t:"poly",p:pts,w:2,d:0,f:0},o||{})}
+function EL(cx,cy,rx,ry,o){return Object.assign({t:"ell",cx:cx,cy:cy,rx:rx,ry:ry,w:2,d:0,f:0},o||{})}
+function TX(x,y,s,fs){return {t:"txt",x:x,y:y,s:s,fs:fs||14,w:1,d:0,f:0}}
+function CV(a,c,b,o){return Object.assign({t:"curve",p:[a,c,b],w:2,d:0,ar:0},o||{})}
+var STAMPS=[
+ ["Axes x-y",function(){return [L2([-60,0],[75,0],{ar:1}),L2([0,60],[0,-75],{ar:1}),TX(78,5,"x"),TX(-4,-80,"y"),TX(-14,16,"O")]}],
+ ["Graph grid",function(){var a=[];for(var i=-3;i<=3;i++){a.push(L2([i*20,-60],[i*20,60],{w:0.6}));a.push(L2([-60,i*20],[60,i*20],{w:0.6}))}a.push(L2([-66,0],[72,0],{ar:1,w:1.6}));a.push(L2([0,66],[0,-72],{ar:1,w:1.6}));return a}],
+ ["Resistor",function(){return [PL([[-40,0],[-26,0],[-20,-9],[-10,9],[0,-9],[10,9],[20,-9],[26,0],[40,0]])]}],
+ ["Battery",function(){return [L2([-32,0],[-4,0]),L2([-4,-16],[-4,16]),L2([5,-9],[5,9],{w:3.5}),L2([5,0],[32,0]),TX(-14,-20,"+",12)]}],
+ ["Cell",function(){return [L2([-26,0],[-3,0]),L2([-3,-14],[-3,14]),L2([4,-8],[4,8],{w:3.5}),L2([4,0],[26,0])]}],
+ ["Capacitor",function(){return [L2([-30,0],[-4,0]),L2([-4,-15],[-4,15]),L2([4,-15],[4,15]),L2([4,0],[30,0])]}],
+ ["Inductor",function(){var a=[L2([-44,0],[-32,0]),L2([32,0],[44,0])];for(var k=0;k<4;k++)a.push(CV([-32+k*16,0],[-24+k*16,-22],[-16+k*16,0]));return a}],
+ ["Bulb",function(){return [L2([-34,0],[-13,0]),EL(0,0,13,13),L2([-9,-9],[9,9],{w:1.6}),L2([-9,9],[9,-9],{w:1.6}),L2([13,0],[34,0])]}],
+ ["Switch",function(){return [L2([-32,0],[-12,0]),EL(-12,0,2.5,2.5,{f:1,w:1}),L2([-12,0],[10,-17]),EL(14,0,2.5,2.5,{f:1,w:1}),L2([14,0],[32,0])]}],
+ ["Ammeter",function(){return [L2([-34,0],[-14,0]),EL(0,0,14,14),TX(-5,5,"A",14),L2([14,0],[34,0])]}],
+ ["Voltmeter",function(){return [L2([-34,0],[-14,0]),EL(0,0,14,14),TX(-5,5,"V",14),L2([14,0],[34,0])]}],
+ ["Galvanometer",function(){return [L2([-34,0],[-14,0]),EL(0,0,14,14),TX(-5,5,"G",14),L2([14,0],[34,0])]}],
+ ["Ground",function(){return [L2([0,-14],[0,0]),L2([-14,0],[14,0]),L2([-9,6],[9,6]),L2([-4,12],[4,12])]}],
+ ["Convex lens",function(){return [CV([0,-45],[22,0],[0,45]),CV([0,-45],[-22,0],[0,45]),L2([-70,0],[70,0],{d:1,w:1.2}),L2([0,-45],[0,45],{w:0.6})]}],
+ ["Concave lens",function(){return [L2([-9,-45],[9,-45]),L2([-9,45],[9,45]),CV([-9,-45],[3,0],[-9,45]),CV([9,-45],[-3,0],[9,45]),L2([-70,0],[70,0],{d:1,w:1.2})]}],
+ ["Concave mirror",function(){var a=[CV([20,-48],[-26,0],[20,48],{w:2.4}),L2([-70,0],[70,0],{d:1,w:1.2})];for(var y=-36;y<=36;y+=12){a.push(L2([20-(48*48-y*y)/2400*0+0,y],[28,y+7],{w:1}))}return a}],
+ ["Plane mirror",function(){var a=[L2([0,-45],[0,45],{w:2.4})];for(var y=-40;y<=44;y+=8)a.push(L2([0,y],[9,y+9],{w:1}));return a}],
+ ["Block",function(){return [PG([[-22,-16],[22,-16],[22,16],[-22,16]]),TX(-8,5,"m",14)]}],
+ ["Incline",function(){return [PG([[-50,30],[50,30],[50,-30]]),TX(18,24,"\\theta",13)]}],
+ ["Pulley",function(){return [EL(0,0,16,16),EL(0,0,2.5,2.5,{f:1,w:1}),L2([-16,0],[-16,45]),L2([16,0],[16,45]),L2([0,-16],[0,-34],{w:2.4}),L2([-8,-34],[8,-34],{w:2.4})]}],
+ ["Spring",function(){var p=[[-45,0],[-36,0]];for(var i=0;i<7;i++)p.push([-30+i*10,i%2?10:-10]);p.push([40,0]);p.push([48,0]);return [PL(p)]}],
+ ["Wall / ground",function(){var a=[L2([-50,0],[50,0],{w:2.4})];for(var x=-48;x<=46;x+=9)a.push(L2([x,0],[x-8,10],{w:1}));return a}],
+ ["Hexagon (ring)",function(){var p=[];for(var i=0;i<6;i++){var a=Math.PI/3*i-Math.PI/2;p.push([28*Math.cos(a),28*Math.sin(a)])}return [PG(p)]}],
+ ["Benzene",function(){var p=[];for(var i=0;i<6;i++){var a=Math.PI/3*i-Math.PI/2;p.push([28*Math.cos(a),28*Math.sin(a)])}return [PG(p),EL(0,0,16,16,{w:1.6})]}],
+ ["Flask",function(){return [PL([[-10,-34],[-10,-8],[-30,28],[30,28],[10,-8],[10,-34]]),L2([-14,-34],[14,-34])]}],
+ ["Angle arc",function(){return [L2([0,0],[60,0]),L2([0,0],[42,-30]),CV([28,0],[26,-14],[23,-16],{w:1.4})]}],
+ ["Force arrows",function(){return [L2([0,0],[0,-50],{ar:1,w:2.4}),L2([0,0],[50,0],{ar:1,w:2.4}),L2([0,0],[-35,35],{ar:1,w:2.4}),EL(0,0,3,3,{f:1,w:1})]}],
+ ["Ray + arrow",function(){return [L2([-60,0],[60,0],{ar:1})]}],
+ ["Wave (sine)",function(){var p=[];for(var x=0;x<=120;x+=4)p.push([x-60,-18*Math.sin(x/120*Math.PI*4)]);return [PL(p),L2([-60,0],[60,0],{w:1,d:1})]}]
+];
+
 /* ---------- token helpers ---------- */
 var TKR=/\\f(\d+)(?!\d)/g;
 function mapTok(text,list){var used=[],nl=[];var out=String(text).replace(TKR,function(m,n){n=+n-1;if(!list[n])return "";var k=used.indexOf(n);if(k<0){used.push(n);nl.push(list[n]);k=used.length-1}return "\u2039fig:"+k+"\u203a"});return {t:out,f:nl}}
@@ -8317,51 +8384,106 @@ function syncIn(){if(!$("mqQ"))return;var c=C();c.q=$("mqQ").value;for(var i=0;i
 function delFig(i){var n=i+1;S.figs.splice(i,1);function fix(v){return String(v||"").replace(TKR,function(m,k){k=+k;return k===n?"":k>n?"\\f"+(k-1):m})}
   [S,S.h].forEach(function(c){c.q=fix(c.q);c.s=fix(c.s);c.o=c.o.map(fix)});save();fill();render()}
 /* ---------- drawing editor ---------- */
-function editor(idx){var shapes=idx!=null?JSON.parse(JSON.stringify(S.figs[idx].shapes)):[],tool="line",dash=0,ar=0,lw=2,snap=1,sel=-1,drag=null,W=360,H=260;
-  var o=document.createElement("div");o.style.cssText="position:fixed;inset:0;z-index:100001;background:#fff;color:#1f2937;overflow:auto;padding:10px;font:14px Arial,sans-serif";
-  var tools=[["mv","Move"],["line","Line"],["arrow","Arrow"],["rect","Box"],["ell","Circle"],["pen","Pencil"],["txt","Text"],["del","Eraser"]];
-  o.innerHTML='<div style="max-width:560px;margin:0 auto"><div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><b style="font-size:16px;flex:1">Diagram tool</b><button type="button" id="mqdUn" style="padding:6px 10px;background:#fff;color:#1f2937;border:1px solid #94a3b8;border-radius:8px">Undo</button><button type="button" id="mqdCl" style="padding:6px 10px;background:#fff;color:#1f2937;border:1px solid #94a3b8;border-radius:8px">Clear</button></div>'
-   +'<div id="mqdTools" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px"></div>'
-   +'<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:8px;font-size:13px"><label><input type="checkbox" id="mqdDash"> Dashed</label><label><input type="checkbox" id="mqdSnap" checked> Grid snap</label><label>Thick <input type="range" id="mqdW" min="1" max="6" value="2" style="vertical-align:middle;width:90px"></label></div>'
-   +'<svg id="mqdSvg" viewBox="0 0 '+W+" "+H+'" style="width:100%;background:#fff;border:1px solid #94a3b8;border-radius:8px;touch-action:none;color:#111;display:block"></svg>'
-   +'<div style="display:flex;gap:8px;margin-top:10px"><button type="button" id="mqdSave" style="flex:1;padding:12px;background:#157347;color:#fff;border:0;border-radius:10px;font-weight:700;font-size:15px">Save</button><button type="button" id="mqdCancel" style="flex:1;padding:12px;background:#fff;color:#1f2937;border:1px solid #94a3b8;border-radius:10px;font-size:15px">Cancel</button></div></div>';
-  document.body.appendChild(o);var svg=o.querySelector("#mqdSvg"),tb=o.querySelector("#mqdTools");
-  function drawTools(){tb.innerHTML=tools.map(function(t){var on=t[0]===(tool==="line"&&ar?"arrow":tool);return '<button type="button" data-t="'+t[0]+'" style="padding:8px 12px;border-radius:9px;border:1px solid '+(on?"#1d4ed8":"#94a3b8")+";background:"+(on?"#1d4ed8":"#fff")+";color:"+(on?"#fff":"#1f2937")+';font-size:14px;font-weight:700">'+t[1]+'</button>'}).join("")}
-  function redraw(){var g="";for(var x=0;x<=W;x+=20)g+='<line x1="'+x+'" y1="0" x2="'+x+'" y2="'+H+'" stroke="#e2e8f0" stroke-width="0.6"/>';for(var y=0;y<=H;y+=20)g+='<line x1="0" y1="'+y+'" x2="'+W+'" y2="'+y+'" stroke="#e2e8f0" stroke-width="0.6"/>';
-    var s='<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">'+shapes.map(shapeHtml).join("")+'</g>';
-    var hl="";if(sel>=0&&shapes[sel]){var b=bbox(shapes[sel]);hl='<rect x="'+f1(b[0]-3)+'" y="'+f1(b[1]-3)+'" width="'+f1(b[2]-b[0]+6)+'" height="'+f1(b[3]-b[1]+6)+'" fill="none" stroke="#1d4ed8" stroke-dasharray="3 3"/>'}
-    svg.innerHTML=g+s+hl}
-  function pt(e){var r=svg.getBoundingClientRect(),x=(e.clientX-r.left)*W/r.width,y=(e.clientY-r.top)*H/r.height;if(snap){x=Math.round(x/10)*10;y=Math.round(y/10)*10}return [x,y]}
-  function hit(p){var raw=p;for(var i=shapes.length-1;i>=0;i--){var b=bbox(shapes[i]);if(raw[0]>=b[0]-6&&raw[0]<=b[2]+6&&raw[1]>=b[1]-6&&raw[1]<=b[3]+6)return i}return -1}
-  function moveShape(h,dx,dy){["x","x1","x2","cx"].forEach(function(k){if(h[k]!=null)h[k]+=dx});["y","y1","y2","cy"].forEach(function(k){if(h[k]!=null)h[k]+=dy});if(h.pts)h.pts=h.pts.map(function(p){return [p[0]+dx,p[1]+dy]})}
-  svg.addEventListener("pointerdown",function(e){e.preventDefault();try{svg.setPointerCapture(e.pointerId)}catch(x){}var p=pt(e);
-    if(tool==="mv"){sel=hit(p);drag=sel>=0?{last:p}:null;redraw();return}
-    if(tool==="del"){var i=hit(p);if(i>=0){shapes.splice(i,1);redraw()}return}
-    if(tool==="txt"){var s=prompt("Text likho (jaise A, B, 30 cm, F)");if(s){shapes.push({t:"txt",x:p[0],y:p[1],s:s,fs:16,w:1});redraw()}return}
-    var base={w:lw,d:dash};
-    if(tool==="line")drag={h:Object.assign({t:"line",x1:p[0],y1:p[1],x2:p[0],y2:p[1],ar:ar},base)};
-    else if(tool==="rect")drag={h:Object.assign({t:"rect",x:p[0],y:p[1],w2:0,h2:0},base),o:p};
-    else if(tool==="ell")drag={h:Object.assign({t:"ell",cx:p[0],cy:p[1],rx:0,ry:0},base),o:p};
-    else if(tool==="pen")drag={h:Object.assign({t:"pen",pts:[p]},base)};
-    if(drag&&drag.h){shapes.push(drag.h);redraw()}});
+function editor(idx){
+  var shapes=idx!=null?JSON.parse(JSON.stringify(S.figs[idx].shapes||[])).map(migrate):[],undo=[],redo=[],gid=0;
+  shapes.forEach(function(h){if(h.g&&h.g>gid)gid=h.g});
+  var tool="mv",P={w:2,d:0,f:0,ar:0},snap=1,GR=10,sel=null,drag=null,W=400,H=300,box=false;
+  var o=document.createElement("div");o.style.cssText="position:fixed;inset:0;z-index:100001;background:#eef1f6;color:#1f2937;overflow:auto;font:14px Arial,sans-serif";
+  var TOOLS=[["mv","Select / Move"],["line","Line"],["arrow","Arrow"],["curve","Curve"],["poly","Box"],["tri","Triangle"],["ell","Circle"],["pen","Pencil"],["txt","Text"],["del","Eraser"]];
+  var BTN='border:1px solid #cbd5e1;background:#fff;color:#334155;border-radius:9px;padding:8px 10px;font-size:13px;font-weight:700;';
+  o.innerHTML='<div style="position:sticky;top:0;z-index:3;background:#fff;border-bottom:1px solid #d5dbe6;box-shadow:0 1px 6px rgba(15,23,42,.06)"><div style="max-width:640px;margin:0 auto;padding:8px 10px;display:flex;align-items:center;gap:6px"><b style="flex:1;font-size:17px">Diagram tool</b>'
+   +'<button type="button" id="dUn" style="'+BTN+'">\u21B6 Undo</button><button type="button" id="dRe" style="'+BTN+'">\u21B7 Redo</button><button type="button" id="dSave" style="border:0;background:#15803d;color:#fff;border-radius:9px;padding:9px 16px;font-size:14px;font-weight:800">Save</button><button type="button" id="dCancel" style="'+BTN+'">\u2715</button></div></div>'
+   +'<div style="max-width:640px;margin:0 auto;padding:10px">'
+   +'<div id="dTools" style="display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;-webkit-overflow-scrolling:touch"></div>'
+   +'<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0 8px;font-size:13px">'
+   +'<label style="display:flex;align-items:center;gap:6px">Thick <input type="range" id="dW" min="1" max="8" value="2" style="width:90px"></label>'
+   +'<button type="button" id="dDash" style="'+BTN+'">\u2501 Solid</button><button type="button" id="dFill" style="'+BTN+'">\u25A1 Fill off</button><button type="button" id="dAr" style="'+BTN+'">Arrow: none</button>'
+   +'<label style="display:flex;align-items:center;gap:5px"><input type="checkbox" id="dSnap" checked> Snap</label></div>'
+   +'<div style="position:relative"><svg id="dSvg" viewBox="0 0 '+W+' '+H+'" style="width:100%;background:#fff;border:1px solid #94a3b8;border-radius:10px;touch-action:none;color:#111;display:block"></svg></div>'
+   +'<div id="dSelBar" style="display:none;margin-top:8px;padding:8px;background:#eef2ff;border:1px solid #c7d2fe;border-radius:12px"><div style="font-size:12px;font-weight:800;color:#4338ca;margin-bottom:6px">Select kiya hua \u2014 ye buttons usi par lagenge</div><div style="display:flex;flex-wrap:wrap;gap:6px">'
+   +['dRot|\u27F3 Rotate 90\u00B0','dRotL|\u27F2 Rotate -15\u00B0','dRotR|\u27F3 Rotate +15\u00B0','dBig|\uFF0B Bada','dSml|\uFF0D Chhota','dFlip|\u21C6 Flip','dDup|\u2750 Copy','dEdit|\u270E Text badlo','dDelSel|\u2715 Hatao'].map(function(x){var p=x.split("|");return '<button type="button" id="'+p[0]+'" style="'+BTN+'">'+p[1]+'</button>'}).join("")+'</div></div>'
+   +'<div style="margin-top:10px;background:#fff;border:1px solid #d5dbe6;border-radius:12px;padding:10px"><div style="display:flex;align-items:center;gap:8px"><b style="flex:1">Symbols (tap karke lagao)</b><button type="button" id="dSymT" style="'+BTN+'">Dikhao \u25BE</button></div><div id="dSym" style="display:none;margin-top:8px;grid-template-columns:repeat(3,1fr);gap:6px"></div></div>'
+   +'<div style="margin-top:10px;color:#64748b;font-size:12px;line-height:1.5">Text mein x_1, x^2, \\theta, \\alpha, \\degree likh sakte ho (subscript, superscript, greek). Select tool se shape pakad kar khicho; symbol poora ek sath hilta hai. <span id="dMsg"></span></div>'
+   +'<div style="display:flex;gap:8px;margin-top:10px"><button type="button" id="dClr" style="'+BTN+'flex:1;padding:12px">Sab hatao</button></div></div>';
+  document.body.appendChild(o);
+  var svg=o.querySelector("#dSvg"),tb=o.querySelector("#dTools"),symBox=o.querySelector("#dSym"),msg=o.querySelector("#dMsg");
+  function snapshot(){undo.push(JSON.stringify(shapes));if(undo.length>80)undo.shift();redo=[]}
+  function restore(j){shapes=JSON.parse(j);sel=null;redraw()}
+  function drawTools(){tb.innerHTML=TOOLS.map(function(t){var on=tool===t[0]||(tool==="line"&&P.ar&&t[0]==="arrow");return '<button type="button" data-t="'+t[0]+'" style="flex:none;padding:9px 12px;border-radius:10px;border:1px solid '+(on?"#4f46e5":"#cbd5e1")+";background:"+(on?"#4f46e5":"#fff")+";color:"+(on?"#fff":"#334155")+';font-size:13px;font-weight:700;white-space:nowrap">'+t[1]+'</button>'}).join("")}
+  function props(){o.querySelector("#dDash").textContent=["\u2501 Solid","\u2504 Dashed","\u2508 Dotted"][P.d];o.querySelector("#dFill").textContent=P.f?"\u25A0 Fill on":"\u25A1 Fill off";o.querySelector("#dAr").textContent="Arrow: "+["none","end \u2192","both \u2194"][P.ar];o.querySelector("#dW").value=P.w}
+  function group(g){return shapes.filter(function(h){return h.g===sel})}
+  function selList(){return sel==null?[]:shapes.filter(function(h){return h.g===sel})}
+  function redraw(){var g="",i;for(i=0;i<=W;i+=GR*2)g+='<line x1="'+i+'" y1="0" x2="'+i+'" y2="'+H+'" stroke="#eef1f6" stroke-width="0.7"/>';for(i=0;i<=H;i+=GR*2)g+='<line x1="0" y1="'+i+'" x2="'+W+'" y2="'+i+'" stroke="#eef1f6" stroke-width="0.7"/>';
+    var s='<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">'+shapes.map(shapeHtml).join("")+'</g>',hl="";
+    if(sel!=null){var l=selList();if(l.length){var b=gBox(l);hl='<rect x="'+f1(b[0]-3)+'" y="'+f1(b[1]-3)+'" width="'+f1(b[2]-b[0]+6)+'" height="'+f1(b[3]-b[1]+6)+'" fill="none" stroke="#4f46e5" stroke-width="1.2" stroke-dasharray="4 3"/>'}}
+    svg.innerHTML=g+s+hl;o.querySelector("#dSelBar").style.display=sel!=null&&selList().length?"block":"none";
+    var one=selList();o.querySelector("#dEdit").style.display=one.length===1&&one[0].t==="txt"?"":"none"}
+  function pt(e,raw){var r=svg.getBoundingClientRect(),x=(e.clientX-r.left)*W/r.width,y=(e.clientY-r.top)*H/r.height;if(snap&&!raw){x=Math.round(x/GR)*GR;y=Math.round(y/GR)*GR}return [x,y]}
+  function hit(p){for(var i=shapes.length-1;i>=0;i--){var h=shapes[i],b=bbox(h);if(p[0]>=b[0]-5&&p[0]<=b[2]+5&&p[1]>=b[1]-5&&p[1]<=b[3]+5){
+      if(h.t==="line"||h.t==="curve"||h.t==="pen"){/* near the stroke */var pts=h.p,best=1e9;for(var k=0;k<pts.length-1;k++)best=Math.min(best,dseg(p,pts[k],pts[k+1]));if(h.t==="curve")best=Math.min(best,dseg(p,pts[0],pts[1]),dseg(p,pts[1],pts[2]));if(best>10)continue}
+      return h}}return null}
+  function dseg(p,a,b){var vx=b[0]-a[0],vy=b[1]-a[1],t=((p[0]-a[0])*vx+(p[1]-a[1])*vy)/((vx*vx+vy*vy)||1);t=Math.max(0,Math.min(1,t));return Math.hypot(p[0]-(a[0]+t*vx),p[1]-(a[1]+t*vy))}
+  function base(extra){return Object.assign({w:P.w,d:P.d,f:P.f,g:++gid},extra)}
+  svg.addEventListener("pointerdown",function(e){e.preventDefault();try{svg.setPointerCapture(e.pointerId)}catch(x){}var p=pt(e),raw=pt(e,true);
+    if(tool==="mv"){var h=hit(raw);sel=h?h.g:null;if(h){snapshot();drag={last:p,mv:1};P.w=h.w||P.w}redraw();return}
+    if(tool==="del"){var h2=hit(raw);if(h2){snapshot();var g=h2.g;shapes=shapes.filter(function(x){return x.g!==g});sel=null;redraw()}return}
+    if(tool==="txt"){var s=prompt("Text likho (jaise A, 30 cm, F_1, \\theta, v^2)");if(s){snapshot();var t={t:"txt",x:p[0],y:p[1],s:s,fs:16,w:1,d:0,f:0,g:++gid};shapes.push(t);sel=t.g;tool="mv";drawTools()}redraw();return}
+    snapshot();var h3;
+    if(tool==="line")h3=base({t:"line",p:[p,p.slice()],ar:P.ar});
+    else if(tool==="arrow")h3=base({t:"line",p:[p,p.slice()],ar:P.ar||1});
+    else if(tool==="curve")h3=base({t:"curve",p:[p,p.slice(),p.slice()],ar:P.ar});
+    else if(tool==="poly"||tool==="tri")h3=base({t:"poly",p:[p,p,p,p]});
+    else if(tool==="ell")h3=base({t:"ell",cx:p[0],cy:p[1],rx:0,ry:0});
+    else if(tool==="pen"){h3=base({t:"pen",p:[raw]});h3.f=0}
+    if(h3){shapes.push(h3);drag={h:h3,o:p}}redraw()});
   svg.addEventListener("pointermove",function(e){if(!drag)return;var p=pt(e);
-    if(tool==="mv"){var h=shapes[sel];if(h){moveShape(h,p[0]-drag.last[0],p[1]-drag.last[1]);drag.last=p;redraw()}return}
-    var h2=drag.h;if(!h2)return;
-    if(h2.t==="line"){h2.x2=p[0];h2.y2=p[1]}else if(h2.t==="rect"){h2.w2=p[0]-drag.o[0];h2.h2=p[1]-drag.o[1]}
-    else if(h2.t==="ell"){h2.cx=(drag.o[0]+p[0])/2;h2.cy=(drag.o[1]+p[1])/2;h2.rx=Math.abs(p[0]-drag.o[0])/2;h2.ry=Math.abs(p[1]-drag.o[1])/2}
-    else if(h2.t==="pen"){var l=h2.pts[h2.pts.length-1];if(Math.hypot(p[0]-l[0],p[1]-l[1])>=2)h2.pts.push(p)}
+    if(drag.mv){var l=selList();moveG(l,p[0]-drag.last[0],p[1]-drag.last[1]);drag.last=p;redraw();return}
+    var h=drag.h,a=drag.o;if(!h)return;
+    if(h.t==="line"){h.p[1]=p}
+    else if(h.t==="curve"){h.p[2]=p;var mx=(a[0]+p[0])/2,my=(a[1]+p[1])/2,dx=p[0]-a[0],dy=p[1]-a[1];h.p[1]=[mx-dy*0.35,my+dx*0.35]}
+    else if(h.t==="poly"){if(tool==="tri")h.p=[[a[0],p[1]],[p[0],p[1]],[(a[0]+p[0])/2,a[1]]];else h.p=[[a[0],a[1]],[p[0],a[1]],[p[0],p[1]],[a[0],p[1]]]}
+    else if(h.t==="ell"){h.cx=(a[0]+p[0])/2;h.cy=(a[1]+p[1])/2;h.rx=Math.abs(p[0]-a[0])/2;h.ry=Math.abs(p[1]-a[1])/2}
+    else if(h.t==="pen"){var r=pt(e,true),l2=h.p[h.p.length-1];if(Math.hypot(r[0]-l2[0],r[1]-l2[1])>=2)h.p.push(r)}
     redraw()});
-  function up(){if(drag&&drag.h){var h=drag.h,z=(h.t==="line"&&Math.hypot(h.x2-h.x1,h.y2-h.y1)<2)||(h.t==="rect"&&!h.w2&&!h.h2)||(h.t==="ell"&&!h.rx&&!h.ry)||(h.t==="pen"&&h.pts.length<2);if(z){shapes.pop();redraw()}}drag=null}
+  function up(){if(drag&&drag.h){var h=drag.h,tiny=false;
+      if(h.t==="line")tiny=Math.hypot(h.p[1][0]-h.p[0][0],h.p[1][1]-h.p[0][1])<3;
+      else if(h.t==="curve")tiny=Math.hypot(h.p[2][0]-h.p[0][0],h.p[2][1]-h.p[0][1])<3;
+      else if(h.t==="poly")tiny=Math.abs(h.p[2][0]-h.p[0][0])<2&&Math.abs(h.p[2][1]-h.p[0][1])<2;
+      else if(h.t==="ell")tiny=!h.rx&&!h.ry;else if(h.t==="pen")tiny=h.p.length<2;
+      if(tiny){shapes.pop();undo.pop()}else{sel=h.g;if(h.t==="pen"||true){}}redraw()}
+    drag=null}
   svg.addEventListener("pointerup",up);svg.addEventListener("pointercancel",up);
-  tb.addEventListener("click",function(e){var b=e.target.closest("button[data-t]");if(!b)return;var t=b.getAttribute("data-t");if(t==="arrow"){tool="line";ar=1}else{tool=t;ar=0}sel=-1;drawTools();redraw()});
-  o.querySelector("#mqdDash").onchange=function(){dash=this.checked?1:0};o.querySelector("#mqdSnap").onchange=function(){snap=this.checked?1:0};o.querySelector("#mqdW").oninput=function(){lw=+this.value};
-  o.querySelector("#mqdUn").onclick=function(){shapes.pop();sel=-1;redraw()};o.querySelector("#mqdCl").onclick=function(){if(!shapes.length||confirm("Sab hata dein?")){shapes=[];sel=-1;redraw()}};
-  o.querySelector("#mqdCancel").onclick=function(){o.remove()};
-  o.querySelector("#mqdSave").onclick=function(){if(!shapes.length){alert("Pehle kuch banao.");return}var svgTxt=exportSvg(shapes);
+  tb.addEventListener("click",function(e){var b=e.target.closest("button[data-t]");if(!b)return;var t=b.getAttribute("data-t");if(t==="arrow"){tool="arrow";if(!P.ar)P.ar=1}else{tool=t}sel=tool==="mv"?sel:null;drawTools();props();redraw()});
+  /* property buttons: change defaults and, if something is selected, that selection too */
+  function applySel(fn){var l=selList();if(!l.length)return;snapshot();l.forEach(fn);redraw()}
+  o.querySelector("#dW").oninput=function(){P.w=+this.value;var l=selList();if(l.length){l.forEach(function(h){if(h.t!=="txt")h.w=P.w});redraw()}};
+  o.querySelector("#dDash").onclick=function(){P.d=(P.d+1)%3;props();applySel(function(h){if(h.t!=="txt")h.d=P.d})};
+  o.querySelector("#dFill").onclick=function(){P.f=P.f?0:1;props();applySel(function(h){if(h.t==="poly"||h.t==="ell")h.f=P.f})};
+  o.querySelector("#dAr").onclick=function(){P.ar=(P.ar+1)%3;props();applySel(function(h){if(h.t==="line"||h.t==="curve")h.ar=P.ar});drawTools()};
+  o.querySelector("#dSnap").onchange=function(){snap=this.checked?1:0};
+  o.querySelector("#dRot").onclick=function(){applySel(function(){});var l=selList();rotG(l,90);redraw()};
+  o.querySelector("#dRotL").onclick=function(){applySel(function(){});rotG(selList(),-15);redraw()};
+  o.querySelector("#dRotR").onclick=function(){applySel(function(){});rotG(selList(),15);redraw()};
+  o.querySelector("#dBig").onclick=function(){applySel(function(){});scaleG(selList(),1.2);redraw()};
+  o.querySelector("#dSml").onclick=function(){applySel(function(){});scaleG(selList(),1/1.2);redraw()};
+  o.querySelector("#dFlip").onclick=function(){applySel(function(){});flipG(selList());redraw()};
+  o.querySelector("#dDup").onclick=function(){var l=selList();if(!l.length)return;snapshot();var ng=++gid,cp=JSON.parse(JSON.stringify(l));cp.forEach(function(h){h.g=ng});moveG(cp,16,16);shapes=shapes.concat(cp);sel=ng;redraw()};
+  o.querySelector("#dEdit").onclick=function(){var l=selList();if(l.length!==1||l[0].t!=="txt")return;var s=prompt("Text badlo",l[0].s);if(s!==null){snapshot();l[0].s=s;redraw()}};
+  o.querySelector("#dDelSel").onclick=function(){if(sel==null)return;snapshot();var g=sel;shapes=shapes.filter(function(h){return h.g!==g});sel=null;redraw()};
+  o.querySelector("#dUn").onclick=function(){if(!undo.length)return;redo.push(JSON.stringify(shapes));restore(undo.pop())};
+  o.querySelector("#dRe").onclick=function(){if(!redo.length)return;undo.push(JSON.stringify(shapes));restore(redo.pop())};
+  o.querySelector("#dClr").onclick=function(){if(!shapes.length||confirm("Sab hata dein?")){snapshot();shapes=[];sel=null;redraw()}};
+  o.querySelector("#dCancel").onclick=function(){if(shapes.length&&!confirm("Bina save kiye band karein?"))return;o.remove()};
+  o.querySelector("#dSymT").onclick=function(){box=!box;symBox.style.display=box?"grid":"none";this.textContent=box?"Chhupao \u25B4":"Dikhao \u25BE"};
+  symBox.innerHTML=STAMPS.map(function(s,i){var sh=s[1]().map(function(h){h.g=1;return h}),svgp=exportSvg(sh);return '<button type="button" data-st="'+i+'" style="border:1px solid #cbd5e1;background:#fff;border-radius:10px;padding:6px 4px;font-size:11px;font-weight:700;color:#334155;display:flex;flex-direction:column;align-items:center;gap:3px"><span style="display:flex;align-items:center;justify-content:center;width:100%;height:42px;color:#111">'+svgp.replace(/width="\d+" height="\d+"/,'width="100%" height="40"').replace('max-width:100%;height:auto','max-width:100%')+'</span>'+s[0]+'</button>'}).join("");
+  symBox.addEventListener("click",function(e){var b=e.target.closest("button[data-st]");if(!b)return;snapshot();var arr=STAMPS[+b.getAttribute("data-st")][1](),ng=++gid;arr.forEach(function(h){h.g=ng});
+    var bb=gBox(arr),cx=(bb[0]+bb[2])/2,cy=(bb[1]+bb[3])/2;moveG(arr,W/2-cx,H/2-cy);shapes=shapes.concat(arr);sel=ng;tool="mv";box=false;symBox.style.display="none";o.querySelector("#dSymT").textContent="Dikhao \u25BE";drawTools();redraw();o.scrollTop=0;msg.textContent="Symbol lag gaya \u2014 khicho ya rotate karo."});
+  o.querySelector("#dSave").onclick=function(){if(!shapes.length){alert("Pehle kuch banao.");return}var svgTxt=exportSvg(shapes);
     if(idx!=null){S.figs[idx]={svg:svgTxt,shapes:shapes};save();render()}
     else{S.figs.push({svg:svgTxt,shapes:shapes});save();render();insertTok(S.figs.length)}
     o.remove()};
-  drawTools();redraw()}
+  drawTools();props();redraw()}
+
 /* ---------- image pick + crop ---------- */
 function cropOne(file,idx,tot){return new Promise(function(res){var url=URL.createObjectURL(file),img=new Image();
   img.onerror=function(){URL.revokeObjectURL(url);res(null)};
