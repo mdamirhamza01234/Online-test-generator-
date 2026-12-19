@@ -199,11 +199,14 @@ function runsOf(label){
       flush();var kind=c==="_"?"sub":"sup",txt;k++;
       if(label.charAt(k)==="{"){var d=0,j;for(j=k;j<label.length;j++){if(label.charAt(j)==="{")d++;else if(label.charAt(j)==="}"){d--;if(d===0)break}}txt=label.slice(k+1,j);k=j+1}
       else{txt=label.charAt(k);k++}
+      var cg=/^\s*(?:\\(oplus|ominus)|\\textcircled\s*\{\s*([+\-])\s*\})\s*$/.exec(txt);
+      if(cg){out.push({t:(cg[1]==="ominus"||cg[2]==="-")?"-":"+",k:"chg"});continue}
       txt=txt.replace(/[{}]/g,"").replace(/-/g,"\u2212");
       if(txt)out.push({t:txt,k:kind});
     }else if(c==="\uE001"){flush();out.push({t:label.charAt(k+1),k:"circ"});k+=2}
     else if(c==="\uE002"){flush();out.push({t:label.charAt(k+1),k:"dot"});k+=2}
     else if(c==="{"||c==="}"){k++}
+    else if(c==="\\"&&/^\\(?:oplus|ominus)/.test(label.slice(k))){flush();out.push({t:/^\\ominus/.test(label.slice(k))?"-":"+",k:"chg"});k+=/^\\ominus/.test(label.slice(k))?7:6}
     else if(c==="\\"){k++;while(/[A-Za-z]/.test(label.charAt(k)))k++}
     else{cur+=c;k++}
   }
@@ -212,8 +215,9 @@ function runsOf(label){
 function layoutLabel(label){
   var runs=runsOf(label),x=0,els=[],el=null,pos=[];
   runs.forEach(function(r){
-    var sc=(r.k&&r.k!=="circ"&&r.k!=="dot")?0.72:1,x0=x,k;
+    var sc=(r.k&&r.k!=="circ"&&r.k!=="dot"&&r.k!=="chg")?0.72:1,x0=x,k;
     if(r.k==="circ"){el=null;x+=1.05*FS;pos.push({r:r,x0:x0,x1:x,sc:sc});return}
+    if(r.k==="chg"){el=null;x+=0.7*FS;pos.push({r:r,x0:x0,x1:x,sc:1});return}
     for(k=0;k<r.t.length;k++){
       var ch=r.t.charAt(k),w=cw(ch)*sc;
       if(!r.k||r.k==="dot"){
@@ -305,6 +309,7 @@ function build(code){
     if(!n.lay)return;
     var by=n.py+0.35*FS,ox=n.px-n.lay.ac;
     n.lay.runs.forEach(function(p){
+      if(p.r.k==="chg"){var gx=ox+p.x0+0.36*FS,gy=by-0.62*FS,gr=0.27*FS;texts.push('<circle cx="'+r1(gx)+'" cy="'+r1(gy)+'" r="'+r1(gr)+'" fill="none" stroke="currentColor" stroke-width="1"/><path d="M'+r1(gx-gr*0.6)+" "+r1(gy)+"H"+r1(gx+gr*0.6)+(p.r.t==="+"?"M"+r1(gx)+" "+r1(gy-gr*0.6)+"V"+r1(gy+gr*0.6):"")+'" stroke="currentColor" stroke-width="1" fill="none"/>');return}
       if(p.r.k==="circ"){var ccx=ox+p.x0+0.52*FS;texts.push('<circle cx="'+r1(ccx)+'" cy="'+r1(n.py)+'" r="'+r1(0.48*FS)+'" fill="none" stroke="currentColor" stroke-width="1.1"/><text x="'+r1(ccx)+'" y="'+r1(n.py+0.2*FS)+'" font-size="'+r1(0.58*FS)+'" text-anchor="middle" font-style="italic">'+esc(p.r.t)+'</text>');return}
       var y=by+(p.r.k==="sub"?0.26*FS:(p.r.k==="sup"?-0.42*FS:0)),fs=FS*p.sc;
       texts.push('<text x="'+r1(ox+p.x0)+'" y="'+r1(y)+'" font-size="'+r1(fs)+'">'+esc(p.r.t)+'</text>');
@@ -578,7 +583,7 @@ function fixCode(c){if(typeof c!=="string")return c;
     return '<svg xmlns="http://www.w3.org/2000/svg" data-code="'+encodeURIComponent(code)+'" viewBox="0 0 '+W+' '+H+'" width="'+W+'" style="max-width:100%;height:auto;overflow:hidden" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" font-family="Arial,sans-serif">'+s+'</svg>'}
 
 var svg0=svg,parse0=parse;svg=function(c){return typeof c==="string"&&c.indexOf("\u0001G")===0?codeSvg(c.slice(2)):typeof c==="string"&&c.indexOf("\u0001S")===0?schemeSvg(c.slice(2)):svg0(fixCode(c))};parse=function(c){return parse0(fixCode(c))};
-g.CHEMFIG={svg:svg,parse:parse,split:split,fix:fixCode,version:"1.13"};
+g.CHEMFIG={svg:svg,parse:parse,split:split,fix:fixCode,version:"1.14"};
 })(typeof window!=="undefined"?window:this);
 if(typeof module!=="undefined")module.exports=(typeof window!=="undefined"?window:this).CHEMFIG;
 
