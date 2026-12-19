@@ -52,7 +52,7 @@ function r1(x){return Math.round(x*10)/10}
 
 /* ---------------- parser ---------------- */
 function parse(src){
-  var s=String(src).replace(/\r/g,""),i=0,nodes=[],edges=[],rings=[],moves=[],lastName=null;
+  var s=String(src).replace(/\r/g,""),i=0,nodes=[],edges=[],rings=[],moves=[],lastName=null,marks=[];
   function err(m){throw new Error(m+" (pos "+i+")")}
   function node(label,x,y){var n={id:nodes.length,label:label||"",x:x,y:y};nodes.push(n);return n}
   function ws(){while(i<s.length&&/\s/.test(s.charAt(i)))i++}
@@ -128,6 +128,8 @@ function parse(src){
       if(c===""||c===")")break;
       if(c==="("){
         /* several branches on the same ring corner, e.g. (-OH)(-CH_3): fan them out around the outward direction */
+        var mk=/^\(\s*-\s*(?:\[[^\]]*\])?\s*(?:\\oplus|\\ominus|\\textcircled\s*\{\s*([+\-])\s*\}|\^\s*\{?\s*([+\-])\s*\}?)\s*\)/.exec(s.slice(i));
+        if(mk){marks.push({n:V[v],sg:mk[1]||mk[2]||(/ominus/.test(mk[0])?"-":"+")});i+=mk[0].length;continue}
         var q=i,cntB=0;for(;;){var q0=q;while(/\s/.test(s.charAt(q)))q++;if(s.charAt(q)!=="(")break;var dd=0,qq=q;for(;qq<s.length;qq++){if(s.charAt(qq)==="(")dd++;else if(s.charAt(qq)===")"){dd--;if(!dd)break}}cntB++;q=qq+1}
         var bi=0,base=V[v].rad;
         while(cntB>0){ws();if(s.charAt(i)!=="(")break;i++;ws();
@@ -168,7 +170,7 @@ function parse(src){
         var n=node("",cur.x+L*a.len*d[0],cur.y+L*a.len*d[1]);
         if(labelStart()){n.label=readLabel();takeName(n)}
         edge(cur,n,b.t,null,a.ang);
-        cur=n;st.prev=a.ang;st.out=null;continue;
+        cur=n;st.prev=a.ang;st.out=(d[0]<-0.3&&Math.abs(d[1])>0.3)?180:null;continue;
       }
       if(c==="*"&&/\d/.test(s.charAt(i+1))){cur=ring(null,0,1);st.out=null;continue}
       if(labelStart()){
@@ -183,7 +185,7 @@ function parse(src){
   chain(null,{out:null,prev:0});
   if(i<s.length)err("unbalanced )");
   if(!nodes.length)err("empty");
-  return {nodes:nodes,edges:edges,rings:rings,moves:moves};
+  return {nodes:nodes,edges:edges,rings:rings,moves:moves,marks:marks};
 }
 
 /* ---------------- labels ---------------- */
@@ -339,6 +341,9 @@ function build(code){
       for(var t=0;t<=1;t+=0.1){var u=1-t;box(u*u*u*S.x+3*u*u*t*c1.x+3*u*t*t*c2.x+t*t*t*E.x,u*u*u*S.y+3*u*u*t*c1.y+3*u*t*t*c2.y+t*t*t*E.y)}
     });
   });
+  (G.marks||[]).forEach(function(mk){var n=mk.n,rg=null;G.rings.forEach(function(r){if(!rg&&r.V.indexOf(n)>=0)rg=r});
+    var x=n.px,y=n.py;if(rg){x=n.px+(rg.cx-n.x)*0.5;y=n.py+(-rg.cy-n.py)*0.5}
+    texts.push('<circle cx="'+r1(x)+'" cy="'+r1(y)+'" r="6.2" fill="none" stroke="currentColor" stroke-width="1.1"/><path d="M'+r1(x-3.4)+" "+r1(y)+"H"+r1(x+3.4)+(mk.sg==="+"?"M"+r1(x)+" "+r1(y-3.4)+"V"+r1(y+3.4):"")+'" stroke="currentColor" stroke-width="1.2" fill="none"/>');box(x-7,y-7);box(x+7,y+7)});
   var pad=7,vx=bx0-pad,vy=by0-pad,vw=bx1-bx0+2*pad,vh=by1-by0+2*pad;
   return {paths:paths,polys:polys,arrows:arrows,texts:texts,vx:vx,vy:vy,vw:vw,vh:vh};
 }
@@ -536,7 +541,7 @@ function fixCode(c){if(typeof c!=="string")return c;
     return '<svg xmlns="http://www.w3.org/2000/svg" data-code="'+encodeURIComponent(code)+'" viewBox="0 0 '+W+' '+H+'" width="'+W+'" style="max-width:100%;height:auto;overflow:hidden" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" font-family="Arial,sans-serif">'+s+'</svg>'}
 
 var svg0=svg,parse0=parse;svg=function(c){return typeof c==="string"&&c.indexOf("\u0001G")===0?codeSvg(c.slice(2)):typeof c==="string"&&c.indexOf("\u0001S")===0?schemeSvg(c.slice(2)):svg0(fixCode(c))};parse=function(c){return parse0(fixCode(c))};
-g.CHEMFIG={svg:svg,parse:parse,split:split,fix:fixCode,version:"1.9"};
+g.CHEMFIG={svg:svg,parse:parse,split:split,fix:fixCode,version:"1.10"};
 })(typeof window!=="undefined"?window:this);
 if(typeof module!=="undefined")module.exports=(typeof window!=="undefined"?window:this).CHEMFIG;
 
