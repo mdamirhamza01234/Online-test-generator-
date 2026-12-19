@@ -6516,6 +6516,13 @@ function omDeFoot(out){
     var _su=mfStickyUpd;mfStickyUpd=function(){var r=_su.apply(this,arguments);dis();return r};dis()})();
   var oh="";for(var n=1;n<=4;n++)oh+='<div class="o" data-n="'+n+'"><b>('+n+')</b><textarea id="mfTxO'+n+'" rows="1" placeholder="khali = auto '+n+'" style="padding-right:48px"></textarea><button type="button" class="mfPartAI" data-p="'+n+'" title="Sirf option '+n+' AI se padho" style="position:absolute;right:6px;top:6px;z-index:2;padding:4px 10px;border:0;border-radius:8px;background:#7c3aed;color:#fff;font-weight:700;font-size:13px">AI</button></div>';
   $("mfTxOpts").innerHTML=oh;
+  /* show picture tokens as \f1, \f2 ... in the text boxes (like MQAST); everything else still sees the internal tokens */
+  (function(){var d=Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value");
+    function toF(v){return String(v).replace(/\u2039fig:(\d+)\u203a/g,function(m,k){return "\\f"+(+k+1)})}
+    function toT(v){return String(v).replace(/\\f(\d+)(?![0-9A-Za-z])/g,function(m,k){return +k>=1?"\u2039fig:"+(+k-1)+"\u203a":m})}
+    ["mfTxQ","mfTxO1","mfTxO2","mfTxO3","mfTxO4"].forEach(function(id){var el=document.getElementById(id);if(!el)return;
+      Object.defineProperty(el,"value",{configurable:true,get:function(){return toT(d.get.call(this))},set:function(v){d.set.call(this,toF(v))}});
+      el.__raw=function(){return d.get.call(el)}})})();
   P.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest(".mfPartAI");if(!b)return;e.preventDefault();window.__mfAIOCR(b,b.getAttribute("data-p"))});
   /* v29-33: Find & Replace (icon next to "Question text") - tick Q / All opt / Sol */
   (function(){
@@ -6559,7 +6566,7 @@ function omDeFoot(out){
     ["mfFRf","mfFRc","mfFRw","mfFRq","mfFRo","mfFRs"].forEach(function(id){$(id).addEventListener("input",show);$(id).addEventListener("change",show)});
     btn.onclick=function(){pan.hidden=!pan.hidden;if(!pan.hidden){
       ["mfFRq","mfFRo","mfFRs"].forEach(function(id){$(id).checked=true});
-      try{var t=document.activeElement;if(t&&t.tagName==="TEXTAREA"&&t.selectionEnd>t.selectionStart&&!$("mfFRf").value)$("mfFRf").value=t.value.slice(t.selectionStart,t.selectionEnd)}catch(e){}
+      try{var t=document.activeElement;if(t&&t.tagName==="TEXTAREA"&&t.selectionEnd>t.selectionStart&&!$("mfFRf").value)$("mfFRf").value=(t.__raw?t.__raw():t.value).slice(t.selectionStart,t.selectionEnd)}catch(e){}
       show();$("mfFRf").focus()}};
     $("mfFRx").onclick=function(){pan.hidden=true};
     $("mfFRgo").onclick=function(){
@@ -6583,7 +6590,7 @@ function omDeFoot(out){
     var lb=document.createElement("b");lb.textContent="Opt:";lb.style.fontSize="13px";bar.appendChild(lb);
     [["m-box","[[-2|-1|0|+1|+2]]","m value boxes: -2 -1 0 +1 +2"],["\u2191\u2193 box","[[ud|u|u|u|u]]","Orbital boxes: u=\u2191  d=\u2193  ud=\u2191\u2193  (khali box = bas | | )"],["label","^{m_l}","Box ke upar label (box ke baad lagao)"]].forEach(function(b){
       var e=document.createElement("button");e.type="button";e.className="sec";e.textContent=b[0];e.title=b[2];e.style.cssText="padding:6px 10px";
-      e.onclick=function(){var t=last||$("mfTxQ"),v=t.value,a=t.selectionStart==null?v.length:t.selectionStart,z=t.selectionEnd==null?a:t.selectionEnd;
+      e.onclick=function(){var t=last||$("mfTxQ"),v=t.__raw?t.__raw():t.value,a=t.selectionStart==null?v.length:t.selectionStart,z=t.selectionEnd==null?a:t.selectionEnd;
         t.value=v.slice(0,a)+b[1]+v.slice(z);t.focus();var c=a+b[1].length;try{t.setSelectionRange(c,c)}catch(x){}t.dispatchEvent(new Event("input",{bubbles:true}))};bar.appendChild(e)});
     P.addEventListener("focusin",function(ev){if(ev.target&&ev.target.tagName==="TEXTAREA")last=ev.target});
     var q=$("mfTxQ");q.parentNode.insertBefore(bar,q.nextSibling)})();
