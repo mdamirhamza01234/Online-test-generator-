@@ -347,8 +347,43 @@ function build(code){
   var pad=7,vx=bx0-pad,vy=by0-pad,vw=bx1-bx0+2*pad,vh=by1-by0+2*pad;
   return {paths:paths,polys:polys,arrows:arrows,texts:texts,vx:vx,vy:vy,vw:vw,vh:vh};
 }
+/* Newman projection:  \chemfig{\newman{front: A,B,C ; back: D,E,F}}  (front = top, lower-right, lower-left clockwise; back = bottom, upper-left, upper-right clockwise; options [eclipsed] [rot=30]) */
+function normNewman(t){t=String(t);if(t.indexOf("\\newman")<0)return t;var o="",p=0,m,RX=/\\newman\s*(?:\[[^\]]*\])?\s*\{/g;
+  while((m=RX.exec(t))){var k=m.index,j=k+m[0].length-1,d=0,e=-1,z;
+    for(z=j;z<t.length;z++){var c=t.charAt(z);if(c==="{")d++;else if(c==="}"){d--;if(!d){e=z;break}}}
+    if(e<0)break;
+    if(/\\chemfig\s*\{\s*$/.test(t.slice(0,k))){o+=t.slice(p,e+1);p=e+1;continue}
+    o+=t.slice(p,k)+"\\chemfig{"+t.slice(k,e+1)+"}";p=e+1}
+  return o+t.slice(p)}
+function splitTop(str,sep){var out=[],d=0,cur="";for(var i=0;i<str.length;i++){var c=str.charAt(i);if(c==="{")d++;else if(c==="}")d--;if(d===0&&sep.indexOf(c)>=0){out.push(cur);cur=""}else cur+=c}out.push(cur);return out}
+function tspans(l){l=String(l).replace(/\\(?:mathrm|text|textrm|mathbf|textbf)\s*\{([^{}]*)\}/g,"$1").replace(/\s+/g,"");var r="",i=0;
+  function esc(x){return x.replace(/&/g,"&amp;").replace(/</g,"&lt;")}
+  while(i<l.length){var c=l.charAt(i);
+    if(c==="_"||c==="^"){i++;var a;if(l.charAt(i)==="{"){var q=l.indexOf("}",i);if(q<0)q=l.length;a=l.slice(i+1,q);i=q+1}else{a=l.charAt(i);i++}
+      var up=c==="^";r+='<tspan font-size="'+(FS*0.72)+'" dy="'+(up?-5:3.5)+'">'+esc(a)+'</tspan><tspan dy="'+(up?5:-3.5)+'"></tspan>'}
+    else if(c==="\\"){var mm=/^\\[A-Za-z]+/.exec(l.slice(i));if(mm){var nm=mm[0];r+=nm==="\\oplus"?"\u2295":nm==="\\ominus"?"\u2296":"";i+=nm.length}else i++}
+    else{r+=esc(c);i++}}
+  return r}
+function newmanSvg(code){var m=/^\s*\\newman\s*(?:\[([^\]]*)\])?\s*\{([\s\S]*)\}\s*$/.exec(code);if(!m)return null;
+  var opt=m[1]||"",ecl=/eclips/i.test(opt),rm=/rot\s*=\s*(-?[\d.]+)/.exec(opt),rot=rm?parseFloat(rm[1]):0,body=m[2];
+  var parts=splitTop(body,";|"),fr=[],bk=[];
+  parts.forEach(function(pt,ix){var t=pt.trim(),isB=/^back\s*:/i.test(t),isF=/^front\s*:/i.test(t);t=t.replace(/^(front|back)\s*:/i,"");var items=splitTop(t,",").map(function(x){return x.trim()});
+    if(isB||(!isF&&ix===1))bk=items;else fr=items});
+  while(fr.length<3)fr.push("");while(bk.length<3)bk.push("");
+  var FA=[-90,30,150],BA=ecl?[-90,30,150]:[90,210,330],Rc=30,B1=50,out=[],st='stroke="currentColor" stroke-width="1.6" stroke-linecap="round"',lab=[];
+  function one(label,ang,isFront,off){var a=(ang+rot+(off||0))*D2R,ux=Math.cos(a),uy=Math.sin(a),x0=isFront?0:Rc*ux,y0=isFront?0:Rc*uy,x1=B1*ux,y1=B1*uy;
+    out.push('<line x1="'+r1(x0)+'" y1="'+r1(y0)+'" x2="'+r1(x1)+'" y2="'+r1(y1)+'" '+st+'/>');
+    if(!String(label).trim())return;var lx=(B1+6)*ux,ly=(B1+6)*uy,anc=ux>0.3?"start":ux<-0.3?"end":"middle",base=uy>0.5?FS*0.75:(uy<-0.5?-3:FS*0.35);
+    var lb=ux<-0.3?revLabel(label):label;
+    lab.push('<text x="'+r1(lx)+'" y="'+r1(ly+base)+'" text-anchor="'+anc+'" font-size="'+FS+'">'+tspans(lb)+'</text>')}
+  for(var k=0;k<3;k++){one(bk[k],BA[k],false,ecl?16:0)}
+  out.push('<circle cx="0" cy="0" r="'+Rc+'" fill="none" '+st+'/>');
+  for(k=0;k<3;k++){one(fr[k],FA[k],true,0)}
+  var W=92;
+  return '<svg class="cfsvg" xmlns="http://www.w3.org/2000/svg" viewBox="'+(-W)+" "+(-W+10)+" "+2*W+" "+(2*W-20)+'" width="'+r1(2*W/FS)+'em" height="'+r1((2*W-20)/FS)+'em" style="vertical-align:middle;max-width:100%;height:auto;overflow:visible" role="img" aria-label="Newman projection"><g fill="none">'+out.join("")+'</g><g fill="currentColor" stroke="none" font-family="Arial,Helvetica,sans-serif">'+lab.join("")+'</g></svg>'}
 function svg(code){
   try{
+    var nv=newmanSvg(code);if(nv)return nv;
     var chg="",cm=/^\s*([+\-])\s*(\*\d+[\s\S]*)$/.exec(code)||null,cm2=/^\s*(\*\d+\([\s\S]*\))\s*\^\s*(?:\{\s*([+\-]|\d*[+\-])\s*\}|([+\-]))\s*$/.exec(code);
     if(cm){chg=cm[1];code=cm[2]}else if(cm2){chg=cm2[2]||cm2[3];code=cm2[1]}
     var m=build(code);
@@ -416,7 +451,7 @@ function normScheme(t){t=String(t);if(t.indexOf("\\chemscheme")<0)return t;
     o+="";var rest=normScheme(t);return o+rest}
   return o+t.slice(p)}
 function split(text){
-  var out=[],s=unMath(normScheme(String(text))),p=0,k;
+  var out=[],s=unMath(normNewman(normScheme(String(text)))),p=0,k;
   s=s.replace(/\\chemscheme\s*\{/g,"\\chemfig{\u0001S");s=s.replace(/\\graph\s*\{([^{}]*)\}/g,function(m,b){return "\\chemfig{\u0001G"+b.replace(/;/g,"\n")+"}"});
   while((k=s.indexOf("\\chemfig",p))>=0){
     var j=k+8;while(s.charAt(j)===" ")j++;
@@ -541,7 +576,7 @@ function fixCode(c){if(typeof c!=="string")return c;
     return '<svg xmlns="http://www.w3.org/2000/svg" data-code="'+encodeURIComponent(code)+'" viewBox="0 0 '+W+' '+H+'" width="'+W+'" style="max-width:100%;height:auto;overflow:hidden" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" font-family="Arial,sans-serif">'+s+'</svg>'}
 
 var svg0=svg,parse0=parse;svg=function(c){return typeof c==="string"&&c.indexOf("\u0001G")===0?codeSvg(c.slice(2)):typeof c==="string"&&c.indexOf("\u0001S")===0?schemeSvg(c.slice(2)):svg0(fixCode(c))};parse=function(c){return parse0(fixCode(c))};
-g.CHEMFIG={svg:svg,parse:parse,split:split,fix:fixCode,version:"1.10"};
+g.CHEMFIG={svg:svg,parse:parse,split:split,fix:fixCode,version:"1.11"};
 })(typeof window!=="undefined"?window:this);
 if(typeof module!=="undefined")module.exports=(typeof window!=="undefined"?window:this).CHEMFIG;
 
