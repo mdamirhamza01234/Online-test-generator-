@@ -370,13 +370,13 @@ function newmanSvg(code){var m=/^\s*\\newman\s*(?:\[([^\]]*)\])?\s*\{([\s\S]*)\}
   parts.forEach(function(pt,ix){var t=pt.trim(),isB=/^back\s*:/i.test(t),isF=/^front\s*:/i.test(t);t=t.replace(/^(front|back)\s*:/i,"");var items=splitTop(t,",").map(function(x){return x.trim()});
     if(isB||(!isF&&ix===1))bk=items;else fr=items});
   while(fr.length<3)fr.push("");while(bk.length<3)bk.push("");
-  var FA=[-90,30,150],BA=ecl?[-90,30,150]:[90,210,330],Rc=30,B1=50,out=[],st='stroke="currentColor" stroke-width="1.6" stroke-linecap="round"',lab=[];
+  var dm=/dih\w*\s*=\s*(-?[\d.]+)/.exec(opt),dih=dm?parseFloat(dm[1]):(ecl?0:180),FA=[-90,30,150],BA=[FA[0]+dih,FA[1]+dih,FA[2]+dih],isEcl=Math.abs(((dih%120)+120)%120)<1||Math.abs(((dih%120)+120)%120-120)<1,Rc=30,B1=50,out=[],st='stroke="currentColor" stroke-width="1.6" stroke-linecap="round"',lab=[];
   function one(label,ang,isFront,off){var a=(ang+rot+(off||0))*D2R,ux=Math.cos(a),uy=Math.sin(a),x0=isFront?0:Rc*ux,y0=isFront?0:Rc*uy,x1=B1*ux,y1=B1*uy;
     out.push('<line x1="'+r1(x0)+'" y1="'+r1(y0)+'" x2="'+r1(x1)+'" y2="'+r1(y1)+'" '+st+'/>');
     if(!String(label).trim())return;var lx=(B1+6)*ux,ly=(B1+6)*uy,anc=ux>0.3?"start":ux<-0.3?"end":"middle",base=uy>0.5?FS*0.75:(uy<-0.5?-3:FS*0.35);
     var lb=ux<-0.3?revLabel(label):label;
     lab.push('<text x="'+r1(lx)+'" y="'+r1(ly+base)+'" text-anchor="'+anc+'" font-size="'+FS+'">'+tspans(lb)+'</text>')}
-  for(var k=0;k<3;k++){one(bk[k],BA[k],false,ecl?16:0)}
+  for(var k=0;k<3;k++){one(bk[k],BA[k],false,isEcl?26:0)}
   out.push('<circle cx="0" cy="0" r="'+Rc+'" fill="none" '+st+'/>');
   for(k=0;k<3;k++){one(fr[k],FA[k],true,0)}
   var W=92;
@@ -576,7 +576,7 @@ function fixCode(c){if(typeof c!=="string")return c;
     return '<svg xmlns="http://www.w3.org/2000/svg" data-code="'+encodeURIComponent(code)+'" viewBox="0 0 '+W+' '+H+'" width="'+W+'" style="max-width:100%;height:auto;overflow:hidden" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" font-family="Arial,sans-serif">'+s+'</svg>'}
 
 var svg0=svg,parse0=parse;svg=function(c){return typeof c==="string"&&c.indexOf("\u0001G")===0?codeSvg(c.slice(2)):typeof c==="string"&&c.indexOf("\u0001S")===0?schemeSvg(c.slice(2)):svg0(fixCode(c))};parse=function(c){return parse0(fixCode(c))};
-g.CHEMFIG={svg:svg,parse:parse,split:split,fix:fixCode,version:"1.11"};
+g.CHEMFIG={svg:svg,parse:parse,split:split,fix:fixCode,version:"1.12"};
 })(typeof window!=="undefined"?window:this);
 if(typeof module!=="undefined")module.exports=(typeof window!=="undefined"?window:this).CHEMFIG;
 
