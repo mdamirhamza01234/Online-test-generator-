@@ -2843,7 +2843,7 @@ function mfUI(){var n=MF.n,step=MF.step,tb=$("mfTabs");tb.innerHTML="";
 function mfStep(step){MF.step=step;var ml=mfMissing(MF.n,step);if(!R.qh)MF.lang="en";else if(ml.length&&ml.indexOf(MF.lang)<0)MF.lang=ml[0];
   if(R.solOne&&step==="s")MF.lang="en";MF.src=step==="q"?"q":"s";mfClearParts();mfUI();mfMsg("");
   mfGo(mfHint(step==="q"?"q":"s",MF.n)||MF.last[MF.src]||1);mfFixPage(MF.src,MF.n)}
-function mfOpen(n,stp){MF.n=n;MF.lang="en";var f=stp||["q","s","a"].filter(function(s){return mfMissing(n,s).length})[0]||"q";mfFill();mfStep(f)}
+function mfOpen(n,stp){MF.n=n;if(!(R.qh&&MF.lang==="hi"))MF.lang="en";var f=stp||["q","s","a"].filter(function(s){return mfMissing(n,s).length})[0]||"q";mfFill();mfStep(f)}
 function mfPN(from,ph){for(var m=from+1;m<=R.n;m++)if(mfMissing(m,ph).length)return m;return 0}
 var PHN={q:"questions",s:"solutions",a:"answers"};
 function mfFirst(){var o=["q","s","a"];
