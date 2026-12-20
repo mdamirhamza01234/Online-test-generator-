@@ -1643,7 +1643,7 @@ $("go").onclick=async function(){
     }catch(e){console.warn("meta",e)}
     MK=MKS;OFF=0;autoOff(pq,cols);var q0=best(pq,cols,0,null);MK=MKR;var q1=best(pq,cols,0,null);
     if(!(qScore(q1)>qScore(q0)||(qScore(q1)===qScore(q0)&&q1.last<q0.last)))MK=MKS;/* v3.9.9.8: on a tie prefer the marker style whose questions end EARLIER (the other one also counts the numbered solutions as questions) */
-    var bi=isBi(pq,cols);/* two-column bilingual paper: only the LEFT column (English) is read */
+    var bi=isBi(pq,cols);window.__isBi=!!bi;/* two-column bilingual paper: only the LEFT column (English) is read */
     var colOf={en:0,hi:1};
     GX=bi?gapX(pq):null;
     var ds,ps;
@@ -6504,7 +6504,7 @@ function omDeFoot(out){
    +'<button type="button" class="g tk" id="mfTxTake"></button>'
    +'<div style="display:flex;align-items:center;gap:8px"><label><b style="font-size:14px" id="mfTxQL">Question</b></label><button type="button" class="sec" id="mfFRb" title="Find &amp; Replace" aria-label="Find and Replace" style="padding:4px 8px;display:inline-flex;align-items:center"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m21 21-6-6"/><path d="M7.5 10h5"/></svg></button><button type="button" class="mfPartAI" data-p="q" title="Sirf Question ka text AI se padho" style="margin-left:auto;padding:4px 10px;border:0;border-radius:8px;background:#7c3aed;color:#fff;font-weight:700;font-size:13px">AI</button></div><div id="mfFRp" hidden></div><textarea id="mfTxQ" rows="4" placeholder="Question ka text (PDF se select karo ya yahan type/edit karo)"></textarea>'
    +'<div id="mfTxOpts"></div><div id="mfTxFigs"></div><div class="tg" id="mfTxFigAct"></div>'
-   +'<b style="font-size:14px">Preview</b><div id="mfTxPv"></div>'
+   +'<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:14px">Preview</b><span id="mfTxLang" style="margin-left:auto;display:inline-flex;gap:6px"></span></div><div id="mfTxPv"></div>'
    +'<div class="mfact" id="mfTxAct"><button type="button" class="g" id="mfTxSave">Save text</button> <button type="button" class="sec" id="mfTxClr">Clear</button>'
    +'<button type="button" class="sec" id="mfTxPrev" title="Previous question" aria-label="Previous question"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>'
    +'<button type="button" class="sec" id="mfTxNext" title="Next question" aria-label="Next question"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></div>';
@@ -7062,7 +7062,12 @@ function omDeFoot(out){
     var sol=/^solution/i.test(lab),op=!!window.__pvSolOpen,arr=sol?'<button type="button" aria-label="Show or hide solution" onclick="window.__pvSolOpen=!window.__pvSolOpen;var o=window.__pvSolOpen,c=this.closest(\'[data-pvb]\').querySelector(\'.pvc\');c.style.display=o?\'\':\'none\';this.firstChild.style.transform=o?\'rotate(180deg)\':\'none\'" style="margin-left:auto;padding:2px 8px;background:#fff;border:1px solid #9fb0c8;border-radius:7px;color:#1d4ed8;display:inline-flex;align-items:center"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;transition:transform .15s;transform:'+(op?'rotate(180deg)':'none')+'"><path d="m6 9 6 6 6-6"/></svg></button>':"";
     return '<div data-pvb="1" style="margin-top:10px;padding-top:8px;border-top:1px dashed #9fb0c8"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px"><span style="font-size:12px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:'+col+'">'+lab+'</span>'+tk+arr+'</div><div class="pvc"'+(sol&&!op?' style="display:none"':'')+'>'+html+'</div></div>'}
   function qNum(html){var n=MF.n||1;return '<div style="display:flex;gap:8px;align-items:flex-start"><b style="flex:none;min-width:34px;text-align:center;background:#1d4ed8;color:#fff;border-radius:8px;padding:3px 8px;font-size:15px">Q'+n+'</b><div style="flex:1;min-width:0">'+html+'</div></div>'}
-  var _dirty=false,_ct=0;function pv2(){_dirty=true;clearTimeout(_ct);_ct=setTimeout(function(){try{window.__txCommit()}catch(e){console.warn("txCommit",e)}},1200);figAct();var live,i=(MF.n||1)-1;
+  function langBtns(){var h=$("mfTxLang");if(!h)return;if(!R||!R.qh){h.innerHTML="";return}
+    function b(l,t){var on=MF.lang===l;return '<button type="button" data-l="'+l+'" style="margin:0;padding:6px 14px;border-radius:9px;font-size:13px;font-weight:700;border:1px solid '+(on?'#157347':'#9fb0c8')+';background:'+(on?'#157347':'#fff')+';color:'+(on?'#fff':'#1d4ed8')+'">'+t+'</button>'}
+    h.innerHTML=b("en","English")+b("hi","\u0939\u093f\u0928\u094d\u0926\u0940")}
+  (function(){var h=$("mfTxLang");if(h)h.addEventListener("click",function(e){var b=e.target.closest("button[data-l]");if(!b)return;var l=b.getAttribute("data-l");if(MF.lang===l)return;
+    try{window.__txCommit()}catch(x){}MF.lang=l;try{mfClearParts()}catch(x){}try{mfUI()}catch(x){console.warn(x)}try{window.__txReload&&window.__txReload()}catch(x){}langBtns();pv2()})})();
+  var _dirty=false,_ct=0;function pv2(){try{langBtns()}catch(e){}_dirty=true;clearTimeout(_ct);_ct=setTimeout(function(){try{window.__txCommit()}catch(e){console.warn("txCommit",e)}},1200);figAct();var live,i=(MF.n||1)-1;
     try{live=rmG(compose(),TX.figs)}catch(e){live=compose().replace(/</g,"&lt;")}
     var h="",isQ=MF.step==="q",hi=MF.lang==="hi";
     try{
@@ -7408,8 +7413,11 @@ function omDeFoot(out){
         var nm=gSpans(out,"chem")[0];if(!nm||nm===cur)break;
         t=t.replace(cur,function(){return nm});cur=nm}}
     return t}
-  var LH_Q=" LANGUAGE: if the printed text is Hindi (Devanagari), write BOTH versions: first a line [[HI]] and the question exactly as printed in Hindi, then a line [[EN]] and the same question translated into natural English (same LaTeX, same numbers, same (1)(2)(3)(4) option structure). If it is English only, output just the English text and no [[HI]]/[[EN]] markers. ";
-  var LH_S=" LANGUAGE: if the printed text is Hindi (Devanagari), write BOTH versions: first a line [[HI]] and the solution exactly as printed in Hindi, then a line [[EN]] and the same solution translated into natural English (same LaTeX, same numbers and steps). If it is English only, output just the English text and no [[HI]]/[[EN]] markers. ";
+  var LH_Q0=" LANGUAGE: if the printed text is Hindi (Devanagari), write BOTH versions: first a line [[HI]] and the question exactly as printed in Hindi, then a line [[EN]] and the same question translated into natural English (same LaTeX, same numbers, same (1)(2)(3)(4) option structure). If it is English only, output just the English text and no [[HI]]/[[EN]] markers. ";
+  var LH_S0=" LANGUAGE: if the printed text is Hindi (Devanagari), write BOTH versions: first a line [[HI]] and the solution exactly as printed in Hindi, then a line [[EN]] and the same solution translated into natural English (same LaTeX, same numbers and steps). If it is English only, output just the English text and no [[HI]]/[[EN]] markers. ";
+  function biNote(w){return " LANGUAGE: this is a TWO-COLUMN bilingual paper - the LEFT column is English, the RIGHT column is Hindi, both carry the SAME question numbers. For every "+w+" write a line [[EN]] and the English text from the left column, then a line [[HI]] and the Hindi text from the right column, written in proper Unicode Devanagari (never legacy-font garbage), exactly as printed, with the same LaTeX, numbers and (1)(2)(3)(4) option structure. If the picture shows only one column, output just that text with the matching marker. "}
+  function LHQ(){return window.__isBi?biNote("question"):LH_Q0}
+  function LHS(){return window.__isBi?biNote("solution"):LH_S0}
   function lsplit(t){t=String(t||"");var hi="",en=t,m=/\[\[\s*HI\s*\]\]/.exec(t),m2=/\[\[\s*EN\s*\]\]/.exec(t);
     if(m){if(m2&&m2.index>m.index){hi=t.slice(m.index+m[0].length,m2.index);en=t.slice(m2.index+m2[0].length)}else if(m2){en=t.slice(m2.index+m2[0].length,m.index);hi=t.slice(m.index+m[0].length)}else{hi=t.slice(m.index+m[0].length);en=""}}
     else if(m2){en=t.slice(m2.index+m2[0].length)}
@@ -7439,12 +7447,12 @@ function omDeFoot(out){
   async function aiOneQ(n,key){
     var b=await autoRegionB64(n,"q");if(!b)return false;
     var chem=aiSec(n)==="chem",out="";
-    await aiStream(b,QP_ALL+LH_Q+(chem?RULE_ADV+AIRULE+CHEMNAME:aiRule(n)),function(t){out=t},"image/jpeg",false,key);
+    await aiStream(b,QP_ALL+LHQ()+(chem?RULE_ADV+AIRULE+CHEMNAME:aiRule(n)),function(t){out=t},"image/jpeg",false,key);
     var fin=applyQ(n,out);if(!fin)return false;
     if(chem){try{R.q[n-1]=await chemFixText(fin,b,key)}catch(e){}}return true}
   async function aiOneS(n,key){
     if(!R.s)return false;var b=await autoRegionB64(n,"s");if(!b)return false;
-    var out="";await aiStream(b,"This picture contains the full solution (steps and final answer) of this question. Return ONLY that text. "+LH_S+aiRule(n),function(t){out=t},"image/jpeg",false,key);
+    var out="";await aiStream(b,"This picture contains the full solution (steps and final answer) of this question. Return ONLY that text. "+LHS()+aiRule(n),function(t){out=t},"image/jpeg",false,key);
     return !!applyS(n,out)}
   /* ---- one request per SECTION: the section's pages are cut out of the PDF and sent together ---- */
   async function sectionPdfB64(stp,from,to){
@@ -7468,7 +7476,7 @@ function omDeFoot(out){
     var pdf=await sectionPdfB64("q",z.from,z.to);if(!pdf)return [];
     var chem=aiSec(z.from)==="chem",cnt=z.to-z.from+1,out="";
     var style=QP_ALL.slice(QP_ALL.indexOf("Write it out")).replace(/^Write it out/,"Write each question out");
-    var pr="These pages are cut out of a question paper PDF (section: "+z.name+"). Transcribe ONLY the "+cnt+" questions numbered "+z.from+" to "+z.to+" counted from the start of the whole paper (if the paper restarts the numbering for each subject, take the first to the "+cnt+"th question of this subject). "+(z.skip?"The first "+z.skip+" questions of this subject are already done: start at number "+z.from+". ":"")+"Skip every other question, header, instruction and answer key, also the tail or head of the neighbouring section that shares a page. Go in order and do not skip any. Put the marker [[Q<number>]] alone on its own line before each question, using the number from "+z.from+" to "+z.to+". Then each question: "+style+LH_Q+(chem?RULE_ADV+AIRULE+CHEMNAME:aiRule(z.from));
+    var pr="These pages are cut out of a question paper PDF (section: "+z.name+"). Transcribe ONLY the "+cnt+" questions numbered "+z.from+" to "+z.to+" counted from the start of the whole paper (if the paper restarts the numbering for each subject, take the first to the "+cnt+"th question of this subject). "+(z.skip?"The first "+z.skip+" questions of this subject are already done: start at number "+z.from+". ":"")+"Skip every other question, header, instruction and answer key, also the tail or head of the neighbouring section that shares a page. Go in order and do not skip any. Put the marker [[Q<number>]] alone on its own line before each question, using the number from "+z.from+" to "+z.to+". Then each question: "+style+LHQ()+(chem?RULE_ADV+AIRULE+CHEMNAME:aiRule(z.from));
     await aiStream([{b64:pdf,mime:"application/pdf"}],pr,function(t){out=t;tick((t.match(/\[\[\s*Q\s*\d+\s*\]\]/g)||[]).length)},"application/pdf",false,key,{think:chem?4096:512,maxOut:65000});
     var done=[];parseBlocks(out,"Q",z.from,z.to).forEach(function(b){if(!(z.have&&z.have[b.n])&&applyQ(b.n,b.t))done.push(b.n)});
     if(chem&&window.CHEMFIG){for(var di=0;di<done.length;di++){var nn=done[di],tx=R.q[nn-1];if(typeof tx==="string"&&gSpans(tx,"chem").length){try{var ib=await autoRegionB64(nn,"q");if(ib)R.q[nn-1]=await chemFixText(tx,ib,key)}catch(e){}}}}
@@ -7476,7 +7484,7 @@ function omDeFoot(out){
   async function aiSectionS(z,key,tick){
     if(!R.s)return [];var pdf=await sectionPdfB64("s",z.from,z.to);if(!pdf)return [];
     var cnt=z.to-z.from+1,out="";
-    var pr="These pages are cut out of the answer key / solutions PDF (section: "+z.name+"). Copy ONLY the solutions of the "+cnt+" questions numbered "+z.from+" to "+z.to+" counted from the start of the whole paper (if the numbering restarts for each subject, take the first to the "+cnt+"th question of this subject). "+(z.skip?"The first "+z.skip+" solutions of this subject are already done: start at number "+z.from+". ":"")+"Skip everything else. Put the marker [[S<number>]] alone on its own line before each solution (number from "+z.from+" to "+z.to+"), then write that full solution (steps and final answer) exactly as printed. "+LH_S+aiRule(z.from);
+    var pr="These pages are cut out of the answer key / solutions PDF (section: "+z.name+"). Copy ONLY the solutions of the "+cnt+" questions numbered "+z.from+" to "+z.to+" counted from the start of the whole paper (if the numbering restarts for each subject, take the first to the "+cnt+"th question of this subject). "+(z.skip?"The first "+z.skip+" solutions of this subject are already done: start at number "+z.from+". ":"")+"Skip everything else. Put the marker [[S<number>]] alone on its own line before each solution (number from "+z.from+" to "+z.to+"), then write that full solution (steps and final answer) exactly as printed. "+LHS()+aiRule(z.from);
     await aiStream([{b64:pdf,mime:"application/pdf"}],pr,function(t){out=t;tick((t.match(/\[\[\s*S\s*\d+\s*\]\]/g)||[]).length)},"application/pdf",false,key,{think:512,maxOut:65000});
     var done=[];parseBlocks(out,"S",z.from,z.to).forEach(function(b){if(!(z.have&&z.have[b.n])&&applyS(b.n,b.t))done.push(b.n)});return done}
   window.__aiAll=async function(){
