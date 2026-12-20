@@ -79,7 +79,7 @@ function parse(src){
     else res.ang=(st.out!=null?st.out:0);
     return res;
   }
-  function labelStart(){var c=s.charAt(i);return c!==""&&!isBondCh(c)&&c!==")"&&!(c==="("&&isBondCh(s.charAt(i+1)))&&!(c==="("&&s.charAt(i+1)==="*"&&/\d/.test(s.charAt(i+2)))&&!(c==="*"&&/\d/.test(s.charAt(i+1)))&&!/\s/.test(c)}
+  function labelStart(){var c=s.charAt(i);return c!==""&&c!=="?"&&!isBondCh(c)&&c!==")"&&!(c==="("&&isBondCh(s.charAt(i+1)))&&!(c==="("&&s.charAt(i+1)==="*"&&/\d/.test(s.charAt(i+2)))&&!(c==="*"&&/\d/.test(s.charAt(i+1)))&&!/\s/.test(c)}
   function readLabel(){
     var st=i,depth=0;
     while(i<s.length){
@@ -90,12 +90,19 @@ function parse(src){
       if(c==="("){if(isBondCh(s.charAt(i+1))&&depth===0)break;depth++;i++;continue}
       if(c===")"){if(depth>0){depth--;i++;continue}break}
       if(isBondCh(c)&&depth===0)break;
+      if(c==="?"&&depth===0)break;
       if(c==="*"&&/\d/.test(s.charAt(i+1)))break;
       i++;
     }
     var raw=s.slice(st,i),nm=null;raw=raw.replace(/\\charge\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g,function(m,sp,x){return "\uE005"+sp.replace(/\\([:.|;])/g,"$1").replace(/\s+/g,"")+"\uE006"+x+"\uE007"}).replace(/\\lewis\s*\{([^{},]*),([^{}]*)\}/g,function(m,mk,x){var sp=[],q=/(\d)\s*([:.;|])/g,z;while((z=q.exec(mk)))sp.push((+z[1]*45)+"="+z[2]);return "\uE005"+sp.join(",")+"\uE006"+x+"\uE007"});
     raw=raw.replace(/\\(dot|mydot|ddot|bar|overline|hat|widehat|tilde|widetilde|vec)\s*\{\s*([^{}\s])([^{}]*)\}/g,function(m,t,c,r){var code=/^(dot|mydot)$/.test(t)?"d":t==="ddot"?"2":/bar|overline/.test(t)?"b":/hat/.test(t)?"h":/tilde/.test(t)?"t":"v";return "\uE002"+code+c+r}).replace(/\\cdot\s*(?=[A-Za-z])/g,"").replace(/\\textcircled\s*\{\s*(?:\\(?:tiny|scriptsize|small)\s*)?([^{}\s])\s*\}/g,"\uE001$1").replace(/@\{([^}]*)\}/g,function(m,x){nm=x;return ""});lastName=nm;return raw.replace(/\s+/g,"");
   }
+  var pendQ={},uq=0;
+  function closure(n){/* ?[name,{bond}] : first use marks the atom, second use draws a bond to it (chemfig ring-closing bond); bare ? pairs up in order */
+    i++;var nm="",bt="-";
+    if(s.charAt(i)==="["){var q=s.indexOf("]",i);if(q<0)err("missing ]");var inner=s.slice(i+1,q);i=q+1;var parts=inner.split(/,(.*)/);nm=(parts[0]||"").trim();var o=(parts[1]||"").replace(/[{}\s]/g,"");if(/^[-=~]/.test(o))bt=o.charAt(0)}
+    if(!nm)nm="\u0002"+(uq%2===0?"a"+(uq/2|0):"a"+((uq-1)/2|0));uq++;
+    if(pendQ[nm]){edge(pendQ[nm],n,bt,null,undefined);delete pendQ[nm]}else pendQ[nm]=n}
   function takeName(n){if(lastName){n.name=lastName;lastName=null}}
   function edge(a,b,t,ring,dirAng){edges.push({a:a,b:b,t:t,ring:ring||null,ang:dirAng})}
 
@@ -117,7 +124,7 @@ function parse(src){
       for(k=1;k<n;k++){if(k===1){V.push(e1);continue}var ph2=ph0+360*k/n;V.push(node("",cx+R*Math.cos(ph2*D2R),cy+R*Math.sin(ph2*D2R)));V[k].rad=ph2}
     }
     else if(from){var d=dirv(inAng),sx=from.x+L*len*d[0],sy=from.y+L*len*d[1];cx=sx+R*d[0];cy=sy+R*d[1];ph0=inAng+180+rot}
-    else{cx=0;cy=0;ph0=210+rot}
+    else{cx=0;cy=0;ph0=(n===4?225:210)+rot}
     if(!fuse)for(k=0;k<n;k++){var ph=ph0+360*k/n;V.push(node("",cx+R*Math.cos(ph*D2R),cy+R*Math.sin(ph*D2R)));V[k].rad=ph}
     if(chair&&n===6&&!from&&!fuse){var CP=CHAIR_PTS,gx=0,gy=0;for(k=0;k<6;k++){gx+=CP[k][0]/6;gy+=CP[k][1]/6}
       for(k=0;k<6;k++){V[k].x=(CP[k][0]-gx)*L*1.0;V[k].y=(CP[k][1]-gy)*L*1.0;V[k].rad=Math.atan2(CP[k][1]-gy,CP[k][0]-gx)/D2R}}
@@ -138,6 +145,7 @@ function parse(src){
           var off=cntB>1||bi>0?([[],[],[-30,30],[-45,0,45],[-60,-20,20,60]][Math.min(cntB+bi,4)]||[])[bi]||0:0;
           chain(V[v],{out:base+off,prev:base+off});ws();if(s.charAt(i)!==")")err(") expected");i++;bi++;cntB--}
         continue}
+      if(c==="?"){closure(V[v]);continue}
       var b=bondAt();if(!b)err("unexpected '"+c+"' in ring");
       var w=(v+1)%n;if(!(fuse&&v===0))edge(V[v],V[w],circ&&b.t==="="?"-":b.t,{cx:cx,cy:cy});v=w;ws();
       if(labelStart()){V[v].label=readLabel();takeName(V[v])}
@@ -160,6 +168,7 @@ function parse(src){
         i++;chain(cur,{out:bo,prev:st.prev});ws();if(s.charAt(i)!==")")err(") expected");i++;continue;
       }
       if(c==="\\"&&s.substr(i,9)==="\\chemmove"){i+=9;ws();if(s.charAt(i)==="["){var qb=s.indexOf("]",i);if(qb<0)err("missing ]");i=qb+1;ws()}if(s.charAt(i)!=="{")err("{ expected after chemmove");var e2=closeBrace(i);moves.push(s.slice(i+1,e2));i=e2+1;continue}
+      if(c==="?"){if(!cur)cur=node("",0,0);closure(cur);continue}
       var b=bondAt();
       if(b){
         var a=angOf(b,st);ws();
@@ -183,6 +192,8 @@ function parse(src){
       err("unexpected '"+c+"'");
     }
   }
+  var m0=/^\s*\[:?(-?[\d.]+)[^\]]*\]\s*\*(\d+)\(/.exec(s);if(m0){s=s.slice(m0[0].length-1);s="*"+m0[2]+"[:"+m0[1]+"]"+s;i=0}
+  else{var m1=/^\s*\[:?(-?[\d.]+)[^\]]*\]/.exec(s);if(m1&&!/^\s*\[:?-?[\d.]+[^\]]*\]\s*[-=~<>]/.test(s)){s=s.slice(m1[0].length);i=0}}
   chain(null,{out:null,prev:0});
   if(i<s.length)err("unbalanced )");
   if(!nodes.length)err("empty");
@@ -597,7 +608,7 @@ function fixCode(c){if(typeof c!=="string")return c;
     return '<svg xmlns="http://www.w3.org/2000/svg" data-code="'+encodeURIComponent(code)+'" viewBox="0 0 '+W+' '+H+'" width="'+W+'" style="max-width:100%;height:auto;overflow:hidden" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" font-family="Arial,sans-serif">'+s+'</svg>'}
 
 var svg0=svg,parse0=parse;svg=function(c){return typeof c==="string"&&c.indexOf("\u0001G")===0?codeSvg(c.slice(2)):typeof c==="string"&&c.indexOf("\u0001S")===0?schemeSvg(c.slice(2)):svg0(fixCode(c))};parse=function(c){return parse0(fixCode(c))};
-g.CHEMFIG={svg:svg,parse:parse,split:split,fix:fixCode,version:"1.16"};
+g.CHEMFIG={svg:svg,parse:parse,split:split,fix:fixCode,version:"1.17"};
 })(typeof window!=="undefined"?window:this);
 if(typeof module!=="undefined")module.exports=(typeof window!=="undefined"?window:this).CHEMFIG;
 
