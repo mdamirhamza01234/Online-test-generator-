@@ -509,7 +509,7 @@ function split(text){
    \chemscheme{ \chemfig{...} ## H_2/Ni >> (a) >> Cl_2/h\nu \\ Monochlorination >> (c) ## O_3 \\ Zn/H_2O >> (b) Number of product }
    part 0 = start, every other part (after ##) = one branch: arrow >> compound >> arrow >> compound ...
    arrow text: above \\ below ; compound: text or \chemfig{...} */
-function schText(str,fs){var t=String(str).replace(/\\nu\b/g,"ν").replace(/\\Delta\b/g,"Δ").replace(/\\hv|\\h\\nu/g,"hν").replace(/\\(?:mathrm|text|mathbf)\{([^{}]*)\}/g,"$1").replace(/\\ /g," ").replace(/\$/g,"").trim(),
+function schText(str,fs){var t=String(str).replace(/\^\s*\{?\s*\\(?:circ|degree)\s*\}?/g,"°").replace(/\\(?:circ|degree)\b/g,"°").replace(/\\nu\b/g,"ν").replace(/\\Delta\b/g,"Δ").replace(/\\hv|\\h\\nu/g,"hν").replace(/\\(?:mathrm|text|mathbf)\{([^{}]*)\}/g,"$1").replace(/\\ /g," ").replace(/\$/g,"").trim(),
   parts=[],i=0,w=0,svg="",ch,mode=0;
   function put(tx,m){if(!tx)return;var f=m?fs*0.72:fs,dy=m===1?fs*0.28:m===2?-fs*0.34:0,esc=tx.replace(/&/g,"&amp;").replace(/</g,"&lt;");
     svg+='<tspan'+(m?' font-size="'+r1(f)+'"':'')+' dy="'+r1(dy+(put.back||0))+'">'+esc+'</tspan>';put.back=-dy;w+=tx.length*f*0.56}
@@ -533,8 +533,13 @@ function schClean(b){b=String(b);
   for(var g=0;g<3;g++)b=b.replace(/\\(?:mathrm|text|textrm|mathbf|textbf|rm)\s*\{([^{}]*)\}/g,"$1");
   for(g=0;g<3;g++)b=b.replace(/\\substack\s*\{([^{}]*)\}/g,"$1");
   return b.replace(/\\[,;:!]/g," ").replace(/[ \t]{2,}/g," ")}
+/* AI often writes a step-by-step reaction as  START ## r1 >> (A) ## r2 >> (B) ## r3 >> (C)  (one ## per step). A repeated ## means "second arrow from the same start", but when every branch is just  arrow >> A, B, C... in order it is really one sequence: join them. */
+function schSeq(sc){var pr=sc.split("##").map(function(x){return x.trim()});if(pr.length<3)return sc;
+  var ch=[];for(var k=1;k<pr.length;k++){var sq=pr[k].split(">>").map(function(x){return x.trim()}).filter(function(x){return x});
+    var lm=sq.length===2&&/^\(?\s*([A-Z])\s*\)?$/.exec(sq[1]);if(!lm||lm[1]!==String.fromCharCode(64+k))return sc;ch.push(sq.join(" >> "))}
+  return pr[0]+" ## "+ch.join(" >> ")}
 function schemeSvg(body){
-  var FSZ=14,GAP=10,AR=0,items=schClean(body).split("##").map(function(x){return x.trim()});
+  var FSZ=14,GAP=10,AR=0,items=schSeq(schClean(body)).split("##").map(function(x){return x.trim()});
   function nodeOf(str){str=str.trim();var m0=/^\\chemfig\s*\{/.exec(str);
     if(m0){var d=0,e=-1,z;for(z=m0[0].length-1;z<str.length;z++){var cc=str.charAt(z);if(cc==="{")d++;else if(cc==="}"){d--;if(!d){e=z;break}}}
       if(e>0){var code=str.slice(m0[0].length,e),tail=str.slice(e+1).trim(),sv=svg(code),vb=/viewBox="([-\d.\s]+)"/.exec(sv||"");
@@ -608,7 +613,7 @@ function fixCode(c){if(typeof c!=="string")return c;
     return '<svg xmlns="http://www.w3.org/2000/svg" data-code="'+encodeURIComponent(code)+'" viewBox="0 0 '+W+' '+H+'" width="'+W+'" style="max-width:100%;height:auto;overflow:hidden" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" font-family="Arial,sans-serif">'+s+'</svg>'}
 
 var svg0=svg,parse0=parse;svg=function(c){return typeof c==="string"&&c.indexOf("\u0001G")===0?codeSvg(c.slice(2)):typeof c==="string"&&c.indexOf("\u0001S")===0?schemeSvg(c.slice(2)):svg0(fixCode(c))};parse=function(c){return parse0(fixCode(c))};
-g.CHEMFIG={svg:svg,parse:parse,split:split,fix:fixCode,version:"1.17"};
+g.CHEMFIG={svg:svg,parse:parse,split:split,fix:fixCode,version:"1.18"};
 })(typeof window!=="undefined"?window:this);
 if(typeof module!=="undefined")module.exports=(typeof window!=="undefined"?window:this).CHEMFIG;
 
