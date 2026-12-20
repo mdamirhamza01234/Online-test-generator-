@@ -7667,6 +7667,12 @@ function omDeFoot(out){
     ui()})();
   
   /* v27: text-box edits are saved into the test automatically (no need to press "Save text") */
+  function syncLang(i,A){try{if(!R.qh||MF.step==="a")return;var q=MF.step==="q";if(!q&&R.solOne)return;var hi=MF.lang==="hi";
+      var oa=q?(hi?R.q:R.qh):(hi?R.s:R.sh),of=q?(hi?R.qf:R.qfh):(hi?R.sf:R.sfh);if(!oa||!of||!A.f)return;
+      of[i]=(A.f[i]||[]).slice();var tk=/\u2039fig:\d+\u203a/g,mine=A.a[i].match(tk)||[],his=String(oa[i]).match(tk)||[];
+      if(mine.length&&!his.length){var base=oa[i]===BLANK?"":oa[i];oa[i]=(base+"\n"+mine.join("\n")).trim()}
+      else if(!mine.length&&his.length&&!(A.f[i]||[]).length){oa[i]=String(oa[i]).replace(tk,"").trim()||BLANK}
+    }catch(e){console.warn("syncLang",e)}}
   window.__txCommit=function(){
     if(!_dirty||P.hidden||!R||!MF.n||MF.step==="a")return false;
     _dirty=false;clearTimeout(_ct);
@@ -7674,7 +7680,7 @@ function omDeFoot(out){
     var i=MF.n-1,A=arrs(),b=mfSnap(MF.n);
     if(!t.replace(/\s/g,""))t=TX.figs.map(function(_,k){return "\u2039fig:"+k+"\u203a"}).join("\n");
     t=hangMark(t);A.a[i]=t;if(MF.step==="s"&&R.solOne&&R.sh)R.sh[i]=t;
-    if(A.f)A.f[i]=TX.figs.slice();
+    if(A.f)A.f[i]=TX.figs.slice();syncLang(i,A);
     if(TX.pos){var PA3=MF.step==="q"?R.qfp:R.sfp;if(PA3)PA3[i]=TX.pos.slice();TX.pos=null}
     try{mfPush(b)}catch(e){}
     try{$("pn").value=MF.n;pv();mfFill()}catch(e){}
@@ -7688,7 +7694,7 @@ function omDeFoot(out){
     var i=MF.n-1,A=arrs(),b=mfSnap(MF.n);
     if(!t.replace(/\s/g,""))t=TX.figs.map(function(_,k){return "\u2039fig:"+k+"\u203a"}).join("\n");
     _dirty=false;t=hangMark(t);A.a[i]=t;if(MF.step==="s"&&R.solOne&&R.sh)R.sh[i]=t;
-    if(A.f)A.f[i]=TX.figs.slice();
+    if(A.f)A.f[i]=TX.figs.slice();syncLang(i,A);
     if(TX.pos){var PA2=MF.step==="q"?R.qfp:R.sfp;if(PA2)PA2[i]=TX.pos.slice();TX.pos=null}
     try{mfPush(b)}catch(e){}
     $("pn").value=MF.n;try{pv()}catch(e){}mfFill();
