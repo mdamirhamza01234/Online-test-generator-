@@ -58,7 +58,7 @@ function parse(src){
   function ws(){while(i<s.length&&/\s/.test(s.charAt(i)))i++}
   function dirv(a){return [Math.cos(a*D2R),Math.sin(a*D2R)]}
   function closeBrace(p){var d=0,k;for(k=p;k<s.length;k++){var c=s.charAt(k);if(c==="{")d++;else if(c==="}"){d--;if(d===0)return k}}err("missing }")}
-  function isBondCh(c){return "-=~<>".indexOf(c)>=0}
+  function isBondCh(c){return "-=~<>:".indexOf(c)>=0}
   function bondAt(){
     var c=s.charAt(i);if(!isBondCh(c))return null;
     var t=c;i++;
@@ -111,7 +111,7 @@ function parse(src){
     i++;var m=/^\d+/.exec(s.slice(i));if(!m)err("ring size");
     var n=parseInt(m[0],10);i+=m[0].length;
     if(n<3||n>12)err("ring size");
-    var rot=0,circ=false,chair=false,hadRot=false;if(s.charAt(i)==="["){var j=s.indexOf("]",i),ro=s.slice(i+1,j).split(","),ra=parseFloat((ro[0]||"").replace(/^:/,""));if(!isNaN(ra)){rot=ra;hadRot=true}for(var q2=1;q2<ro.length;q2++){if(/^\s*c\s*$/i.test(ro[q2]))circ=true;if(/^\s*h\s*$/i.test(ro[q2]))chair=true}i=j+1}
+    var rot=0,circ=false,cdash=false,chair=false,hadRot=false;if(s.charAt(i)==="["){var j=s.indexOf("]",i),ro=s.slice(i+1,j).split(","),ra=parseFloat((ro[0]||"").replace(/^:/,""));if(!isNaN(ra)){rot=ra;hadRot=true}for(var q2=1;q2<ro.length;q2++){if(/^\s*c\s*$/i.test(ro[q2]))circ=true;if(/^\s*(cd|dash)\s*$/i.test(ro[q2])){circ=true;cdash=true}if(/^\s*h\s*$/i.test(ro[q2]))chair=true}i=j+1}
     /* no angle given and only ONE ring corner carries a substituent: turn the ring so that substituent points UP (usual textbook drawing) */
     if(!from&&!fuse&&!hadRot&&!chair&&s.charAt(i)==="("){var dp=0,bc2=0,cs={},q3=i+1,st0=0,fz0=null;for(;q3<s.length;q3++){var ch=s.charAt(q3);if(ch==="("){if(dp===0){cs[bc2]=1;if(s.charAt(q3+1)==="*"&&/\d/.test(s.charAt(q3+2))&&fz0===null)fz0=bc2}dp++}else if(ch===")"){if(dp===0)break;dp--}else if(dp===0&&"-=~".indexOf(ch)>=0)bc2++}var ks=Object.keys(cs);if(fz0!==null)rot=-210-(fz0+0.5)*360/n;else if(q3+1<s.length&&"-=~".indexOf(s.charAt(q3+1))>=0)rot=150;/* chain continues after the ring: ring sits LEFT of the chain */else if(ks.length===1)rot=-120-360*(+ks[0])/n}
     if(s.charAt(i)!=="(")err("( expected after ring");
@@ -151,7 +151,7 @@ function parse(src){
       if(labelStart()){V[v].label=readLabel();takeName(V[v])}
     }
     if(s.charAt(i)!==")")err(") expected");i++;
-    rings.push({cx:cx,cy:cy,n:n,V:V,circ:circ,R:R});
+    rings.push({cx:cx,cy:cy,n:n,V:V,circ:circ,cdash:cdash,R:R});
     return V[0];
   }
   function chain(cur,st){
@@ -292,6 +292,7 @@ function build(code){
     var x1=a.px+ux*sa,y1=a.py+uy*sa,x2=b.px-ux*sb,y2=b.py-uy*sb;
     var nx=-uy,ny=ux,t=e.t,ch=t.charAt(0);
     if(ch==="-"){line(x1,y1,x2,y2)}
+    else if(ch===":"){texts.push('<line x1="'+r1(x1)+'" y1="'+r1(y1)+'" x2="'+r1(x2)+'" y2="'+r1(y2)+'" stroke="currentColor" stroke-width="1.2" stroke-dasharray="4 3"/>');box(x1,y1);box(x2,y2)}
     else if(ch==="="){
       if(e.ring){
         var mx=(a.px+b.px)/2,my=(a.py+b.py)/2,cx=e.ring.cx,cy=-e.ring.cy;
@@ -343,6 +344,7 @@ function build(code){
     box(ox,n.py-0.75*FS);box(ox+n.lay.w,n.py+0.75*FS);
   });
   (G.rings||[]).forEach(function(rg){if(!rg.circ)return;var cx=rg.cx,cy=-rg.cy,r=rg.R*0.62;
+    if(rg.cdash)texts.push('<circle cx="'+r1(cx)+'" cy="'+r1(cy)+'" r="'+r1(r)+'" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="4 3"/>');else
     paths.push("M"+r1(cx+r)+" "+r1(cy)+"A"+r1(r)+" "+r1(r)+" 0 1 0 "+r1(cx-r)+" "+r1(cy)+"A"+r1(r)+" "+r1(r)+" 0 1 0 "+r1(cx+r)+" "+r1(cy));
     box(cx-rg.R,cy-rg.R);box(cx+rg.R,cy+rg.R)});
   /* curved mechanism arrows: \chemmove{\draw[->,red](a) .. controls +(60:1cm) and +(120:1cm) .. (b);}  (atoms named with @{a}) */
@@ -613,7 +615,7 @@ function fixCode(c){if(typeof c!=="string")return c;
     return '<svg xmlns="http://www.w3.org/2000/svg" data-code="'+encodeURIComponent(code)+'" viewBox="0 0 '+W+' '+H+'" width="'+W+'" style="max-width:100%;height:auto;overflow:hidden" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" font-family="Arial,sans-serif">'+s+'</svg>'}
 
 var svg0=svg,parse0=parse;svg=function(c){return typeof c==="string"&&c.indexOf("\u0001G")===0?codeSvg(c.slice(2)):typeof c==="string"&&c.indexOf("\u0001S")===0?schemeSvg(c.slice(2)):svg0(fixCode(c))};parse=function(c){return parse0(fixCode(c))};
-g.CHEMFIG={svg:svg,parse:parse,split:split,fix:fixCode,version:"1.19"};
+g.CHEMFIG={svg:svg,parse:parse,split:split,fix:fixCode,version:"1.20"};
 })(typeof window!=="undefined"?window:this);
 if(typeof module!=="undefined")module.exports=(typeof window!=="undefined"?window:this).CHEMFIG;
 
