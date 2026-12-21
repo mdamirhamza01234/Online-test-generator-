@@ -8865,5 +8865,22 @@ function go(n){try{if(!window.R||!R.n)return;n=Math.max(1,Math.min(R.n,+n||1));d
 d.addEventListener("toggle",function(){if(d.open)go(1)});
 document.getElementById("mfEpGo").onclick=function(){go(document.getElementById("mfEpN").value)}})();
 </script>
+<script>
+(function(){var ta=document.getElementById("secs");if(!ta||document.getElementById("secsAI"))return;
+ var b=document.createElement("button");b.type="button";b.id="secsAI";b.textContent="AI: English mein likho";
+ b.style.cssText="margin:6px 0 0;padding:6px 14px;border-radius:9px;font-size:13px;font-weight:700;background:#6d28d9;color:#fff;border:0";
+ var m=document.createElement("div");m.style.cssText="font-size:12px;color:#555;margin-top:4px";
+ ta.parentNode.insertBefore(b,ta.nextSibling);b.parentNode.insertBefore(m,b.nextSibling);
+ b.onclick=async function(){var t=ta.value.trim();if(!t){m.textContent="Pehle sections likho.";return}
+  if(!window.OM_AI||!window.OM_AI.key()){m.textContent="Pehle \u2699 Settings mein Gemini API key daalo.";return}
+  b.disabled=true;var old=b.textContent;b.textContent="AI soch raha hai ...";m.textContent="";
+  try{var out="";
+   await window.OM_AI.stream([],"Below are exam section lines in the format: Name | number of questions | topics | optional attempt number. The topics (and sometimes the name) are Hindi text that was extracted from a PDF in the old Kruti Dev / legacy Hindi font, so they look like garbage Latin letters (for example 'ljy js[kk esa xfr' = 'सरल रेखा में गति'). Decode each one to its real Hindi meaning and write it in clear English (for NEET/JEE subject topics use the standard English textbook term; keep chemical formulas, numbers and symbols). Return ONLY the same lines, in the same order, same '|' format, same numbers, no extra commentary, no markdown, no code fences. If a part is already proper English keep it as it is.\n\n"+t,function(x){out=x},null,true);
+   out=String(out).replace(/```[a-z]*/g,"").trim();
+   if(!out||out.split("\n").length<1)throw new Error("AI ne kuch nahi diya");
+   ta.value=out;ta.dispatchEvent(new Event("input",{bubbles:true}));ta.dispatchEvent(new Event("change",{bubbles:true}));m.textContent="Ho gaya - English mein badal diya."}
+  catch(e){m.textContent="AI nahi chala: "+e.message}
+  b.disabled=false;b.textContent=old}})();
+</script>
 </body>
 </html>
