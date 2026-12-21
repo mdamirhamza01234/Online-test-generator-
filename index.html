@@ -7587,27 +7587,42 @@ function omDeFoot(out){
           var nm=gSpans(out,kind)[0];if(!nm)break;
           if(nm===cur)break;el.value=el.value.replace(cur,function(){return nm});cur=nm;pv2()}}}
     return done}
-  async function takeAI(b64pre,forceAll){
+    /* AI answer arrives after the user moved to another question/language: save it into the ORIGINAL question, not the one on screen */
+  function bgApply(C,isQ,tg,isAll,raw){try{
+    var i=C.n-1,hi=C.lang==="hi",txt=aiClean(raw||"").replace(/^\s*(?:Q\.?\s*)?\d{1,3}\s*[.)]\s*/i,"");if(!txt.trim())return;
+    if(!isQ){var arr=(hi&&!R.solOne)?R.sh:R.s;arr[i]=txt;if(R.solOne&&R.sh)R.sh[i]=txt}
+    else{var A=hi?R.qh:R.q,o;
+      if(isAll){o=split(txt);for(var k=0;k<4;k++)o.o[k]=(o.o[k]||"").replace(/\s*\n+\s*/g," ")}
+      else{o=split(String(A[i]===BLANK?"":A[i]).replace(TKR,""));var tk=(String(A[i]).match(TKR)||[]).join("");
+        if(tg==="q")o.q=txt;else o.o[+tg-1]=txt.replace(/^\(?\s*[1-4A-Da-d]\s*[).]\s*/,"").replace(/\s*\n+\s*/g," ")}
+      A[i]=comp4(o.q,o.o)}
+    try{pv()}catch(e){}try{mfFill()}catch(e){}
+    say("AI ka jawab Q"+C.n+(R.qh?" ("+LN[C.lang]+")":"")+" mein save ho gaya (aap dusre question par the).")
+  }catch(e){console.warn("bgApply",e)}}
+async function takeAI(b64pre,forceAll){
     if(!aiKey()){say("AI tick ON hai par Gemini key nahi hai — ⚙ Settings mein key daalo.",true);return}
     var b64=b64pre||await imgSel();if(!b64){say("Area select karo (box drag).",true);return}
     var isQ=MF.step==="q",tg=TX.tg,t0=Date.now(),b1=$("mfTxTake"),b2=$("mfTxTake2"),tm=setInterval(function(){var l="⏱ "+((Date.now()-t0)/1000).toFixed(1)+"s";b1.textContent=l;if(b2)b2.textContent=l},100);
     say("Gemini padh raha hai (live) ...");
+    var C={n:MF.n,step:MF.step,lang:MF.lang,tg:tg},same=function(){return MF.n===C.n&&MF.step===C.step&&MF.lang===C.lang&&TX.tg===C.tg},lastT="",isAll=!!(isQ&&(tg==="all"||forceAll));
     var __ex0=window.__aiExtra||"",__bi=!!(R&&R.qh&&!(R.solOne&&!isQ)),__hi=MF.lang==="hi";
     window.__aiExtra=__ex0+(__bi?(__hi?"LANGUAGE RULE: this paper is bilingual (English + Hindi). Transcribe ONLY the HINDI (Devanagari) version, in proper Unicode Devanagari exactly as printed, and IGNORE the English text. Do NOT translate to English and do NOT add [[EN]]/[[HI]] markers. ":"LANGUAGE RULE: this paper is bilingual (English + Hindi). Transcribe ONLY the ENGLISH version and ignore the Hindi text. Do not add [[EN]]/[[HI]] markers. "):"LANGUAGE RULE: write the text in exactly the language it is printed in; never translate it and do not add [[EN]]/[[HI]] markers. ");
     var fin=function(){window.__aiExtra=__ex0;clearInterval(tm);drawTg()};
     try{
       if(isQ&&(tg==="all"||forceAll)){
         var seen=false;
-        await aiStream(b64,"This picture is ONE NEET/JEE question with its four options. Write it out in exactly this style (this is a perfect example of the style - copy the STYLE, not the content):\n\nGiven three vectors $\\vec{A}$, $\\vec{B}$, and $\\vec{R}$ such that $\\vec{R} = \\vec{A} + \\vec{B}$. $\\vec{R}$ is perpendicular to $\\vec{A}$ and $|\\vec{R}| = 6$. If $|\\vec{A}| + |\\vec{B}| = 18$; then the angle between $\\vec{A}$ and $\\vec{B}$ is:\n\n(1) $135^\\circ$\n(2) $150^\\circ$\n(3) $127^\\circ$\n(4) $143^\\circ$\n\nSo: the question first, then a blank line, then the four options each on its own line starting with (1) (2) (3) (4). Every symbol, vector, magnitude bar, power, subscript, unit and degree sign is LaTeX inside $...$, plain words stay outside the dollars. Output ONLY this text. If an option is only a diagram write just its label e.g. (3). "+aiRule(),function(t){
+        await aiStream(b64,"This picture is ONE NEET/JEE question with its four options. Write it out in exactly this style (this is a perfect example of the style - copy the STYLE, not the content):\n\nGiven three vectors $\\vec{A}$, $\\vec{B}$, and $\\vec{R}$ such that $\\vec{R} = \\vec{A} + \\vec{B}$. $\\vec{R}$ is perpendicular to $\\vec{A}$ and $|\\vec{R}| = 6$. If $|\\vec{A}| + |\\vec{B}| = 18$; then the angle between $\\vec{A}$ and $\\vec{B}$ is:\n\n(1) $135^\\circ$\n(2) $150^\\circ$\n(3) $127^\\circ$\n(4) $143^\\circ$\n\nSo: the question first, then a blank line, then the four options each on its own line starting with (1) (2) (3) (4). Every symbol, vector, magnitude bar, power, subscript, unit and degree sign is LaTeX inside $...$, plain words stay outside the dollars. Output ONLY this text. If an option is only a diagram write just its label e.g. (3). "+aiRule(),function(t){lastT=t;if(!same())return;
           var o=split(aiClean(t).replace(/^\s*(?:Q\.?\s*)?\d{1,3}\s*[.)]\s*/i,""));for(var k=1;k<=4;k++)o.o[k-1]=o.o[k-1].replace(/\s*\n+\s*/g," ");$("mfTxQ").value=o.q;for(k=1;k<=4;k++)if(o.o[k-1]||!/‹fig:/.test($("mfTxO"+k).value))$("mfTxO"+k).value=o.o[k-1];pv2()});
+        if(!same()){bgApply(C,isQ,tg,isAll,lastT);return}
         say("AI ne Question + options bhar diye ("+((Date.now()-t0)/1000).toFixed(1)+"s). Preview check karo, phir Save text dabao.")
       }else{
         var what=!isQ?"the full solution (steps and final answer) of this question":tg==="q"?"only the QUESTION statement (not the options)":"only the text of OPTION "+tg+" (without its label)";
         var el=(!isQ||tg==="q")?$("mfTxQ"):$("mfTxO"+tg);if(!el)throw new Error("target nahi mila");
-        await aiStream(b64,"This picture contains "+what+". Return ONLY that text. "+aiRule(),function(t){
+        await aiStream(b64,"This picture contains "+what+". Return ONLY that text. "+aiRule(),function(t){lastT=t;if(!same())return;
           var txt=aiClean(t).replace(/^\s*(?:Q\.?\s*)?\d{1,3}\s*[.)]\s*/i,"");
           if(isQ&&tg!=="q")txt=txt.replace(/^\(?\s*[1-4A-Da-d]\s*[).]\s*/,"").replace(/\s*\n+\s*/g," ");
           el.value=txt;pv2()});
+        if(!same()){bgApply(C,isQ,tg,false,lastT);return}
         say("AI ne "+(!isQ?"solution":tg==="q"?"question":"option "+tg)+" bhar diya ("+((Date.now()-t0)/1000).toFixed(1)+"s). Preview check karo, phir Save text dabao.")}
       if((window.__aiGraph||window.__aiAdv)&&window.CHEMFIG){try{var gv=await gVerify(b64,window.__aiAdv?"chem":"graph");say("Check poora hua"+(gv?" ("+gv+" graph MATCH)":"")+". Preview dekho.")}catch(e){}}
       MF.sel=null;mfSelDraw();pruneFigs();pv2()
