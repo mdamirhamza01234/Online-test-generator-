@@ -7386,6 +7386,7 @@ function omDeFoot(out){
     var doc=await mfDoc(src),cs=[],SC=3;
     for(var i=0;i<pcs.length;i++){var pc=pcs[i],pg=await doc.getPage(pc.p+1),v=pg.getViewport({scale:SC}),cv=document.createElement("canvas");cv.width=Math.floor(v.width);cv.height=Math.floor(v.height);
       var cx=cv.getContext("2d");cx.fillStyle="#fff";cx.fillRect(0,0,cv.width,cv.height);await pg.render({canvasContext:cx,viewport:v}).promise;
+      if(R&&R.qh&&MF.lang==="hi"&&!(R.solOne&&!stq)){var pw=v.width/SC,mx0=pc.x0,mx1=pc.x1;if(mx1<pw*0.55){pc={p:pc.p,x0:pw-mx1,x1:pw-mx0,y0:pc.y0,y1:pc.y1}}}/* bilingual: Hindi column = mirror of the English column */
       var pad=3,X=Math.max(0,Math.round((pc.x0-pad)*SC)),Y=Math.max(0,Math.round((pc.y0-pad)*SC)),W=Math.min(cv.width-X,Math.round((pc.x1-pc.x0+2*pad)*SC)),H=Math.min(cv.height-Y,Math.round((pc.y1-pc.y0+2*pad)*SC));
       if(W<20||H<10){cv.width=cv.height=0;continue}
       var o=document.createElement("canvas");o.width=W;o.height=H;var g=o.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,W,H);g.drawImage(cv,X,Y,W,H,0,0,W,H);cv.width=cv.height=0;cs.push(o)}
@@ -7591,7 +7592,9 @@ function omDeFoot(out){
     var b64=b64pre||await imgSel();if(!b64){say("Area select karo (box drag).",true);return}
     var isQ=MF.step==="q",tg=TX.tg,t0=Date.now(),b1=$("mfTxTake"),b2=$("mfTxTake2"),tm=setInterval(function(){var l="⏱ "+((Date.now()-t0)/1000).toFixed(1)+"s";b1.textContent=l;if(b2)b2.textContent=l},100);
     say("Gemini padh raha hai (live) ...");
-    var fin=function(){clearInterval(tm);drawTg()};
+    var __ex0=window.__aiExtra||"",__bi=!!(R&&R.qh&&!(R.solOne&&!isQ)),__hi=MF.lang==="hi";
+    window.__aiExtra=__ex0+(__bi?(__hi?"LANGUAGE RULE: this paper is bilingual (English + Hindi). Transcribe ONLY the HINDI (Devanagari) version, in proper Unicode Devanagari exactly as printed, and IGNORE the English text. Do NOT translate to English and do NOT add [[EN]]/[[HI]] markers. ":"LANGUAGE RULE: this paper is bilingual (English + Hindi). Transcribe ONLY the ENGLISH version and ignore the Hindi text. Do not add [[EN]]/[[HI]] markers. "):"LANGUAGE RULE: write the text in exactly the language it is printed in; never translate it and do not add [[EN]]/[[HI]] markers. ");
+    var fin=function(){window.__aiExtra=__ex0;clearInterval(tm);drawTg()};
     try{
       if(isQ&&(tg==="all"||forceAll)){
         var seen=false;
