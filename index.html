@@ -7401,7 +7401,7 @@ function omDeFoot(out){
     function put(k,v){v=aiClean(v);if(k==="Q")o.q=v;else o.o[+k-1]=v.replace(/\s*\n+\s*/g," ")}
     while((x=m.exec(t))){if(last!==null)put(last,t.slice(pos,x.index));last=x[1];pos=m.lastIndex}
     if(last!==null)put(last,t.slice(pos));else o.q=aiClean(t);return o}
-  window.OM_AI={stream:aiStream,clean:aiClean,rule:AIRULE,key:aiKey};
+  window.OM_AI={stream:aiStream,clean:aiClean,rule:AIRULE,key:aiKey,chem:CHEMNAME};
   /* "AI OCR" button next to Que / Sol: crop THIS question (or solution) from the PDF automatically and let Gemini write it */
   async function autoRegionB64(nn,stp){
     var n=nn||MF.n,stq=(stp||MF.step)==="q",key=stq?"qp":"sp",src=stq?"q":"s",pcs=(typeof PGH!=="undefined"&&PGH[key]&&PGH[key][n])||null;
@@ -8933,6 +8933,32 @@ document.getElementById("mfEpGo").onclick=function(){go(document.getElementById(
  h.appendChild(b)}}
  function run(){mk(/Upload PDFs/,"tscl");mk(/Output options/,"tscl")}
  run();setTimeout(run,800);setTimeout(run,2500)})();
+</script>
+<script>
+(function(){
+ function ins(el,code){var v=el.value,a=el.selectionStart,b=el.selectionEnd;if(typeof a!=="number"||a>v.length){a=b=v.length}
+  el.value=v.slice(0,a)+code+v.slice(b);try{el.selectionStart=el.selectionEnd=a+code.length}catch(e){}
+  el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}))}
+ async function ask(btn,el){
+  var nm=window.prompt("Molecule / compound ka naam likho (jaise Aspirin, 2-bromobutane, benzoic acid):","");if(!nm||!nm.trim())return;
+  if(!window.OM_AI||!window.OM_AI.key()){alert("Pehle Settings mein Gemini API key daalo.");return}
+  var old=btn.textContent;btn.disabled=true;btn.textContent="...";var out="";
+  try{
+   await window.OM_AI.stream([],"TASK: draw the molecule / compound named below as chemfig code for the in-browser chemfig-lite engine. Name: "+nm.trim()+"\n\nFirst work out its exact structure (atoms, rings, bonds, substituents, correct skeleton and ring size), then write the code. Return ONLY the code, a single \\chemfig{...} (use \\chemscheme{...} only if the name is a reaction). No explanation, no $ signs, no markdown, no [[NAME]] marker.\n\n"+(window.OM_AI.chem||"")+"\n"+(window.OM_AI.rule||""),function(t){out=t},null,true);
+   out=window.OM_AI.clean(String(out)).replace(/```[a-z]*/g,"").replace(/\[\[NAME:[^\]]*\]\]/g,"").trim();
+   var m=out.match(/\\chem(?:fig|scheme)\s*\{[\s\S]*\}/);if(!m)throw new Error("code nahi mila");
+   ins(el,m[0])}
+  catch(e){alert("AI nahi chala: "+e.message)}
+  btn.disabled=false;btn.textContent=old}
+ function mkBtn(){var b=document.createElement("button");b.type="button";b.className="mfNmChem";b.textContent="\u2697 Naam";b.title="Molecule ka naam likho - AI chemfig code banayega";return b}
+ function setup(){
+  for(var n=1;n<=4;n++){var el=document.getElementById("mfTxO"+n);if(!el||el.parentNode.querySelector(".mfNmChem"))continue;
+   var b=mkBtn();b.style.cssText="position:absolute;right:6px;top:40px;z-index:2;padding:4px 8px;border:0;border-radius:8px;background:#0f766e;color:#fff;font-weight:700;font-size:12px";
+   b.onclick=(function(bb,e2){return function(ev){ev.preventDefault();ask(bb,e2)}})(b,el);el.parentNode.appendChild(b)}
+  var q=document.getElementById("mfTxQ"),lab=document.getElementById("mfTxQL");
+  if(q&&lab&&!document.querySelector("#mfNmQ")){var bq=mkBtn();bq.id="mfNmQ";bq.style.cssText="margin:0 0 0 6px;padding:4px 8px;border:0;border-radius:8px;background:#0f766e;color:#fff;font-weight:700;font-size:12px";
+   bq.onclick=function(ev){ev.preventDefault();ask(bq,q)};var row=lab.closest("div");if(row)row.appendChild(bq)}}
+ setup();setInterval(setup,1500)})();
 </script>
 </body>
 </html>
