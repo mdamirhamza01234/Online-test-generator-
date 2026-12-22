@@ -7064,8 +7064,31 @@ function omDeFoot(out){
   function qNum(html){var n=MF.n||1;return '<div style="display:flex;gap:8px;align-items:flex-start"><b style="flex:none;min-width:34px;text-align:center;background:#1d4ed8;color:#fff;border-radius:8px;padding:3px 8px;font-size:15px">Q'+n+'</b><div style="flex:1;min-width:0">'+html+'</div></div>'}
   function langBtns(){var h=$("mfTxLang");if(!h)return;if(!R||!R.qh){h.innerHTML="";return}
     function b(l,t){var on=MF.lang===l;return '<button type="button" data-l="'+l+'" style="margin:0;padding:6px 14px;border-radius:9px;font-size:13px;font-weight:700;border:1px solid '+(on?'#157347':'#9fb0c8')+';background:'+(on?'#157347':'#fff')+';color:'+(on?'#fff':'#1d4ed8')+'">'+t+'</button>'}
-    h.innerHTML=b("en","English")+b("hi","\u0939\u093f\u0928\u094d\u0926\u0940")}
-  (function(){var h=$("mfTxLang");if(h)h.addEventListener("click",function(e){var b=e.target.closest("button[data-l]");if(!b)return;var l=b.getAttribute("data-l");if(MF.lang===l)return;
+    h.innerHTML=b("en","English")+b("hi","\u0939\u093f\u0928\u094d\u0926\u0940")+'<button type="button" data-act="fx" title="Dusri language ke formula (KaTeX/chemfig) yahan le aao" style="margin:0;padding:6px 10px;border-radius:9px;font-size:13px;font-weight:700;border:1px solid #6d28d9;background:#6d28d9;color:#fff">\u2194 Formula</button>'}
+  function fxList(t){var out=[],i=0,n=t.length;
+    function bal(j){var d=0;for(;j<n;j++){if(t[j]==="\\"){j++;continue}if(t[j]==="{")d++;else if(t[j]==="}"){d--;if(d===0)return j+1}}return -1}
+    while(i<n){var c=t[i],e=-1;
+      if(t.substr(i,9)==="\\chemfig{"||t.substr(i,12)==="\\chemscheme{"){var k=t.indexOf("{",i);e=bal(k)}
+      else if(c==="$"){var m=t.substr(i,2)==="$$"?2:1;var q=t.indexOf(t.substr(i,m),i+m);if(q>0)e=q+m}
+      else if(t.substr(i,2)==="\\("){var q2=t.indexOf("\\)",i+2);if(q2>0)e=q2+2}
+      else if(t.substr(i,2)==="\\["){var q3=t.indexOf("\\]",i+2);if(q3>0)e=q3+2}
+      if(e>i){out.push([i,e]);i=e}else i++}
+    return out}
+  function fxCopy(){try{window.__txCommit()}catch(x){}
+    var i=(MF.n||1)-1,hi=MF.lang==="hi",log=[];
+    var pairs=[[hi?R.q:R.qh,hi?R.qh:R.q,"Question"]];if(!R.solOne)pairs.push([hi?R.s:R.sh,hi?R.sh:R.s,"Solution"]);
+    var plan=[];for(var p=0;p<pairs.length;p++){var S=pairs[p][0],T=pairs[p][1];if(!S||!T)continue;var st=String(S[i]==null?"":S[i]),tt=String(T[i]==null?"":T[i]);if(st===BLANK)st="";if(tt===BLANK)tt="";
+      var fs=fxList(st),ft=fxList(tt);if(!fs.length)continue;plan.push({T:T,st:st,tt:tt,fs:fs,ft:ft,nm:pairs[p][2]})}
+    if(!plan.length){alert("Dusri language mein koi formula nahi mila.");return}
+    var diff=plan.filter(function(x){return x.fs.length!==x.ft.length});
+    if(diff.length&&!confirm("Formula ki ginti dono language mein alag hai ("+diff.map(function(x){return x.nm+": "+x.fs.length+" vs "+x.ft.length}).join(", ")+"). Phir bhi copy karun? (jitne mile utne badlenge, bache hue end mein jud jayenge)"))return;
+    plan.forEach(function(x){var r="",pos=0,m=Math.min(x.fs.length,x.ft.length);
+      for(var k=0;k<m;k++){r+=x.tt.slice(pos,x.ft[k][0])+x.st.slice(x.fs[k][0],x.fs[k][1]);pos=x.ft[k][1]}
+      r+=x.tt.slice(pos);
+      for(var k2=m;k2<x.fs.length;k2++)r+=(r&&!/\s$/.test(r)?"\n":"")+x.st.slice(x.fs[k2][0],x.fs[k2][1]);
+      x.T[i]=r;log.push(x.nm+": "+x.fs.length)});
+    try{mfClearParts()}catch(x){}try{mfUI()}catch(x){}try{window.__txReload&&window.__txReload()}catch(x){}langBtns();pv2()}
+  (function(){var h=$("mfTxLang");if(h)h.addEventListener("click",function(e){if(e.target.closest("button[data-act=fx]")){fxCopy();return}var b=e.target.closest("button[data-l]");if(!b)return;var l=b.getAttribute("data-l");if(MF.lang===l)return;
     try{window.__txCommit()}catch(x){}MF.lang=l;try{mfClearParts()}catch(x){}try{mfUI()}catch(x){console.warn(x)}try{window.__txReload&&window.__txReload()}catch(x){}langBtns();pv2()})})();
   var _dirty=false,_ct=0;function pv2(){try{langBtns()}catch(e){}_dirty=true;clearTimeout(_ct);_ct=setTimeout(function(){try{window.__txCommit()}catch(e){console.warn("txCommit",e)}},1200);figAct();var live,i=(MF.n||1)-1;
     try{live=rmG(compose(),TX.figs)}catch(e){live=compose().replace(/</g,"&lt;")}
