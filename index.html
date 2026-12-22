@@ -7750,6 +7750,7 @@ async function takeAI(b64pre,forceAll){
 #mfCropBar.mfcl>*:not(h3){display:none!important}
 .grp.pgcl>*:not(h3){display:none!important}
 .card.tscl>*:not(h2){display:none!important}
+.card.ocl>section.grp{display:none!important}
 .mfarr{padding:2px 8px;margin:0 0 0 auto;display:inline-flex;align-items:center;vertical-align:middle;background:#fff;border:1px solid #9fb0c8;border-radius:7px;color:#1d4ed8}
 .mfarr svg{width:16px;height:16px;transition:transform .15s}
 .mfarr.open svg{transform:rotate(180deg)}
@@ -8899,6 +8900,16 @@ document.getElementById("mfEpGo").onclick=function(){go(document.getElementById(
    ta.value=out;ta.dispatchEvent(new Event("input",{bubbles:true}));ta.dispatchEvent(new Event("change",{bubbles:true}));m.textContent="Ho gaya - English mein badal diya."}
   catch(e){m.textContent="AI nahi chala: "+e.message}
   b.disabled=false;b.textContent=old}})();
+</script>
+<script>
+(function(){function mk(re,cls){var h2s=document.querySelectorAll(".card>h2");for(var i=0;i<h2s.length;i++){var h=h2s[i];if(!re.test(h.textContent)||h.querySelector(".mfarr"))continue;var cd=h.parentNode;
+ h.style.display="flex";h.style.alignItems="center";
+ var b=document.createElement("button");b.type="button";b.className="mfarr open";b.title="Dikhao / chhupao";b.setAttribute("aria-label","Show or hide");
+ var ex=document.querySelector(".mfarr");b.innerHTML=ex?ex.innerHTML:"\u25BE";
+ b.onclick=function(c,k){return function(e){e.preventDefault();e.stopPropagation();var hid=c.classList.toggle(k);this.classList.toggle("open",!hid)}}(cd,cls);
+ h.appendChild(b)}}
+ function run(){mk(/Upload PDFs/,"tscl");mk(/Output options/,"ocl")}
+ run();setTimeout(run,800);setTimeout(run,2500)})();
 </script>
 </body>
 </html>
