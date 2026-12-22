@@ -1,0 +1,1366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Vega Lite Graph Maker Tool</title>
+<style>
+  :root {
+    --bg: #f4f6fb;
+    --card: #ffffff;
+    --surface: #eef2f7;
+    --border: #dfe5ef;
+    --text: #0f172a;
+    --muted: #526077;
+    --primary: #1d4ed8;
+    --primary-text: #ffffff;
+    --grid: #e2e8f0;
+    --axis: #0f172a;
+    --radius: 16px;
+  }
+  body.dark {
+    --bg: #0b1120;
+    --card: #131c31;
+    --surface: #1e293b;
+    --border: #2c3b55;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --primary: #2563eb;
+    --primary-text: #ffffff;
+    --grid: #233048;
+    --axis: #e2e8f0;
+  }
+  * { box-sizing: border-box; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    padding: 12px;
+  }
+  .app {
+    max-width: 960px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+  }
+  .topbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .topbar h1 {
+    font-size: 17px;
+    margin: 0;
+    font-weight: 700;
+  }
+  .pill-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  button.pill, label.pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--card);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 8px 13px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s, color 0.15s;
+    user-select: none;
+  }
+  button.pill:hover {
+    border-color: var(--primary);
+  }
+  button.pill.active {
+    background: var(--primary);
+    color: var(--primary-text);
+    border-color: var(--primary);
+  }
+  .canvas-card {
+    padding: 8px;
+    overflow: hidden;
+  }
+  #plotWrap {
+    width: 100%;
+    height: 360px;
+    border-radius: 12px;
+    overflow: hidden;
+    touch-action: none;
+    cursor: grab;
+  }
+  #plotWrap:active { cursor: grabbing; }
+  svg#plot { width: 100%; height: 100%; display: block; }
+  .eq-list { display: flex; flex-direction: column; gap: 10px; }
+  .eq-item {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .eq-top {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .eq-top input[type="color"] {
+    width: 34px;
+    height: 34px;
+    border: none;
+    border-radius: 50%;
+    padding: 0;
+    background: transparent;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .eq-top input[type="text"] {
+    flex: 1;
+    min-width: 0;
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--text);
+    border-radius: 10px;
+    padding: 9px 11px;
+    font-size: 14px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  .eq-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .eq-controls select, .eq-controls input[type="number"] {
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 5px 8px;
+    font-size: 12px;
+  }
+  .bounds-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .field.full { grid-column: 1 / -1; }
+  .field label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .field input {
+    width: 100%;
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px 12px;
+    font-size: 14px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  .presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .preset-chip {
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 8px 13px;
+    font-size: 13px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    cursor: pointer;
+  }
+  .preset-chip:hover { border-color: var(--primary); }
+  .slider-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 6px;
+    font-size: 13px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  .slider-row input[type="range"] { flex: 1; }
+  .subpanel {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+    font-size: 13px;
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; font-family: ui-monospace, monospace; }
+  th, td { border: 1px solid var(--border); padding: 6px 8px; text-align: right; }
+  textarea {
+    width: 100%;
+    min-height: 92px;
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px;
+    font-size: 12px;
+    font-family: ui-monospace, monospace;
+  }
+  .hint { font-size: 12px; color: var(--muted); }
+  .eq-err { color: #dc2626; font-size: 12px; }
+  .eq-err:empty { display: none; }
+  #htmlLegend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 12px; padding: 4px 6px; }
+  .menu summary { cursor: pointer; border: 1px solid var(--border); border-radius: 999px; padding: 8px 13px; font-size: 13px; }
+  .menu[open] { flex-basis: 100%; }
+  .menu .pill-row { margin-top: 8px; }
+  #preview { max-width: 95vw; border: 1px solid var(--border); border-radius: 12px; background: var(--card); }
+  #previewImg { display: block; max-width: 100%; max-height: 70vh; margin-bottom: 10px; background: repeating-conic-gradient(#ddd 0 25%, #fff 0 50%) 0 0 / 20px 20px; }
+  svg#plot text[data-key] { cursor: move; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="card topbar">
+    <h1>Vega Lite Graph Maker Tool</h1>
+    <div class="pill-row">
+      <button type="button" class="pill" id="btnAngle">RAD</button>
+      <button type="button" class="pill active" id="btnLegend">Legend</button>
+      <button type="button" class="pill" id="btnTheme">Light</button>
+      <button type="button" class="pill" id="btnUndo">Undo</button>
+      <button type="button" class="pill" id="btnRedo">Redo</button>
+      <button type="button" class="pill" id="btnReset">Reset view</button>
+      <details class="menu"><summary>Export</summary>
+        <div class="pill-row">
+          <button type="button" class="pill" id="btnSvg">Transparent SVG</button>
+          <button type="button" class="pill" id="btnPreview">Preview</button>
+          <button type="button" class="pill" id="btnCopySvg">Copy SVG</button>
+          <button type="button" class="pill" id="btnShare">Copy link</button>
+          <button type="button" class="pill" id="btnSaveHtml">Download HTML</button>
+        </div>
+      </details>
+    </div>
+  </div>
+
+  <div class="card canvas-card">
+    <div id="plotWrap">
+      <svg id="plot" xmlns="http://www.w3.org/2000/svg"></svg>
+    </div>
+    <div id="htmlLegend"></div>
+    <div class="hint" id="statusBar" style="padding:6px 6px 0;">Tap graph when Annotate Points is active to pin a point. Drag to pan, scroll to zoom.</div>
+  </div>
+
+  <div class="card">
+    <div class="topbar" style="margin-bottom:10px;">
+      <strong style="font-size:14px;">Equations</strong>
+      <button type="button" class="pill active" id="btnAddEq">+ Add Equation</button>
+    </div>
+    <div class="eq-list" id="eqList"></div>
+    <div class="slider-row">
+      <span>a</span>
+      <input type="range" id="pa" min="-5" max="5" step="0.1" value="1" />
+      <span id="va" style="width:36px;text-align:right;">1</span>
+      <button type="button" class="pill" id="btnAnim" style="padding:4px 10px;font-size:12px;">Play</button>
+    </div>
+    <div class="slider-row">
+      <span>b</span>
+      <input type="range" id="pb" min="-5" max="5" step="0.1" value="1" />
+      <span id="vb" style="width:36px;text-align:right;">1</span>
+    </div>
+    <div class="slider-row">
+      <span>c</span>
+      <input type="range" id="pc" min="-5" max="5" step="0.1" value="0" />
+      <span id="vc" style="width:36px;text-align:right;">0</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="pill-row">
+      <button type="button" class="pill" id="togIntegral">Definite Integral</button>
+      <button type="button" class="pill" id="togTangent">Tangent Line</button>
+      <button type="button" class="pill" id="togTable">Values Table</button>
+      <button type="button" class="pill" id="togAnnotate">Annotate Points</button>
+      <button type="button" class="pill active" id="togAsymptotes">Asymptotes</button>
+      <button type="button" class="pill" id="togCurveFit">Curve Fit</button>
+    </div>
+
+    <div class="subpanel" id="panelIntegral" style="display:none;">
+      <div class="pill-row" style="align-items:center;">
+        <label class="hint">From <input type="number" id="intA" value="0" step="0.5" style="width:74px;padding:6px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--text);" /></label>
+        <label class="hint">To <input type="number" id="intB" value="6" step="0.5" style="width:74px;padding:6px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--text);" /></label>
+        <strong id="intResult"></strong>
+      </div>
+    </div>
+
+    <div class="subpanel" id="panelTangent" style="display:none;">
+      <div class="slider-row" style="margin-top:0;">
+        <span>x₀</span>
+        <input type="range" id="tanX" min="-10" max="10" step="0.1" value="3" />
+        <span id="tanInfo" class="hint"></span>
+      </div>
+    </div>
+
+    <div class="subpanel" id="panelTable" style="display:none;">
+      <div id="tableWrap" style="max-height:170px;overflow:auto;"></div>
+    </div>
+
+    <div class="subpanel" id="panelAnnotate" style="display:none;">
+      <div class="pill-row" style="align-items:center;">
+        <span class="hint">Click/tap anywhere on the graph to add a custom labeled point.</span>
+        <input type="text" id="ptText" maxlength="40" placeholder="Point ka text (optional)" />
+        <button type="button" class="pill" id="btnClearPts">Clear Points</button>
+      </div>
+    </div>
+
+    <div class="subpanel" id="panelCurveFit" style="display:none;">
+      <div class="field">
+        <label>Data Points (one "x, y" per line for linear / quadratic fit)</label>
+        <textarea id="fitInput">0, 5
+3, 3
+6, 1
+7.5, 0</textarea>
+      </div>
+      <div class="pill-row" style="margin-top:8px;align-items:center;">
+        <button type="button" class="pill active" id="btnFitLinear">Linear Fit</button>
+        <button type="button" class="pill" id="btnFitQuad">Quadratic Fit</button>
+        <button type="button" class="pill" id="btnFitClear">Clear Fit</button>
+        <span id="fitEqLabel" class="hint"></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <strong style="font-size:14px;">Labels aur export</strong>
+    <div class="bounds-grid" style="margin-top:10px;">
+      <div class="field"><label for="gTitle">Graph ka title</label><input id="gTitle" type="text" maxlength="80" /></div>
+      <div class="field"><label for="xName">X axis ka naam</label><input id="xName" type="text" maxlength="40" /></div>
+      <div class="field"><label for="yName">Y axis ka naam</label><input id="yName" type="text" maxlength="40" /></div>
+      <div class="field"><label for="expFont">Font size (8 se 16)</label><input id="expFont" type="number" min="8" max="16" value="11" /></div>
+      <div class="field"><label for="expW">SVG width (px)</label><input id="expW" type="number" min="200" max="4000" placeholder="screen jitni" /></div>
+      <div class="field"><label for="expH">SVG height (px)</label><input id="expH" type="number" min="200" max="4000" placeholder="screen jitni" /></div>
+      </div>
+    <div class="pill-row" style="margin-top:10px;">
+      <label class="pill"><input type="checkbox" id="showGrid" checked /> Grid</label>
+      <label class="pill"><input type="checkbox" id="showAxes" checked /> Axes</label>
+      <label class="pill"><input type="checkbox" id="showKeys" checked /> Key points</label>
+      <label class="pill"><input type="checkbox" id="lockRatio" /> 1:1 scale</label>
+      <label class="pill"><input type="checkbox" id="bw" /> Black and white</label>
+      <label class="pill"><input type="checkbox" id="piAxis" /> π axis</label>
+      <select id="expSize" class="pill" aria-label="Ready-made size">
+        <option value="">Screen size</option><option value="1000x700">Question paper</option><option value="1280x720">Slide 16:9</option><option value="800x800">Square</option><option value="1123x794">A4 landscape</option>
+      </select>
+    </div>
+    <div class="pill-row" style="margin-top:10px;">
+      <select id="shapeType" class="pill" aria-label="Geometry tool">
+        <option value="">Geometry: off</option><option value="segment">Line segment</option><option value="arrow">Arrow</option><option value="angle">Angle (3 taps)</option><option value="polygon">Shaded polygon</option>
+      </select>
+      <button type="button" class="pill" id="btnPoly">Finish polygon</button>
+      <button type="button" class="pill" id="btnClearShapes">Clear shapes</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="bounds-grid">
+      <div class="field">
+        <label for="xmin">X Min</label>
+        <input type="number" id="xmin" value="-17.79" step="0.5" />
+      </div>
+      <div class="field">
+        <label for="xmax">X Max</label>
+        <input type="number" id="xmax" value="19.6" step="0.5" />
+      </div>
+      <div class="field">
+        <label for="ymin">Y Min</label>
+        <input type="number" id="ymin" value="-11.37" step="0.5" />
+      </div>
+      <div class="field">
+        <label for="ymax">Y Max</label>
+        <input type="number" id="ymax" value="11.02" step="0.5" />
+      </div>
+      <div class="field full">
+        <label for="gridStep">Grid Step</label>
+        <input type="text" id="gridStep" value="auto" placeholder="auto or number (e.g. 1, 2, 5)" />
+      </div>
+    </div>
+
+    <div class="presets">
+      <button type="button" class="preset-chip" data-preset="line">Line: 2x + 3y = 15</button>
+      <button type="button" class="preset-chip" data-preset="parabola">Parabola: y = x² - 4</button>
+      <button type="button" class="preset-chip" data-preset="circle">Circle: x² + y² = 25</button>
+      <button type="button" class="preset-chip" data-preset="rational">Rational: y = 1/(x - 2)</button>
+      <button type="button" class="preset-chip" data-preset="trig">Trig: y = tan(x)</button>
+      <button type="button" class="preset-chip" data-preset="wave">Wave: y = a·sin(b·x) + c</button>
+      <button type="button" class="preset-chip" data-preset="polar">Polar Rose: r = 4cos(3θ)</button>
+      <button type="button" class="preset-chip" data-preset="parametric">Parametric: (4cos(t), 3sin(t))</button>
+      <button type="button" class="preset-chip" data-preset="system">System: Parabola &amp; Line</button>
+    </div>
+  </div>
+</div>
+
+<dialog id="preview"><img id="previewImg" alt="SVG preview" /><form method="dialog"><button class="pill">Close</button></form></dialog>
+<script>
+const PRISTINE = document.documentElement.outerHTML + "</body></html>";
+const SVG_NS = "http://www.w3.org/2000/svg";
+const $ = (id) => document.getElementById(id);
+
+const state = {
+  angle: "RAD",
+  showLegend: true,
+  integral: false,
+  tangent: false,
+  table: false,
+  annotate: false,
+  asymptotes: true,
+  curveFitPanel: false,
+  fitModel: null,
+  fitPoints: [],
+  annotations: [],
+  equations: [
+    { expr: "2x + 3y = 15", color: "#1d4ed8", width: 2.6, style: "solid", mode: "cartesian" }
+  ]
+};
+
+function svgEl(tag, attrs = {}, parent = null) {
+  const n = document.createElementNS(SVG_NS, tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v !== "" && v !== null && v !== undefined) n.setAttribute(k, v);
+  }
+  if (parent) parent.appendChild(n);
+  return n;
+}
+
+const FUNS = { sin: Math.sin, cos: Math.cos, tan: Math.tan, asin: Math.asin, acos: Math.acos, atan: Math.atan, sqrt: Math.sqrt, abs: Math.abs, ln: Math.log, log: Math.log10, log10: Math.log10, exp: Math.exp };
+const TOKEN = /log10|asin|acos|atan|sqrt|sin|cos|tan|abs|exp|log|ln|pi|\d+\.?\d*|\.\d+|[xytabce+\-*\/^()]|\S/g;
+function tokens(raw) {
+  return raw.replace(/²/g, "^2").replace(/³/g, "^3").replace(/[·×]/g, "*").replace(/−/g, "-").replace(/θ/g, "t").replace(/π/g, "pi").replace(/\*\*/g, "^").match(TOKEN) || [];
+}
+// Safe parser: no eval or new Function
+function buildFn(raw) {
+  const q = tokens(raw);
+  let i = 0;
+  const bad = () => { throw 0; };
+  const eat = (c) => q[i] === c ? (i++, true) : false;
+  const sum = () => {
+    let l = term();
+    while (q[i] === "+" || q[i] === "-") {
+      const op = q[i++], L = l, R = term();
+      l = op === "+" ? (v) => L(v) + R(v) : (v) => L(v) - R(v);
+    }
+    return l;
+  };
+  const term = () => {
+    let l = unary();
+    while (i < q.length && !["+", "-", ")"].includes(q[i])) {
+      const div = q[i] === "/";
+      if (div || q[i] === "*") i++;
+      const L = l, R = unary();
+      l = div ? (v) => L(v) / R(v) : (v) => L(v) * R(v);
+    }
+    return l;
+  };
+  const unary = () => {
+    if (eat("-")) { const u = unary(); return (v) => -u(v); }
+    if (eat("+")) return unary();
+    const base = atom();
+    if (!eat("^")) return base;
+    const ex = unary();
+    return (v) => Math.pow(base(v), ex(v));
+  };
+  const group = () => { const g = sum(); if (!eat(")")) bad(); return g; };
+  const atom = () => {
+    const t = q[i++];
+    if (t === undefined) bad();
+    if (t === "(") return group();
+    if (Object.hasOwn(FUNS, t)) {
+      if (!eat("(")) bad();
+      const g = group(), f = FUNS[t];
+      if (["sin", "cos", "tan"].includes(t)) return (v) => f(g(v) * v.k);
+      if (t[0] === "a" && t !== "abs") return (v) => f(g(v)) / v.k;
+      return (v) => f(g(v));
+    }
+    if (t === "pi") return () => Math.PI;
+    if (t === "e") return () => Math.E;
+    if (/^[xytabc]$/.test(t)) return (v) => v[t];
+    const n = Number(t);
+    if (!Number.isFinite(n)) bad();
+    return () => n;
+  };
+  try {
+    const root = sum();
+    if (i !== q.length) bad();
+    return (x, y, t, a, b, c, k) => root({ x, y, t, a, b, c, k });
+  } catch { return null; }
+}
+
+function params() {
+  return {
+    a: parseFloat($("pa").value),
+    b: parseFloat($("pb").value),
+    c: parseFloat($("pc").value),
+    k: state.angle === "DEG" ? Math.PI / 180 : 1
+  };
+}
+
+function parseEntry(item) {
+  const raw = item.expr.trim();
+  if (!raw) return null;
+
+  if (item.mode === "parametric" || (raw.startsWith("(") && raw.endsWith(")") && raw.includes(","))) {
+    const inner = raw.replace(/^\(/, "").replace(/\)$/, "");
+    const parts = inner.split(",");
+    if (parts.length === 2) {
+      const fx = buildFn(parts[0]);
+      const fy = buildFn(parts[1]);
+      if (fx && fy) return { kind: "parametric", fx, fy };
+    }
+    return null;
+  }
+
+  if (item.mode === "polar" || /^r\s*=/i.test(raw)) {
+    const rhs = raw.replace(/^r\s*=\s*/i, "");
+    const fr = buildFn(rhs);
+    return fr ? { kind: "polar", fr } : null;
+  }
+
+  const ineq = raw.match(/^(.*?)(<=|>=|<|>)(.*)$/);
+  if (ineq) {
+    const lhs = buildFn(ineq[1]);
+    const rhs = buildFn(ineq[3]);
+    if (!lhs || !rhs) return null;
+    return {
+      kind: "ineq",
+      op: ineq[2],
+      f: (x, y, p) => lhs(x, y, 0, p.a, p.b, p.c, p.k) - rhs(x, y, 0, p.a, p.b, p.c, p.k)
+    };
+  }
+
+  const parts = raw.split("=");
+  if (parts.length === 2) {
+    const L = parts[0].trim();
+    const R = parts[1].trim();
+    if (/^y$/i.test(L)) {
+      const fy = buildFn(R);
+      return fy ? { kind: "explicit", yFn: (x, p) => fy(x, 0, 0, p.a, p.b, p.c, p.k) } : null;
+    }
+    const lhs = buildFn(L);
+    const rhs = buildFn(R);
+    if (!lhs || !rhs) return null;
+    return {
+      kind: "implicit",
+      f: (x, y, p) => lhs(x, y, 0, p.a, p.b, p.c, p.k) - rhs(x, y, 0, p.a, p.b, p.c, p.k)
+    };
+  }
+
+  const fy = buildFn(raw);
+  return fy ? { kind: "explicit", yFn: (x, p) => fy(x, 0, 0, p.a, p.b, p.c, p.k) } : null;
+}
+
+function niceAutoStep(span) {
+  const rough = span / 8;
+  const pow = Math.pow(10, Math.floor(Math.log10(rough)));
+  const norm = rough / pow;
+  if (norm < 1.5) return 1 * pow;
+  if (norm < 3.5) return 2 * pow;
+  if (norm < 7.5) return 5 * pow;
+  return 10 * pow;
+}
+
+function dashFor(style) {
+  if (style === "dashed") return "8 5";
+  if (style === "dotted") return "2 5";
+  return "";
+}
+
+function renderEqList() {
+  const list = $("eqList");
+  list.innerHTML = "";
+  state.equations.forEach((item, idx) => {
+    const row = document.createElement("div");
+    row.className = "eq-item";
+    row.innerHTML = `
+      <div class="eq-top">
+        <input type="color" value="${item.color}" title="Color wheel picker" />
+        <input type="text" placeholder="Enter equation..." />
+        <button type="button" class="pill" style="padding:6px 10px;" title="Remove">×</button>
+      </div>
+      <div class="eq-controls">
+        <select>
+          <option value="cartesian" ${item.mode === "cartesian" ? "selected" : ""}>Cartesian</option>
+          <option value="polar" ${item.mode === "polar" ? "selected" : ""}>Polar</option>
+          <option value="parametric" ${item.mode === "parametric" ? "selected" : ""}>Parametric</option>
+        </select>
+        <select>
+          <option value="solid" ${item.style === "solid" ? "selected" : ""}>Solid</option>
+          <option value="dashed" ${item.style === "dashed" ? "selected" : ""}>Dashed</option>
+          <option value="dotted" ${item.style === "dotted" ? "selected" : ""}>Dotted</option>
+        </select>
+        <label>Width <input type="number" min="0.5" max="10" step="0.5" value="${item.width}" style="width:56px;" /></label>
+      </div>
+      <div class="eq-err" role="alert"></div>
+    `;
+    row.querySelector('input[type="text"]').value = item.expr;
+    const colorIn = row.querySelector('input[type="color"]');
+    const textIn = row.querySelector('input[type="text"]');
+    const delBtn = row.querySelector("button");
+    const [modeSel, styleSel] = row.querySelectorAll("select");
+    const widthIn = row.querySelector('input[type="number"]');
+    colorIn.oninput = () => { item.color = colorIn.value; draw(); };
+    textIn.oninput = () => { item.expr = textIn.value; draw(); };
+    delBtn.onclick = () => { state.equations.splice(idx, 1); renderEqList(); draw(); };
+    modeSel.onchange = () => { item.mode = modeSel.value; draw(); };
+    styleSel.onchange = () => { item.style = styleSel.value; draw(); };
+    widthIn.oninput = () => { item.width = parseFloat(widthIn.value) || 2; draw(); };
+    list.appendChild(row);
+  });
+}
+
+function implicitY(fn, ymin, ymax) {
+  return (x, pr) => {
+    const N = 40;
+    const lo0 = ymin - 2;
+    const span = (ymax - ymin) + 4;
+    let py = lo0, pv = fn(x, py, pr);
+    for (let i = 1; i <= N; i++) {
+      const cy = lo0 + (i / N) * span;
+      const cv = fn(x, cy, pr);
+      if (Number.isFinite(pv) && Number.isFinite(cv) && pv * cv <= 0) {
+        let lo = py, hi = cy, flo = pv;
+        for (let k = 0; k < 22; k++) {
+          const mid = 0.5 * (lo + hi);
+          const fm = fn(x, mid, pr);
+          if (flo * fm <= 0) hi = mid; else { lo = mid; flo = fm; }
+        }
+        return 0.5 * (lo + hi);
+      }
+      py = cy;
+      pv = cv;
+    }
+    return NaN;
+  };
+}
+
+function draw() {
+  const svg = $("plot");
+  const size = (id, d) => state.exporting && $(id).value ? Math.min(Math.max(Number($(id).value), 200), 4000) : d;
+  const W = size("expW", svg.clientWidth || 760);
+  const H = size("expH", svg.clientHeight || 360);
+  const font = Math.min(Math.max(Number($("expFont").value) || 11, 8), 16);
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.innerHTML = "";
+  const used = new Set(state.equations.flatMap((q) => tokens(q.expr)));
+  ["a", "b", "c"].forEach((n) => { $("p" + n).parentElement.style.display = used.has(n) ? "flex" : "none"; });
+  state.equations.forEach((q, i) => {
+    const el = $("eqList").children[i];
+    if (el) el.querySelector(".eq-err").textContent = q.expr.trim() && !parseEntry(q) ? "Ye equation samajh nahi aayi. Brackets aur spelling check karein, jaise y = sqrt(x)" : "";
+  });
+
+  const xmin = parseFloat($("xmin").value);
+  const xmax = parseFloat($("xmax").value);
+  let ymin = parseFloat($("ymin").value);
+  let ymax = parseFloat($("ymax").value);
+  if ($("lockRatio").checked) {
+    const mid = (ymin + ymax) / 2, half = ((xmax - xmin) * H) / W / 2;
+    ymin = mid - half; ymax = mid + half;
+    $("ymin").value = +ymin.toFixed(4); $("ymax").value = +ymax.toFixed(4);
+  }
+  if (!(xmax > xmin && ymax > ymin)) { $("statusBar").textContent = "Max value Min se badi honi chahiye."; return; }
+
+  const rawStep = $("gridStep").value.trim().toLowerCase();
+  const parsedStep = parseFloat(rawStep);
+  const usePi = $("piAxis").checked && state.angle === "RAD";
+  const stepX = usePi ? (Math.PI / 2) * Math.max(1, Math.round(niceAutoStep(xmax - xmin) / (Math.PI / 2))) : (rawStep === "auto" || !Number.isFinite(parsedStep) || parsedStep <= 0) ? niceAutoStep(xmax - xmin) : parsedStep;
+  const stepY = (rawStep === "auto" || !Number.isFinite(parsedStep) || parsedStep <= 0) ? niceAutoStep(ymax - ymin) : parsedStep;
+
+  const safe = (st, span) => Math.max(st, span / 200);
+  const sx = (x) => ((x - xmin) / (xmax - xmin)) * W;
+  const sy = (y) => H - ((y - ymin) / (ymax - ymin)) * H;
+  const cs = getComputedStyle(document.body);
+  const gridCol = $("showGrid").checked ? cs.getPropertyValue("--grid").trim() : "none";
+  const axisCol = $("showAxes").checked ? cs.getPropertyValue("--axis").trim() : "none";
+  const textCol = cs.getPropertyValue("--text").trim();
+  const p = params();
+
+  for (let gx = Math.ceil(xmin / stepX) * stepX; gx <= xmax + 1e-9; gx += safe(stepX, xmax - xmin)) {
+    svgEl("line", { x1: sx(gx), y1: 0, x2: sx(gx), y2: H, stroke: gridCol, "stroke-width": 1 }, svg);
+  }
+  for (let gy = Math.ceil(ymin / stepY) * stepY; gy <= ymax + 1e-9; gy += safe(stepY, ymax - ymin)) {
+    svgEl("line", { x1: 0, y1: sy(gy), x2: W, y2: sy(gy), stroke: gridCol, "stroke-width": 1 }, svg);
+  }
+
+  const group = (name) => {
+    const g = svgEl("g", { id: name });
+    g.append(...[...svg.children].filter((n) => n.tagName !== "g" && n.tagName !== "clipPath"));
+    svg.appendChild(g);
+    return g;
+  };
+  group("grid");
+  const axX = Math.min(Math.max(sx(0), 0), W);
+  const axY = Math.min(Math.max(sy(0), 0), H);
+  svgEl("line", { x1: 0, y1: axY, x2: W, y2: axY, stroke: axisCol, "stroke-width": 1.6 }, svg);
+  svgEl("line", { x1: axX, y1: 0, x2: axX, y2: H, stroke: axisCol, "stroke-width": 1.6 }, svg);
+
+  for (let gx = Math.ceil(xmin / stepX) * stepX; gx <= xmax + 1e-9; gx += safe(stepX, xmax - xmin)) {
+    if (Math.abs(gx) < 1e-9 || !$("showAxes").checked) continue;
+    const t = svgEl("text", { x: sx(gx), y: Math.min(axY + 14, H - 4), fill: textCol, "font-size": 10, "text-anchor": "middle" }, svg);
+    t.textContent = usePi ? piText(Math.round(gx / (Math.PI / 2))) : Number(gx.toFixed(2));
+  }
+  for (let gy = Math.ceil(ymin / stepY) * stepY; gy <= ymax + 1e-9; gy += safe(stepY, ymax - ymin)) {
+    if (Math.abs(gy) < 1e-9 || !$("showAxes").checked) continue;
+    const t = svgEl("text", { x: Math.max(axX - 6, 26), y: sy(gy) + 3, fill: textCol, "font-size": 10, "text-anchor": "end" }, svg);
+    t.textContent = Number(gy.toFixed(2));
+  }
+
+  group("axes");
+  const yFns = [];
+
+  state.equations.forEach((item, qi) => {
+    const parsed = parseEntry(item);
+    if (!parsed) return;
+    const dash = $("bw").checked ? BW_DASH[qi % 4] : dashFor(item.style);
+
+    if (parsed.kind === "explicit") {
+      yFns.push(parsed.yFn);
+      let d = "", pen = false, prevX = null, prevY = null;
+      const N = 600;
+      for (let i = 0; i <= N; i++) {
+        const x = xmin + (i / N) * (xmax - xmin);
+        const y = parsed.yFn(x, p);
+        const jump = prevY !== null && Math.abs(y - prevY) > (ymax - ymin) * 1.4 && (y * prevY < 0);
+        if (state.asymptotes && jump && prevX !== null) {
+          const ax = 0.5 * (prevX + x);
+          svgEl("line", { x1: sx(ax), y1: 0, x2: sx(ax), y2: H, stroke: item.color, "stroke-width": 1.2, "stroke-dasharray": "5 5", opacity: 0.65 }, svg);
+        }
+        if (!Number.isFinite(y) || Math.abs(y) > (ymax - ymin) * 18 || jump) {
+          pen = false;
+          prevX = x;
+          prevY = y;
+          continue;
+        }
+        d += `${pen ? "L" : "M"}${sx(x).toFixed(2)},${sy(y).toFixed(2)} `;
+        pen = true;
+        prevX = x;
+        prevY = y;
+      }
+      if (d) svgEl("path", { d, fill: "none", stroke: item.color, "stroke-width": item.width, "stroke-dasharray": dash }, svg);
+    } else if (parsed.kind === "polar") {
+      let d = "", pen = false;
+      const maxT = state.angle === "DEG" ? 360 : Math.PI * 2;
+      for (let i = 0; i <= 720; i++) {
+        const t = (i / 720) * maxT;
+        const r = parsed.fr(0, 0, t, p.a, p.b, p.c, p.k);
+        if (!Number.isFinite(r)) { pen = false; continue; }
+        const rad = t * p.k;
+        d += `${pen ? "L" : "M"}${sx(r * Math.cos(rad)).toFixed(2)},${sy(r * Math.sin(rad)).toFixed(2)} `;
+        pen = true;
+      }
+      if (d) svgEl("path", { d, fill: "none", stroke: item.color, "stroke-width": item.width, "stroke-dasharray": dash }, svg);
+    } else if (parsed.kind === "parametric") {
+      let d = "", pen = false;
+      const maxT = state.angle === "DEG" ? 360 : Math.PI * 2;
+      for (let i = 0; i <= 600; i++) {
+        const t = (i / 600) * maxT;
+        const x = parsed.fx(0, 0, t, p.a, p.b, p.c, p.k);
+        const y = parsed.fy(0, 0, t, p.a, p.b, p.c, p.k);
+        if (!Number.isFinite(x) || !Number.isFinite(y)) { pen = false; continue; }
+        d += `${pen ? "L" : "M"}${sx(x).toFixed(2)},${sy(y).toFixed(2)} `;
+        pen = true;
+      }
+      if (d) svgEl("path", { d, fill: "none", stroke: item.color, "stroke-width": item.width, "stroke-dasharray": dash }, svg);
+    } else if (parsed.kind === "implicit" || parsed.kind === "ineq") {
+      const nx = 140, ny = 96;
+      const dx = (xmax - xmin) / nx, dy = (ymax - ymin) / ny;
+      if (parsed.kind === "ineq") {
+        const cw = W / nx + 0.6, ch = H / ny + 0.6;
+        for (let ix = 0; ix < nx; ix++) {
+          for (let iy = 0; iy < ny; iy++) {
+            const x = xmin + (ix + 0.5) * dx, y = ymin + (iy + 0.5) * dy;
+            const v = parsed.f(x, y, p);
+            const ok = (parsed.op === "<=" && v <= 0) || (parsed.op === "<" && v < 0) || (parsed.op === ">=" && v >= 0) || (parsed.op === ">" && v > 0);
+            if (ok) svgEl("rect", { x: sx(xmin + ix * dx), y: sy(ymin + (iy + 1) * dy), width: cw, height: ch, fill: item.color, opacity: 0.16 }, svg);
+          }
+        }
+      }
+      let d = "";
+      const lerp = (va, vb) => Math.abs(vb - va) < 1e-12 ? 0.5 : -va / (vb - va);
+      for (let ix = 0; ix < nx; ix++) {
+        for (let iy = 0; iy < ny; iy++) {
+          const x0 = xmin + ix * dx, y0 = ymin + iy * dy;
+          const v00 = parsed.f(x0, y0, p);
+          const v10 = parsed.f(x0 + dx, y0, p);
+          const v01 = parsed.f(x0, y0 + dy, p);
+          const v11 = parsed.f(x0 + dx, y0 + dy, p);
+          const pts = [];
+          if ((v00 <= 0) !== (v10 <= 0)) pts.push([x0 + dx * lerp(v00, v10), y0]);
+          if ((v10 <= 0) !== (v11 <= 0)) pts.push([x0 + dx, y0 + dy * lerp(v10, v11)]);
+          if ((v01 <= 0) !== (v11 <= 0)) pts.push([x0 + dx * lerp(v01, v11), y0 + dy]);
+          if ((v00 <= 0) !== (v01 <= 0)) pts.push([x0, y0 + dy * lerp(v00, v01)]);
+          if (pts.length >= 2) {
+            d += `M${sx(pts[0][0]).toFixed(1)},${sy(pts[0][1]).toFixed(1)}L${sx(pts[1][0]).toFixed(1)},${sy(pts[1][1]).toFixed(1)} `;
+          }
+        }
+      }
+      if (d) svgEl("path", { d, fill: "none", stroke: item.color, "stroke-width": item.width, "stroke-dasharray": dash }, svg);
+      yFns.push(implicitY(parsed.f, ymin, ymax));
+    }
+  });
+
+  if (state.fitPoints.length) {
+    state.fitPoints.forEach(([px, py]) => {
+      svgEl("circle", { cx: sx(px), cy: sy(py), r: 4.5, fill: "#ea580c" }, svg);
+    });
+  }
+  if (state.fitModel) {
+    let d = "", pen = false;
+    for (let i = 0; i <= 300; i++) {
+      const x = xmin + (i / 300) * (xmax - xmin);
+      const y = state.fitModel(x);
+      d += `${pen ? "L" : "M"}${sx(x).toFixed(2)},${sy(y).toFixed(2)} `;
+      pen = true;
+    }
+    svgEl("path", { d, fill: "none", stroke: "#ea580c", "stroke-width": 2.2, "stroke-dasharray": "6 4" }, svg);
+  }
+
+  const firstFn = yFns[0] || null;
+  if (firstFn && state.integral) {
+    const ia = parseFloat($("intA").value);
+    const ib = parseFloat($("intB").value);
+    const N = 120, h = (ib - ia) / N;
+    let sum = 0;
+    let d = `M${sx(ia).toFixed(2)},${sy(0).toFixed(2)} `;
+    for (let i = 0; i <= N; i++) {
+      const x = ia + i * h, y = firstFn(x, p);
+      if (Number.isFinite(y)) {
+        sum += (i === 0 || i === N ? 0.5 : 1) * y;
+        d += `L${sx(x).toFixed(2)},${sy(y).toFixed(2)} `;
+      }
+    }
+    d += `L${sx(ib).toFixed(2)},${sy(0).toFixed(2)} Z`;
+    svgEl("path", { d, fill: "#10b981", opacity: 0.24 }, svg);
+    $("intResult").textContent = `Area ≈ ${(sum * h).toFixed(3)}`;
+  }
+
+  if (firstFn && state.tangent) {
+    const x0 = parseFloat($("tanX").value);
+    const eps = 1e-4;
+    const y0 = firstFn(x0, p);
+    const m = (firstFn(x0 + eps, p) - firstFn(x0 - eps, p)) / (2 * eps);
+    if (Number.isFinite(y0) && Number.isFinite(m)) {
+      const yL = y0 + m * (xmin - x0);
+      const yR = y0 + m * (xmax - x0);
+      svgEl("line", { x1: sx(xmin), y1: sy(yL), x2: sx(xmax), y2: sy(yR), stroke: "#d97706", "stroke-width": 2, "stroke-dasharray": "7 4" }, svg);
+      svgEl("circle", { cx: sx(x0), cy: sy(y0), r: 4.5, fill: "#d97706" }, svg);
+      $("tanInfo").textContent = `x₀=${x0.toFixed(1)}, slope=${m.toFixed(2)}`;
+    }
+  }
+
+  if (yFns.length >= 2) {
+    const f1 = yFns[0], f2 = yFns[1];
+    let px = xmin, pd = f1(px, p) - f2(px, p);
+    for (let i = 1; i <= 260; i++) {
+      const cx = xmin + (i / 260) * (xmax - xmin);
+      const cd = f1(cx, p) - f2(cx, p);
+      if (Number.isFinite(pd) && Number.isFinite(cd) && pd * cd <= 0) {
+        let lo = px, hi = cx, flo = pd;
+        for (let k = 0; k < 22; k++) {
+          const mid = 0.5 * (lo + hi);
+          const fm = f1(mid, p) - f2(mid, p);
+          if (flo * fm <= 0) hi = mid; else { lo = mid; flo = fm; }
+        }
+        const ix = 0.5 * (lo + hi), iy = f1(ix, p);
+        if (Number.isFinite(iy)) {
+          svgEl("circle", { cx: sx(ix), cy: sy(iy), r: 5, fill: "#7c3aed" }, svg);
+          const lb = svgEl("text", { x: sx(ix) + 8, y: sy(iy) - 6, fill: "#7c3aed", "font-size": 11 }, svg);
+          lb.textContent = `(${Number(ix.toFixed(2))}, ${Number(iy.toFixed(2))})`;
+        }
+      }
+      px = cx;
+      pd = cd;
+    }
+  }
+
+  if (firstFn) {
+    const y0 = firstFn(0, p);
+    if (Number.isFinite(y0) && y0 >= ymin && y0 <= ymax) {
+      svgEl("circle", { cx: sx(0), cy: sy(y0), r: 4.5, fill: "#dc2626" }, svg);
+      const lb = svgEl("text", { x: sx(0) + 8, y: sy(y0) - 6, fill: "#dc2626", "font-size": 11 }, svg);
+      lb.textContent = `(0, ${Number(y0.toFixed(2))})`;
+    }
+    if (state.table) {
+      let html = "<table><thead><tr><th>x</th><th>y</th></tr></thead><tbody>";
+      const s = stepX || 1;
+      for (let tx = Math.ceil(xmin / s) * s; tx <= xmax + 1e-9; tx += s) {
+        const ty = firstFn(tx, p);
+        html += `<tr><td>${Number(tx.toFixed(2))}</td><td>${Number.isFinite(ty) ? ty.toFixed(3) : "-"}</td></tr>`;
+      }
+      $("tableWrap").innerHTML = html + "</tbody></table>";
+    }
+  }
+
+  state.annotations.forEach(([ax, ay, note]) => {
+    svgEl("circle", { cx: sx(ax), cy: sy(ay), r: 4.5, fill: "#0d9488" }, svg);
+    const lb = svgEl("text", { "data-key": "n" + sx(ax).toFixed(0), x: sx(ax) + 7, y: sy(ay) - 6, fill: "#0d9488", "font-size": 11 }, svg);
+    lb.textContent = note || `(${Number(ax.toFixed(2))}, ${Number(ay.toFixed(2))})`;
+  });
+
+  drawShapes(svg, sx, sy, textCol);
+  const clip = svgEl("clipPath", { id: "area" }, svg);
+  svgEl("rect", { width: W, height: H }, clip);
+  const curves = group("curves");
+  curves.setAttribute("clip-path", "url(#area)");
+  const narrow = W < 520 && !state.exporting;
+  $("htmlLegend").replaceChildren(...(state.showLegend && narrow ? state.equations : []).map((q) => {
+    const el = document.createElement("span");
+    el.textContent = "● " + q.expr;
+    el.style.color = q.color;
+    return el;
+  }));
+  if (state.showLegend && !narrow && state.equations.length) {
+    const lx = W - 188, ly = 12;
+    svgEl("rect", { x: lx, y: ly, width: 176, height: 14 + state.equations.length * 18, rx: 8, fill: "none", stroke: gridCol }, svg);
+    state.equations.forEach((eq, i) => {
+      const yy = ly + 15 + i * 18;
+      svgEl("line", { x1: lx + 8, y1: yy - 3, x2: lx + 28, y2: yy - 3, stroke: eq.color, "stroke-width": eq.width, "stroke-dasharray": $("bw").checked ? BW_DASH[i % 4] : dashFor(eq.style) }, svg);
+      const tx = svgEl("text", { x: lx + 34, y: yy, fill: textCol, "font-size": 11 }, svg);
+      tx.textContent = pretty(eq.expr).slice(0, 22);
+      tx.setAttribute("font-family", MATH);
+    });
+  }
+  if ($("showKeys").checked) state.equations.forEach((q, qi) => {
+    const e = parseEntry(q);
+    if (!e || e.kind !== "explicit") return;
+    keyPoints((x) => e.yFn(x, p), xmin, xmax).filter((k) => k.y >= ymin && k.y <= ymax).slice(0, 30).forEach((k, j) => {
+      svgEl("circle", { cx: sx(k.x), cy: sy(k.y), r: 4, fill: q.color }, svg);
+      svgEl("text", { x: sx(k.x) + 6, y: sy(k.y) + (k.type === "min" ? 14 : -7), fill: textCol, "data-key": `k${qi}-${j}` }, curves).textContent = `${k.type} (${+k.x.toFixed(2)}, ${+k.y.toFixed(2)})`;
+    });
+  });
+  svg.querySelectorAll("text").forEach((t) => t.setAttribute("font-size", font));
+  const label = (id, attrs) => { if ($(id).value) svgEl("text", { fill: textCol, "text-anchor": "middle", "font-size": font + (id === "gTitle" ? 5 : 2), "font-weight": 600, "font-family": MATH, "data-key": id, ...attrs }, svg).textContent = pretty($(id).value); };
+  label("gTitle", { x: W / 2, y: font + 10 });
+  label("xName", { x: W / 2, y: H - 8 });
+  label("yName", { x: 0, y: 0, transform: `translate(${font + 6},${H / 2}) rotate(-90)` });
+  group("labels");
+  svg.querySelectorAll("text[data-key]").forEach((t) => {
+    const o = state.offsets[t.dataset.key];
+    if (o) t.setAttribute("transform", `translate(${o[0]},${o[1]}) ${t.getAttribute("transform") || ""}`);
+  });
+  if ($("bw").checked) svg.querySelectorAll("#curves *, #labels *").forEach((n) => ["stroke", "fill"].forEach((a) => {
+    if (n.hasAttribute(a) && n.getAttribute(a) !== "none") n.setAttribute(a, textCol);
+  }));
+  if (!state.exporting) scheduleSave();
+}
+
+function keyPoints(f, a, b) {
+  const out = [], N = 600, h = (b - a) / N;
+  const solve = (g, l, r) => {
+    let gl = g(l);
+    for (let i = 0; i < 40; i++) {
+      const m = (l + r) / 2, gm = g(m);
+      if (gl * gm <= 0) r = m; else { l = m; gl = gm; }
+    }
+    return (l + r) / 2;
+  };
+  const d = (x) => f(x + 1e-6) - f(x - 1e-6);
+  const add = (type, x) => {
+    const y = f(x);
+    if (Number.isFinite(y) && Math.abs(f(x + 1e-6) - y) < 1e-3 && !out.some((k) => k.type === type && Math.abs(k.x - x) < h)) out.push({ type, x: Math.abs(x) < 1e-7 ? 0 : x, y: Math.abs(y) < 1e-7 ? 0 : y });
+  };
+  for (let i = 0; i < N; i++) {
+    const l = a + (i + 0.0137) * h, r = l + h;
+    if (f(l) * f(r) < 0) { const x = solve(f, l, r); if (Math.abs(f(x)) < 1e-6) add("root", x); }
+    if (d(l) * d(r) < 0) {
+      const x = solve(d, l, r);
+      add(d(l) > 0 ? "max" : "min", x);
+      if (Math.abs(f(x)) < 1e-7) add("root", x);
+    }
+  }
+  return out;
+}
+
+const BW_DASH = ["", "8 5", "2 4", "10 4 2 4"], MATH = "'Cambria Math', 'STIX Two Math', serif";
+const NEED = { segment: 2, arrow: 2, angle: 3 };
+let pending = [];
+state.shapes = [];
+state.offsets = {};
+function pretty(t) {
+  return t.replace(/\^2|\*\*2/g, "²").replace(/\^3/g, "³").replace(/sqrt/g, "√").replace(/\bpi\b/g, "π").replace(/theta/g, "θ").replace(/\*/g, "·");
+}
+function piText(n) { // n is a count of π/2
+  if (n % 2 === 0) { const m = n / 2; return (m === 1 ? "" : m === -1 ? "-" : m) + "π"; }
+  return (n === 1 ? "" : n === -1 ? "-" : n) + "π/2";
+}
+function drawShapes(svg, sx, sy, col) {
+  [...state.shapes, { type: "pending", pts: pending }].forEach(({ type, pts }) => {
+    const P = pts.map(([x, y]) => [sx(x), sy(y)]);
+    const line = (tag, list, fill = "none") => svgEl(tag, { points: list.join(" "), fill, stroke: col, "stroke-width": 2 }, svg);
+    if (type === "pending") { P.forEach(([cx, cy]) => svgEl("circle", { cx, cy, r: 4, fill: col }, svg)); return; }
+    if (type === "polygon") line("polygon", P, col).setAttribute("fill-opacity", 0.18);
+    else line("polyline", P);
+    if (type === "arrow") {
+      const [a, b] = P, t = Math.atan2(b[1] - a[1], b[0] - a[0]);
+      line("polygon", [b, ...[-0.4, 0.4].map((d) => [b[0] - 12 * Math.cos(t + d), b[1] - 12 * Math.sin(t + d)])], col);
+    }
+    if (type === "angle") {
+      const [a, v, b] = pts, r = Math.abs(Math.atan2(a[1] - v[1], a[0] - v[0]) - Math.atan2(b[1] - v[1], b[0] - v[0])) * 180 / Math.PI;
+      svgEl("text", { x: P[1][0] + 10, y: P[1][1] - 8, fill: col }, svg).textContent = Math.min(r, 360 - r).toFixed(1) + "°";
+    }
+  });
+}
+
+function downloadBlob(data, filename, mime) {
+  const blob = new Blob([data], { type: mime });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+}
+
+const plotWrap = $("plotWrap");
+const KEYS = ["xmin", "xmax", "ymin", "ymax"];
+const bounds = () => KEYS.map((id) => parseFloat($(id).value));
+const setBounds = (v) => { KEYS.forEach((id, i) => { $(id).value = +v[i].toFixed(4); }); draw(); };
+const pointers = new Map();
+let start = null;
+const gesture = () => {
+  const p = [...pointers.values()];
+  const q = p[1] || p[0];
+  return { x: (p[0].x + q.x) / 2, y: (p[0].y + q.y) / 2, d: p[1] ? Math.hypot(p[0].x - q.x, p[0].y - q.y) : 0 };
+};
+const restart = () => { start = pointers.size ? { ...gesture(), b: bounds() } : null; };
+plotWrap.addEventListener("pointerdown", (e) => {
+  const tool = $("shapeType").value;
+  if (tool) {
+    const r = plotWrap.getBoundingClientRect(), [x0, x1, y0, y1] = bounds();
+    pending.push([x0 + ((e.clientX - r.left) / r.width) * (x1 - x0), y1 - ((e.clientY - r.top) / r.height) * (y1 - y0)]);
+    if (pending.length === NEED[tool]) { state.shapes.push({ type: tool, pts: pending }); pending = []; }
+    draw();
+    return;
+  }
+  if (state.annotate) {
+    const r = plotWrap.getBoundingClientRect(), [x0, x1, y0, y1] = bounds();
+    state.annotations.push([x0 + ((e.clientX - r.left) / r.width) * (x1 - x0), y1 - ((e.clientY - r.top) / r.height) * (y1 - y0), $("ptText").value]);
+    draw();
+    return;
+  }
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  plotWrap.setPointerCapture(e.pointerId);
+  restart();
+});
+plotWrap.addEventListener("pointermove", (e) => {
+  if (!pointers.has(e.pointerId)) return;
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  const g = gesture(), [x0, x1, y0, y1] = start.b, r = plotWrap.getBoundingClientRect();
+  const z = g.d > 10 && start.d > 10 ? start.d / g.d : 1;
+  const w = (x1 - x0) * z, h = (y1 - y0) * z;
+  // keep the point under the fingers fixed
+  const ax = x0 + ((start.x - r.left) / r.width) * (x1 - x0), ay = y1 - ((start.y - r.top) / r.height) * (y1 - y0);
+  const nx = ax - ((g.x - r.left) / r.width) * w, ny = ay + ((g.y - r.top) / r.height) * h;
+  setBounds([nx, nx + w, ny - h, ny]);
+});
+["pointerup", "pointercancel"].forEach((n) => plotWrap.addEventListener(n, (e) => { pointers.delete(e.pointerId); restart(); }));
+plotWrap.addEventListener("wheel", (e) => {
+  e.preventDefault();
+  const f = e.deltaY > 0 ? 1.12 : 0.89;
+  const xmin = parseFloat($("xmin").value), xmax = parseFloat($("xmax").value);
+  const ymin = parseFloat($("ymin").value), ymax = parseFloat($("ymax").value);
+  const cx = 0.5 * (xmin + xmax), cy = 0.5 * (ymin + ymax);
+  $("xmin").value = (cx - 0.5 * (xmax - xmin) * f).toFixed(2);
+  $("xmax").value = (cx + 0.5 * (xmax - xmin) * f).toFixed(2);
+  $("ymin").value = (cy - 0.5 * (ymax - ymin) * f).toFixed(2);
+  $("ymax").value = (cy + 0.5 * (ymax - ymin) * f).toFixed(2);
+  draw();
+}, { passive: false });
+
+function bindToggle(btnId, panelId, stateKey) {
+  $(btnId).onclick = () => {
+    state[stateKey] = !state[stateKey];
+    $(btnId).classList.toggle("active", state[stateKey]);
+    if (panelId) $(panelId).style.display = state[stateKey] ? "block" : "none";
+    draw();
+  };
+}
+bindToggle("togIntegral", "panelIntegral", "integral");
+bindToggle("togTangent", "panelTangent", "tangent");
+bindToggle("togTable", "panelTable", "table");
+bindToggle("togAnnotate", "panelAnnotate", "annotate");
+bindToggle("togAsymptotes", null, "asymptotes");
+bindToggle("togCurveFit", "panelCurveFit", "curveFitPanel");
+
+$("btnClearPts").onclick = () => { state.annotations = []; draw(); };
+
+function parseFitPoints() {
+  return $("fitInput").value.split(/\n+/).map((line) => {
+    const m = line.split(/[,\s]+/).map(Number).filter(Number.isFinite);
+    return m.length >= 2 ? [m[0], m[1]] : null;
+  }).filter(Boolean);
+}
+
+$("btnFitLinear").onclick = () => {
+  const pts = parseFitPoints();
+  if (pts.length < 2) return;
+  state.fitPoints = pts;
+  const n = pts.length;
+  const sx = pts.reduce((s, p) => s + p[0], 0);
+  const sy = pts.reduce((s, p) => s + p[1], 0);
+  const sxx = pts.reduce((s, p) => s + p[0] * p[0], 0);
+  const sxy = pts.reduce((s, p) => s + p[0] * p[1], 0);
+  const m = (n * sxy - sx * sy) / (n * sxx - sx * sx || 1e-9);
+  const b = (sy - m * sx) / n;
+  state.fitModel = (x) => m * x + b;
+  $("fitEqLabel").textContent = `y = ${m.toFixed(3)}x + ${b.toFixed(3)}`;
+  draw();
+};
+
+$("btnFitQuad").onclick = () => {
+  const pts = parseFitPoints();
+  if (pts.length < 3) return;
+  state.fitPoints = pts;
+  let S0 = pts.length, S1 = 0, S2 = 0, S3 = 0, S4 = 0, T0 = 0, T1 = 0, T2 = 0;
+  for (const [x, y] of pts) {
+    const x2 = x * x;
+    S1 += x; S2 += x2; S3 += x2 * x; S4 += x2 * x2;
+    T0 += y; T1 += x * y; T2 += x2 * y;
+  }
+  const M = [
+    [S4, S3, S2, T2],
+    [S3, S2, S1, T1],
+    [S2, S1, S0, T0]
+  ];
+  for (let i = 0; i < 3; i++) {
+    let piv = M[i][i] || 1e-9;
+    for (let j = i; j < 4; j++) M[i][j] /= piv;
+    for (let r = 0; r < 3; r++) {
+      if (r === i) continue;
+      const f = M[r][i];
+      for (let j = i; j < 4; j++) M[r][j] -= f * M[i][j];
+    }
+  }
+  const [A, B, C] = [M[0][3], M[1][3], M[2][3]];
+  state.fitModel = (x) => A * x * x + B * x + C;
+  $("fitEqLabel").textContent = `y = ${A.toFixed(3)}x² + ${B.toFixed(3)}x + ${C.toFixed(3)}`;
+  draw();
+};
+
+$("btnFitClear").onclick = () => {
+  state.fitPoints = [];
+  state.fitModel = null;
+  $("fitEqLabel").textContent = "";
+  draw();
+};
+
+document.querySelectorAll(".preset-chip").forEach((btn) => {
+  btn.onclick = () => {
+    const k = btn.dataset.preset;
+    if (k === "line") state.equations = [{ expr: "2x + 3y = 15", color: "#1d4ed8", width: 2.6, style: "solid", mode: "cartesian" }];
+    if (k === "parabola") state.equations = [{ expr: "y = x² - 4", color: "#7c3aed", width: 2.6, style: "solid", mode: "cartesian" }];
+    if (k === "circle") state.equations = [{ expr: "x² + y² = 25", color: "#059669", width: 2.6, style: "solid", mode: "cartesian" }];
+    if (k === "rational") state.equations = [{ expr: "y = 1/(x - 2)", color: "#1d4ed8", width: 2.4, style: "solid", mode: "cartesian" }];
+    if (k === "trig") state.equations = [{ expr: "y = tan(x)", color: "#db2777", width: 2.2, style: "solid", mode: "cartesian" }];
+    if (k === "wave") state.equations = [{ expr: "y = a·sin(b·x) + c", color: "#0284c7", width: 2.5, style: "solid", mode: "cartesian" }];
+    if (k === "polar") state.equations = [{ expr: "r = 4cos(3θ)", color: "#9333ea", width: 2.4, style: "solid", mode: "polar" }];
+    if (k === "parametric") state.equations = [{ expr: "(4cos(t), 3sin(t))", color: "#0d9488", width: 2.5, style: "solid", mode: "parametric" }];
+    if (k === "system") state.equations = [
+      { expr: "y = x² - 4", color: "#1d4ed8", width: 2.5, style: "solid", mode: "cartesian" },
+      { expr: "2x + 3y = 15", color: "#dc2626", width: 2.3, style: "dashed", mode: "cartesian" }
+    ];
+    renderEqList();
+    draw();
+  };
+});
+
+let animId = null;
+$("btnAnim").onclick = () => {
+  if (animId) {
+    cancelAnimationFrame(animId);
+    animId = null;
+    $("btnAnim").textContent = "Play";
+    return;
+  }
+  $("btnAnim").textContent = "Pause";
+  const tick = (t) => {
+    const val = (Math.sin(t * 0.002) * 3).toFixed(1);
+    $("pa").value = val;
+    $("va").textContent = val;
+    draw();
+    animId = requestAnimationFrame(tick);
+  };
+  animId = requestAnimationFrame(tick);
+};
+
+$("btnAddEq").onclick = () => {
+  state.equations.push({ expr: "y = x", color: "#dc2626", width: 2.2, style: "solid", mode: "cartesian" });
+  renderEqList();
+  draw();
+};
+$("btnAngle").onclick = () => {
+  state.angle = state.angle === "RAD" ? "DEG" : "RAD";
+  $("btnAngle").textContent = state.angle;
+  draw();
+};
+$("btnLegend").onclick = () => {
+  state.showLegend = !state.showLegend;
+  $("btnLegend").classList.toggle("active", state.showLegend);
+  draw();
+};
+$("btnTheme").onclick = () => {
+  document.body.classList.toggle("dark");
+  $("btnTheme").textContent = document.body.classList.contains("dark") ? "Dark" : "Light";
+  draw();
+};
+const TEXTS = ["gTitle", "xName", "yName", "expFont", "expW", "expH"], CHECKS = ["showGrid", "showAxes", "showKeys", "lockRatio", "bw", "piAxis"];
+function snapshot() {
+  return JSON.stringify({ equations: state.equations, xmin: $("xmin").value, xmax: $("xmax").value, ymin: $("ymin").value, ymax: $("ymax").value,
+    gridStep: $("gridStep").value, angle: state.angle, a: $("pa").value, b: $("pb").value, c: $("pc").value, annotations: state.annotations, shapes: state.shapes, offsets: state.offsets,
+    text: TEXTS.map((id) => $(id).value), checks: CHECKS.map((id) => $(id).checked) });
+}
+// Saved and shared data is untrusted: validate every field
+function apply(d) {
+  if (Array.isArray(d.equations)) state.equations = d.equations.slice(0, 20).map((q) => ({
+    expr: String(q.expr).slice(0, 200),
+    color: /^#[0-9a-f]{6}$/i.test(q.color) ? q.color : "#1d4ed8",
+    width: Math.min(Math.max(Number(q.width) || 2, 0.5), 10),
+    style: ["solid", "dashed", "dotted"].includes(q.style) ? q.style : "solid",
+    mode: ["cartesian", "polar", "parametric"].includes(q.mode) ? q.mode : "cartesian"
+  }));
+  [...KEYS, "gridStep"].forEach((id) => { if (d[id] !== undefined) $(id).value = d[id]; });
+  ["a", "b", "c"].forEach((n) => { if (d[n] !== undefined) $("p" + n).value = d[n]; $("v" + n).textContent = $("p" + n).value; });
+  TEXTS.forEach((id, i) => { if (d.text) $(id).value = d.text[i] ?? ""; });
+  CHECKS.forEach((id, i) => { if (d.checks) $(id).checked = !!d.checks[i]; });
+  const okPt = (p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]);
+  state.shapes = (Array.isArray(d.shapes) ? d.shapes : []).filter((h) => h && (h.type === "polygon" || Object.hasOwn(NEED, h.type)) && Array.isArray(h.pts) && h.pts.every(okPt) && h.pts.length >= (NEED[h.type] || 3));
+  state.offsets = Object.fromEntries(Object.entries(d.offsets || {}).filter(([, v]) => okPt(v)));
+  state.angle = d.angle === "DEG" ? "DEG" : "RAD";
+  $("btnAngle").textContent = state.angle;
+  state.annotations = Array.isArray(d.annotations) ? d.annotations.filter((p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1])).map((p) => [p[0], p[1], String(p[2] || "").slice(0, 40)]) : [];
+}
+const STORE = "vlgm-state";
+let past = [], future = [], current = null, saveTimer = null;
+function commit() {
+  clearTimeout(saveTimer);
+  const now = snapshot();
+  if (now === current) return;
+  if (current) { past.push(current); if (past.length > 60) past.shift(); future = []; }
+  current = now;
+  try { localStorage.setItem(STORE, now); } catch {}
+}
+function scheduleSave() { clearTimeout(saveTimer); if (!animId) saveTimer = setTimeout(commit, 500); }
+function travel(from, to) {
+  commit();
+  if (!from().length) return;
+  to().push(current);
+  current = from().pop();
+  apply(JSON.parse(current));
+  try { localStorage.setItem(STORE, current); } catch {}
+  renderEqList();
+  draw();
+}
+$("btnUndo").onclick = () => travel(() => past, () => future);
+$("btnRedo").onclick = () => travel(() => future, () => past);
+$("btnReset").onclick = () => setBounds([-10, 10, -7, 7]);
+$("btnShare").onclick = () => {
+  const hash = "#" + btoa(unescape(encodeURIComponent(snapshot())));
+  history.replaceState(null, "", hash);
+  const done = (m) => { $("statusBar").textContent = m; };
+  const fail = () => done("Link address bar mein hai, wahan se copy karein.");
+  if (navigator.clipboard) navigator.clipboard.writeText(location.href).then(() => done("Link copy ho gaya."), fail); else fail();
+};
+function svgText() {
+  const dark = document.body.classList.contains("dark");
+  document.body.classList.remove("dark");
+  state.exporting = true;
+  draw();
+  const c = $("plot").cloneNode(true), [, , w, h] = c.getAttribute("viewBox").split(" ");
+  c.setAttribute("width", w);
+  c.setAttribute("height", h);
+  c.setAttribute("font-family", "sans-serif");
+  state.exporting = false;
+  document.body.classList.toggle("dark", dark);
+  draw();
+  return new XMLSerializer().serializeToString(c);
+}
+$("btnSvg").onclick = () => downloadBlob(svgText(), "graph-transparent.svg", "image/svg+xml;charset=utf-8");
+$("btnCopySvg").onclick = () => {
+  const done = (m) => { $("statusBar").textContent = m; };
+  const fail = () => done("Copy nahi hua. Transparent SVG download karein.");
+  if (navigator.clipboard) navigator.clipboard.writeText(svgText()).then(() => done("SVG code copy ho gaya."), fail); else fail();
+};
+[...TEXTS, ...CHECKS].forEach((id) => $(id).addEventListener("input", draw));
+$("btnPreview").onclick = () => {
+  $("previewImg").src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svgText());
+  $("preview").showModal();
+};
+$("expSize").onchange = () => { [$("expW").value = "", $("expH").value = ""] = $("expSize").value.split("x"); draw(); };
+$("shapeType").onchange = () => { pending = []; draw(); };
+$("btnPoly").onclick = () => {
+  if ($("shapeType").value !== "polygon" || pending.length < 3) { $("statusBar").textContent = "Shaded polygon chun kar kam se kam 3 points lagayein."; return; }
+  state.shapes.push({ type: "polygon", pts: pending });
+  pending = [];
+  draw();
+};
+$("btnClearShapes").onclick = () => { state.shapes = []; pending = []; draw(); };
+let moving = null;
+plotWrap.addEventListener("pointerdown", (e) => {
+  const key = e.target.dataset.key;
+  if (!key) return;
+  e.stopPropagation();
+  const o = state.offsets[key] || [0, 0];
+  moving = { key, x: e.clientX - o[0], y: e.clientY - o[1] };
+  plotWrap.setPointerCapture(e.pointerId);
+}, true);
+plotWrap.addEventListener("pointermove", (e) => {
+  if (!moving) return;
+  state.offsets[moving.key] = [e.clientX - moving.x, e.clientY - moving.y];
+  draw();
+});
+["pointerup", "pointercancel"].forEach((n) => plotWrap.addEventListener(n, () => { moving = null; }));
+// hover or tap: show the point on each y = f(x) curve
+["pointermove", "pointerdown"].forEach((n) => plotWrap.addEventListener(n, (ev) => {
+  const r = plotWrap.getBoundingClientRect(), [x0, x1] = bounds(), x = x0 + ((ev.clientX - r.left) / r.width) * (x1 - x0), p = params();
+  const list = state.equations.map(parseEntry).filter((e) => e && e.kind === "explicit").map((e) => e.yFn(x, p)).filter(Number.isFinite);
+  if (list.length) $("statusBar").textContent = list.map((y) => `(${x.toFixed(2)}, ${y.toFixed(2)})`).join("  ");
+}));
+
+$("btnSaveHtml").onclick = () => downloadBlob("<!DOCTYPE html>\n" + PRISTINE, "vega-lite-graph-maker-tool.html", "text/html;charset=utf-8");
+
+["pa", "pb", "pc", "xmin", "xmax", "ymin", "ymax", "gridStep", "intA", "intB", "tanX"].forEach((id) => {
+  $(id).oninput = () => {
+    $("va").textContent = $("pa").value;
+    $("vb").textContent = $("pb").value;
+    $("vc").textContent = $("pc").value;
+    draw();
+  };
+});
+
+try {
+  const h = location.hash.slice(1);
+  const saved = h ? decodeURIComponent(escape(atob(h))) : localStorage.getItem(STORE);
+  if (saved) apply(JSON.parse(saved));
+} catch {}
+
+window.addEventListener("resize", draw);
+renderEqList();
+draw();
+</script>
+</body>
+</html>
