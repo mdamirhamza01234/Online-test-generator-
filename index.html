@@ -1219,6 +1219,28 @@ function keyLike(r){
   for(var i=0;i+1<r.m.length;i++){var a=r.m[i],b=r.m[i+1];if(a.p===b.p&&a.c===b.c){n++;if(b.top-a.top<20)t++}}
   return r.m.length>=3&&n>=2&&t>=n*0.7;
 }
+/* solutions printed in a jumbled column order (e.g. 46 in the left column below 43, while 44,45,47,48 sit in the right column): put the missing numbers back by their position */
+function repairSeq(pages,cols,r,N){
+  try{
+    if(!r||!r.m||!r.m.length||!N)return r;
+    var have={};r.m.forEach(function(z){have[z.n]=1});var miss=[];for(var n=1;n<=N;n++)if(!have[n])miss.push(n);
+    if(!miss.length||miss.length>Math.max(6,N*0.1))return r;
+    var p0=r.m[0].p,add=[];
+    miss.forEach(function(n){
+      for(var p=p0;p<pages.length;p++)for(var c=0;c<cols;c++){
+        var xs=r.m.filter(function(z){return z.p===p&&z.c===c}).map(function(z){return z.l.x});if(!xs.length)continue;
+        var mxn=Math.min.apply(null,xs);
+        pages[p].cl[c].forEach(function(l){
+          if(l.instr||l.stop||(add.length&&add.some(function(a){return a.n===n})))return;
+          if(p===p0&&r.m[0].l&&!later(l,r.m[0].l)&&l!==r.m[0].l)return;
+          var mm=mkExec(l.text);if(!mm||+mm[1]-OFF!==n)return;
+          if(Math.abs(l.x-mxn)>12)return;
+          add.push({n:n,l:l,text:mm[2],p:p,c:c,top:l.top})})}});
+    if(!add.length)return r;
+    var m2=r.m.concat(add).sort(function(a,b){return a.p-b.p||a.c-b.c||a.top-b.top});
+    return {m:m2,last:r.last,sizes:r.sizes,holes:r.holes,tot:r.tot}
+  }catch(e){console.warn("repairSeq",e);return r}
+}
 function pickSol(pages,cols,from,after){
   var cur=after,fr=from,first=null;
   for(var k=0;k<4;k++){
@@ -1234,6 +1256,7 @@ function pgNums(v){var m=/^\s*(\d+)\s*(?:[-\u2013]\s*(\d+))?\s*$/.exec(v||"");re
 /* answer key written as a table: a row of numbers 1 2 3 4 ... followed by a row of answers b c a d ... */
 /* answer key table: "Que. 1 2 3 ... 15 / Ans. 2 2 1 ..." (row labels, B = bonus, 3,4 = two answers) */
 function keyFromTable(t){
+  t=t.replace(/\(\s*([A-Da-d1-4])\s*[,&\/]\s*([A-Da-d1-4])\s*\)/g,"($1,$2)");
   var tk=t.split(/\s+/).filter(Boolean),o={},i=0;
   var OK=/^\(?[A-Da-d1-4]\)?$/,MULTI=/^\(?[1-4A-Da-d](?:[,&\/+][1-4A-Da-d])+\)?$/,BON=/^\(?(?:bonus|drop|dropped|\*)\)?$/i,ALAB=/^(?:ans|answer|key)\.?:?$/i;
   var rows=[];
@@ -1486,13 +1509,15 @@ function getMeta(pages,cols,names){
   var hm=/(\d+(?:\.\d+)?)\s*(?:hours?|hrs?)\.?\s*(?:and\s*)?(\d{1,2})\s*(?:min|minutes)/i.exec(flat);
   /* v29-36: some PDFs hide an old "DURATION : 90 Minutes" text under the real one - collect every "duration N min", prefer the one that agrees with "N hours", otherwise the LAST one (drawn on top) */
   var dAll=[],dre=/(?:time|duration)[^\d\n]{0,20}(\d{2,3})\s*(?:min|minutes)/ig,dm;while((dm=dre.exec(flat)))dAll.push(+dm[1]);
-  if(hm)out.mins=Math.round(+hm[1]*60)+(+hm[2]);else if(dAll.length){var hh=h?Math.round(+h[1]*60):0;out.mins=(hh&&dAll.indexOf(hh)>=0)?hh:dAll[dAll.length-1]}else if(mn)out.mins=+mn[1];else if(h)out.mins=Math.round(+h[1]*60);
+  var tH=/\btime\s*(?:allowed)?\s*[:\-\u2013]?\s*(\d+(?:\.\d+)?)\s*(?:hours?|hrs?)\b/i.exec(flat);
+  if(tH&&!hm)out.mins=Math.round(+tH[1]*60);else if(hm)out.mins=Math.round(+hm[1]*60)+(+hm[2]);else if(dAll.length){var hh=h?Math.round(+h[1]*60):0;out.mins=(hh&&dAll.indexOf(hh)>=0)?hh:dAll[dAll.length-1]}else if(mn)out.mins=+mn[1];else if(h)out.mins=Math.round(+h[1]*60);
   var pm=/correct[^.]{0,40}?(\d+(?:\.\d+)?)\s*marks?/i.exec(flat)||/\+\s*(\d+(?:\.\d+)?)\s*marks?/i.exec(flat);
   if(pm)out.pos=+pm[1];
   var nm=/(\d+(?:\.\d+)?)\s*marks?\s*(?:will\s*be\s*|is\s*|are\s*)?(?:deducted|negative)/i.exec(flat)||/(?:wrong|incorrect|negative)[^.]{0,50}?[-\u2212\u2013]\s*(\d+(?:\.\d+)?)/i.exec(flat)||/[-\u2212\u2013]\s*(\d+(?:\.\d+)?)\s*marks?/i.exec(flat);
   if(!nm&&/deduct/i.test(flat))nm=/(\d+(?:\.\d+)?)\s*marks?\s*(?:will|shall|is|are)\s*be\b/i.exec(flat);
   if(nm)out.neg=+nm[1];var wn=/\b(one|two|half)\s+marks?\s+(?:will\s+be\s+|is\s+|are\s+)?deducted/i.exec(flat);if(wn)out.neg={one:1,two:2,half:0.5}[wn[1].toLowerCase()];
   var hd=all.slice(0,10).filter(function(t){return t.length>=6&&t.length<=80&&!/^\W*(?:instructions?|important)/i.test(t)&&!/^\d+\s*[.)]/.test(t)&&!/^\s*(?:name|roll|date|time|marks|max)\b/i.test(t)});
+  var dd2=function(t){var m=/^(.{3,}?)\1(.*)$/.exec(t);return m?(m[1]+m[2]):t};hd=hd.map(dd2);
   if(hd.length){out.title=hd[0];if(hd[1])out.sub=hd[1]}
   /* v29-36: cover with separate big words ("MASTERY" / "2.4" / "TEST SERIES") -> one title "MASTERY TEST SERIES 2.4" */
   var nl=-1;for(var ri=0;ri<Math.min(all.length,8);ri++)if(/^\d+(?:\.\d+)?$/.test(all[ri].trim())){nl=ri;break}
@@ -1685,7 +1710,7 @@ $("go").onclick=async function(){
         SOLN=N;var HD=findHeads(pq,cols,lastQ),SPG=pgNums($("solpg").value),KPG=pgNums($("keypg").value),aft=HD.sol||HD.key||lastQ,fromP=q.last;
         if(SPG){aft={p:SPG[0]-2,c:cols-1,top:1e9};fromP=Math.max(q.last,SPG[0]-1)}
         mode+=" (answer-key heading "+(HD.key?"found":"not found")+", solutions heading "+(HD.sol?"found":"not found")+(SPG?", solutions start page "+SPG[0]+" given":"")+")";
-        LOOSE=!!(HD.sol||SPG||HD.key);try{s=pickSol(pq,cols,fromP,aft)}finally{LOOSE=false}
+        LOOSE=!!(HD.sol||SPG||HD.key);try{s=pickSol(pq,cols,fromP,aft);s=repairSeq(pq,cols,s,N)}finally{LOOSE=false}
         /* hint-sheet style PDFs: no 'Solutions' text heading, only part of the questions have a solution, a number may be missing/mislabeled */
         if(s.m.length<Math.max(3,N*((HD.sol||SPG||HD.key)?0.1:0.5)))s={m:[],last:-1};
         qCh=chunkize(pq,cols,q.m,"mq",s.m.length?"ms":null,0,q.last,true);QCHK=qCh;
