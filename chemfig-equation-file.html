@@ -180,7 +180,7 @@ function parse(src){
           cur=ring(cur,a.ang,a.len);st.prev=a.ang;st.out=null;continue;
         }
         var lab0=labelStart()?readLabel():null,ln0=L*a.len;
-        if(lab0!==null&&Math.abs(d[0])>0.5){var need=(lblW(cur.label)+lblW(lab0))/2+21;if(need/Math.abs(d[0])>ln0)ln0=need/Math.abs(d[0])}
+        if(lab0!==null&&cur.label&&Math.abs(d[0])>0.5){var need=(lblW(cur.label)+lblW(lab0))/2+21;if(need/Math.abs(d[0])>ln0)ln0=need/Math.abs(d[0])}
         var n=node("",cur.x+ln0*d[0],cur.y+ln0*d[1]);
         if(lab0!==null){n.label=lab0;takeName(n)}
         edge(cur,n,b.t,null,a.ang);
@@ -620,7 +620,7 @@ function fixCode(c){if(typeof c!=="string")return c;
     return '<svg xmlns="http://www.w3.org/2000/svg" data-code="'+encodeURIComponent(code)+'" viewBox="0 0 '+W+' '+H+'" width="'+W+'" style="max-width:100%;height:auto;overflow:hidden" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" font-family="Arial,sans-serif">'+s+'</svg>'}
 
 var svg0=svg,parse0=parse;svg=function(c){return typeof c==="string"&&c.indexOf("\u0001G")===0?codeSvg(c.slice(2)):typeof c==="string"&&c.indexOf("\u0001S")===0?schemeSvg(c.slice(2)):svg0(fixCode(c))};parse=function(c){return parse0(fixCode(c))};
-g.CHEMFIG={svg:svg,parse:parse,split:split,fix:fixCode,version:"1.22"};
+g.CHEMFIG={svg:svg,parse:parse,split:split,fix:fixCode,version:"1.23"};
 })(typeof window!=="undefined"?window:this);
 if(typeof module!=="undefined")module.exports=(typeof window!=="undefined"?window:this).CHEMFIG;
 
