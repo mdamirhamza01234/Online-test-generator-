@@ -7062,9 +7062,10 @@ function omDeFoot(out){
     var sol=/^solution/i.test(lab),op=!!window.__pvSolOpen,arr=sol?'<button type="button" aria-label="Show or hide solution" onclick="window.__pvSolOpen=!window.__pvSolOpen;var o=window.__pvSolOpen,c=this.closest(\'[data-pvb]\').querySelector(\'.pvc\');c.style.display=o?\'\':\'none\';this.firstChild.style.transform=o?\'rotate(180deg)\':\'none\'" style="margin-left:auto;padding:2px 8px;background:#fff;border:1px solid #9fb0c8;border-radius:7px;color:#1d4ed8;display:inline-flex;align-items:center"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;transition:transform .15s;transform:'+(op?'rotate(180deg)':'none')+'"><path d="m6 9 6 6 6-6"/></svg></button>':"";
     return '<div data-pvb="1" style="margin-top:10px;padding-top:8px;border-top:1px dashed #9fb0c8"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px"><span style="font-size:12px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:'+col+'">'+lab+'</span>'+tk+arr+'</div><div class="pvc"'+(sol&&!op?' style="display:none"':'')+'>'+html+'</div></div>'}
   function qNum(html){var n=MF.n||1;return '<div style="display:flex;gap:8px;align-items:flex-start"><b style="flex:none;min-width:34px;text-align:center;background:#1d4ed8;color:#fff;border-radius:8px;padding:3px 8px;font-size:15px">Q'+n+'</b><div style="flex:1;min-width:0">'+html+'</div></div>'}
-  function langBtns(){var h=$("mfTxLang");if(!h)return;if(!R||!R.qh){h.innerHTML="";return}
+  function cheBtn(){return (window.__cnStore&&Object.keys(window.__cnStore()).some(function(k){return k.indexOf((MF.n||0)+"|")===0}))?'<button type="button" data-act="che" title="AI ne jo IUPAC naam likhe unse Che2str se chemfig code banao" style="margin:0 6px 0 0;padding:6px 10px;border-radius:9px;font-size:13px;font-weight:700;border:1px solid #0f766e;background:#0f766e;color:#fff">\u2697 Che2str</button>':""}
+  function langBtns(){var h=$("mfTxLang");if(!h)return;if(!R||!R.qh){h.innerHTML=cheBtn();return}
     function b(l,t){var on=MF.lang===l;return '<button type="button" data-l="'+l+'" style="margin:0;padding:6px 14px;border-radius:9px;font-size:13px;font-weight:700;border:1px solid '+(on?'#157347':'#9fb0c8')+';background:'+(on?'#157347':'#fff')+';color:'+(on?'#fff':'#1d4ed8')+'">'+t+'</button>'}
-    h.innerHTML=b("en","English")+b("hi","\u0939\u093f\u0928\u094d\u0926\u0940")+'<button type="button" data-act="fx" title="Dusri language ke formula (KaTeX/chemfig) yahan le aao" style="margin:0;padding:6px 10px;border-radius:9px;font-size:13px;font-weight:700;border:1px solid #6d28d9;background:#6d28d9;color:#fff">\u2194 Formula</button>'}
+    h.innerHTML=b("en","English")+b("hi","\u0939\u093f\u0928\u094d\u0926\u0940")+((window.__cnStore&&Object.keys(window.__cnStore()).some(function(k){return k.indexOf((MF.n||0)+"|")===0}))?'<button type="button" data-act="che" title="AI ne jo IUPAC naam likhe unse Che2str se chemfig code banao" style="margin:0 6px 0 0;padding:6px 10px;border-radius:9px;font-size:13px;font-weight:700;border:1px solid #0f766e;background:#0f766e;color:#fff">\u2697 Che2str</button>':"")+'<button type="button" data-act="fx" title="Dusri language ke formula (KaTeX/chemfig) yahan le aao" style="margin:0;padding:6px 10px;border-radius:9px;font-size:13px;font-weight:700;border:1px solid #6d28d9;background:#6d28d9;color:#fff">\u2194 Formula</button>'}
   function fxList(t){var out=[],i=0,n=t.length;
     function bal(j){var d=0;for(;j<n;j++){if(t[j]==="\\"){j++;continue}if(t[j]==="{")d++;else if(t[j]==="}"){d--;if(d===0)return j+1}}return -1}
     while(i<n){var c=t[i],e=-1;
@@ -7074,6 +7075,20 @@ function omDeFoot(out){
       else if(t.substr(i,2)==="\\["){var q3=t.indexOf("\\]",i+2);if(q3>0)e=q3+2}
       if(e>i){out.push([i,e]);i=e}else i++}
     return out}
+  async function cheAll(){try{window.__txCommit()}catch(x){}
+    var N=MF.n,L=MF.lang,M=window.__cnStore(),rep=[],fail=[];
+    var fields=[["q","mfTxQ"],["1","mfTxO1"],["2","mfTxO2"],["3","mfTxO3"],["4","mfTxO4"]];
+    var btn=document.querySelector("#mfTxLang button[data-act=che]");if(btn){btn.disabled=true;btn.textContent="\u2697 ..."}
+    for(var k=0;k<fields.length;k++){var f=fields[k][0],el=document.getElementById(fields[k][1]),nm=(M[N+"|"+L+"|"+f]||M[N+"|en|"+f]||[])[0];if(!el||!nm)continue;
+      var t=el.value;
+      if(f==="q"&&/\\chemscheme/.test(t)){fail.push("Q: reaction scheme hai, Naam button se alag banao");continue}
+      try{var code=await window.CHE2.nameToChemfig(nm);if(!code||!/\\chemfig/.test(code))throw new Error("code nahi bana");
+        var fl=fxList(t),pos=-1;for(var q=0;q<fl.length;q++){if(t.substr(fl[q][0],8)==="\\chemfig"){pos=q;break}}
+        el.value=pos>=0?t.slice(0,fl[pos][0])+code+t.slice(fl[pos][1]):(t.trim()?t.replace(/\s+$/,"")+"\n":"")+code;
+        el.dispatchEvent(new Event("input",{bubbles:true}));rep.push((f==="q"?"Q":"Opt"+f)+": "+nm)}
+      catch(e){fail.push((f==="q"?"Q":"Opt"+f)+" ("+nm+"): "+e.message)}}
+    langBtns();pv2();
+    alert((rep.length?"Che2str se badle:\n"+rep.join("\n"):"Kuch nahi badla.")+(fail.length?"\n\nNahi hue:\n"+fail.join("\n"):"")+(rep.length?"\n\nPreview dekho, theek lage to Save text dabao.":""))}
   function fxCopy(){try{window.__txCommit()}catch(x){}
     var i=(MF.n||1)-1,hi=MF.lang==="hi",log=[];
     var pairs=[[hi?R.q:R.qh,hi?R.qh:R.q,"Question"]];if(!R.solOne)pairs.push([hi?R.s:R.sh,hi?R.sh:R.s,"Solution"]);
@@ -7088,7 +7103,7 @@ function omDeFoot(out){
       for(var k2=m;k2<x.fs.length;k2++)r+=(r&&!/\s$/.test(r)?"\n":"")+x.st.slice(x.fs[k2][0],x.fs[k2][1]);
       x.T[i]=r;log.push(x.nm+": "+x.fs.length)});
     try{mfClearParts()}catch(x){}try{mfUI()}catch(x){}try{window.__txReload&&window.__txReload()}catch(x){}langBtns();pv2()}
-  (function(){var h=$("mfTxLang");if(h)h.addEventListener("click",function(e){if(e.target.closest("button[data-act=fx]")){fxCopy();return}var b=e.target.closest("button[data-l]");if(!b)return;var l=b.getAttribute("data-l");if(MF.lang===l)return;
+  (function(){var h=$("mfTxLang");if(h)h.addEventListener("click",function(e){if(e.target.closest("button[data-act=che]")){cheAll();return}if(e.target.closest("button[data-act=fx]")){fxCopy();return}var b=e.target.closest("button[data-l]");if(!b)return;var l=b.getAttribute("data-l");if(MF.lang===l)return;
     try{window.__txCommit()}catch(x){}MF.lang=l;try{mfClearParts()}catch(x){}try{mfUI()}catch(x){console.warn(x)}try{window.__txReload&&window.__txReload()}catch(x){}langBtns();pv2()})})();
   var _dirty=false,_ct=0;function pv2(){try{langBtns()}catch(e){}_dirty=true;clearTimeout(_ct);_ct=setTimeout(function(){try{window.__txCommit()}catch(e){console.warn("txCommit",e)}},1200);figAct();var live,i=(MF.n||1)-1;
     try{live=rmG(compose(),TX.figs)}catch(e){live=compose().replace(/</g,"&lt;")}
@@ -7448,7 +7463,18 @@ function omDeFoot(out){
     return {en:en.trim(),hi:hi.trim()}}
   function needHi(){if(!R.qh){R.qh=R.q.map(function(){return BLANK});R.qfh=R.q.map(function(){return []});R.sh=R.s?R.s.slice():R.q.map(function(){return BLANK});R.sfh=R.q.map(function(){return []});R.solOne=true}
     if(!R.qfh)R.qfh=R.q.map(function(){return []});if(!R.sfh)R.sfh=R.q.map(function(){return []})}
+  /* remember IUPAC names the AI wrote while reading the PDF (per question / language / field) */
+  function cnStore(){return window.__chemNames||(window.__chemNames=(function(){try{return JSON.parse(localStorage.getItem("om_chemnames")||"{}")}catch(e){return{}}})())}
+  function cnSave(){try{localStorage.setItem("om_chemnames",JSON.stringify(window.__chemNames||{}))}catch(e){}}
+  window.__cnStore=cnStore;window.__cnSave=cnSave;
+  function recQ(n,out){try{var nm=[];var tg=String(out||"").replace(/\[\[NAME:((?:(?!\]\]).)*)\]\]\s*/gi,function(m,x){nm.push(String(x).split("|")[0].trim());return "\uE100"+(nm.length-1)+"\uE101"});
+    if(!nm.length)return;var L=lsplit(aiClean(tg));if(L.hi&&!L.en){L.en=L.hi;L.hi=""}var M=cnStore(),got={};
+    [["en",L.en],["hi",L.hi]].forEach(function(p){if(!p[1])return;var o=split(p[1].replace(/^\s*(?:Q\.?\s*)?\d{1,3}\s*[.)]\s*/i,""));if(!o)return;var F={q:o.q||"",1:(o.o||[])[0]||"",2:(o.o||[])[1]||"",3:(o.o||[])[2]||"",4:(o.o||[])[3]||""};
+      Object.keys(F).forEach(function(f){var re=/\uE100(\d+)\uE101/g,m,a=[];while((m=re.exec(F[f])))a.push(nm[+m[1]]);if(a.length){M[n+"|"+p[0]+"|"+f]=a;got[p[0]+f]=1}})});
+    if(L.hi){["q","1","2","3","4"].forEach(function(f){if(!got["hi"+f]&&got["en"+f])M[n+"|hi|"+f]=M[n+"|en|"+f]})}
+    cnSave()}catch(e){console.warn("recQ",e)}}
   function applyQ(n,out){
+    recQ(n,out);
     var i=n-1,old=R.q&&R.q[i],L=lsplit(aiClean(out));if(L.hi&&!L.en){L.en=L.hi;L.hi=""}
     var o=split(L.en.replace(/^\s*(?:Q\.?\s*)?\d{1,3}\s*[.)]\s*/i,""));
     if(!o.o.some(Boolean)||!o.q)return null;
@@ -7613,13 +7639,13 @@ function omDeFoot(out){
     /* remember the structure names (IUPAC) the AI wrote for each drawn molecule, so the Naam button can use them */
   function recNames(C,raw,isAll,tg){try{
     var nm=[];var tagged=String(raw||"").replace(/\[\[NAME:((?:(?!\]\]).)*)\]\]\s*/gi,function(m,x){nm.push(String(x).split("|")[0].trim());return "\uE100"+(nm.length-1)+"\uE101"});
-    if(!nm.length)return;window.__chemNames=window.__chemNames||{};var base=C.n+"|"+C.lang+"|",fields={};
+    if(!nm.length)return;window.__cnStore();var base=C.n+"|"+C.lang+"|",fields={};
     function put(f,txt){var re=/\uE100(\d+)\uE101/g,m;while((m=re.exec(txt))){(fields[f]=fields[f]||[]).push(nm[+m[1]])}}
     var t=aiClean(tagged);
     if(isAll){var o=split(t);put("q",o.q||"");for(var k=0;k<4;k++)put(String(k+1),(o.o&&o.o[k])||"")}
     else put(C.step==="q"?(tg==="q"?"q":String(tg)):"s",t);
     ["q","1","2","3","4","s"].forEach(function(f){if(f in fields||isAll)window.__chemNames[base+f]=fields[f]||[]});
-    if(!isAll&&!(tg in fields)&&!fields[tg==="q"?"q":String(tg)])window.__chemNames[base+(tg==="q"?"q":String(tg))]=[]
+    if(!isAll&&!(tg in fields)&&!fields[tg==="q"?"q":String(tg)])window.__chemNames[base+(tg==="q"?"q":String(tg))]=[];window.__cnSave()
   }catch(e){console.warn("recNames",e)}}
   /* AI answer arrives after the user moved to another question/language: save it into the ORIGINAL question, not the one on screen */
   function bgApply(C,isQ,tg,isAll,raw){try{
@@ -8962,7 +8988,7 @@ document.getElementById("mfEpGo").onclick=function(){go(document.getElementById(
   return {result:P,busy:function(m){hint.textContent=m;inp.placeholder="AI naam soch raha hai ...";},
    fill:function(v,note){if(v){inp.value=v;hint.textContent=note||"AI ne is structure ka naam ye likha hai - galat lage to badal do, phir OK dabao."}else{hint.textContent="Naam khud likho (jaise Aspirin, 2-bromobutane, benzoic acid)."}inp.placeholder="naam likho";try{inp.focus();inp.select()}catch(e){}}}}
  async function ask(btn,el){
-  var fk=(el.id==="mfTxQ")?"q":el.id.replace("mfTxO",""),ck=(MF_N())+"|"+(MF_L())+"|"+fk,sug=((window.__chemNames||{})[ck]||[])[0]||"";
+  var fk=(el.id==="mfTxQ")?"q":el.id.replace("mfTxO",""),ck=(MF_N())+"|"+(MF_L())+"|"+fk,sug=((window.__cnStore?window.__cnStore():{})[ck]||[])[0]||"";
   var NM=openNameModal();
   if(!sug&&window.OM_AI&&window.OM_AI.key()&&typeof MF!=="undefined"){
    NM.busy("AI picture dekh kar structure ka naam dhoondh raha hai ...");var ob=btn.textContent;btn.disabled=true;btn.textContent="AI naam...";
@@ -8972,7 +8998,7 @@ document.getElementById("mfEpGo").onclick=function(){go(document.getElementById(
      }
      if(!sug&&/chem(fig|scheme)/.test(el.value)){var tx2="";await window.OM_AI.stream([],"Below is chemfig code (it may contain mistakes). Work out which organic compound it is meant to draw and give its IUPAC name (common name only for very well known compounds). Reply with ONLY the name, one line.\n\n"+el.value.slice(0,1500),function(t){tx2=t},null,true);
       sug=String(tx2).split("\n")[0].replace(/^[\s"'`*]+|[\s"'`*.]+$/g,"").trim()}
-     if(sug){window.__chemNames=window.__chemNames||{};window.__chemNames[ck]=[sug]}}catch(e1){console.warn("AI naam",e1.message)}
+     if(sug){window.__cnStore()[ck]=[sug];window.__cnSave()}}catch(e1){console.warn("AI naam",e1.message)}
    btn.disabled=false;btn.textContent=ob}
   NM.fill(sug);var nm=await NM.result;if(!nm||!nm.trim())return;
   var old=btn.textContent;btn.disabled=true;btn.textContent="...";var out="";
@@ -8988,7 +9014,7 @@ document.getElementById("mfEpGo").onclick=function(){go(document.getElementById(
  function mkBtn(){var b=document.createElement("button");b.type="button";b.className="mfNmChem";b.textContent="\u2697 Naam";b.title="Molecule ka naam likho - AI chemfig code banayega";return b}
  function MF_N(){return (typeof MF!=="undefined"&&MF.n)||0}
  function MF_L(){return (typeof MF!=="undefined"&&MF.lang)||"en"}
- function caps(){var N=MF_N(),L=MF_L(),map=window.__chemNames||{};["q","1","2","3","4"].forEach(function(f){var el=document.getElementById(f==="q"?"mfTxQ":"mfTxO"+f);if(!el)return;var id="mfNmCap"+f,c=document.getElementById(id);var nm=map[N+"|"+L+"|"+f];
+ function caps(){var N=MF_N(),L=MF_L(),map=(window.__cnStore?window.__cnStore():{});["q","1","2","3","4"].forEach(function(f){var el=document.getElementById(f==="q"?"mfTxQ":"mfTxO"+f);if(!el)return;var id="mfNmCap"+f,c=document.getElementById(id);var nm=map[N+"|"+L+"|"+f];
    if(!nm||!nm.length){if(c)c.remove();return}
    if(!c){c=document.createElement("div");c.id=id;c.style.cssText="font-size:12px;color:#0f766e;margin:2px 0 6px;font-weight:600";el.parentNode.insertBefore(c,el.nextSibling)}
    c.textContent="AI ne naam likha: "+nm.join("  |  ")+"  (\u2697 Naam se is naam ka code lo)"})}
