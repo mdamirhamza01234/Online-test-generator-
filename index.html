@@ -9095,7 +9095,7 @@ function chemfig({ atoms, bonds }, rings = []) {
     if (e.b.order === 1 && (e.b.stereo === 1 || e.b.stereo === 6)) type = (e.b.a === i ? "<" : ">") + (e.b.stereo === 6 ? ":" : "");
     if (type === "=" && inRing(i, e.to, e.id)) {
       // put the second line inside the ring
-      const side = [...adj[i], ...adj[e.to]].filter((n) => n.id !== e.id).reduce((sum, n) => sum + Math.sign(dx * (A.y - atoms[n.to].y) - dy * (atoms[n.to].x - A.x)), 0);
+      const side = [...adj[i].map((n) => [i, n]), ...adj[e.to].map((n) => [e.to, n])].filter(([f, n]) => n.id !== e.id && inRing(f, n.to, n.id)).map(([f, n]) => n).reduce((sum, n) => sum + Math.sign(dx * (A.y - atoms[n.to].y) - dy * (atoms[n.to].x - A.x)), 0);
       if (side) type += side > 0 ? "^" : "_";
     }
     const angle = Math.round((Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360), len = Math.hypot(dx, dy) / unit;
