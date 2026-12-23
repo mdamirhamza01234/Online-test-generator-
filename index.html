@@ -8991,7 +8991,9 @@ document.getElementById("mfEpGo").onclick=function(){go(document.getElementById(
   bar.innerHTML='<span style="flex:1">Steps 1\u20133 &nbsp;\u00b7&nbsp; Upload \u00b7 Settings \u00b7 Process</span><span class="mfarr open" style="margin:0;pointer-events:none">'+((document.querySelector(".mfarr")||{}).innerHTML||"\u25BE")+'</span>';
   bar.onclick=function(){var ar=bar.querySelector(".mfarr"),hid=!cs[0].classList.contains("mstHide");cs.forEach(function(c){c.classList.toggle("mstHide",hid)});ar.classList.toggle("open",!hid)};
   cs[0].parentNode.insertBefore(bar,cs[0])}
- function run(){mk(/Upload PDFs/,"tscl");mk(/Output options/,"tscl");mk(/Manual Fix/,"tscl");master()}
+ function mqMove(){var m=document.getElementById("mqast"),bar=document.getElementById("stepsMaster");if(!m||!bar||m.dataset.moved)return;m.dataset.moved="1";
+  m.style.cssText="display:block;width:100%;margin:0 0 14px;padding:14px;border:0;border-radius:14px;background:#0f766e;color:#fff;font:700 16px system-ui,sans-serif";bar.parentNode.insertBefore(m,bar.nextSibling)}
+ function run(){mk(/Upload PDFs/,"tscl");mk(/Output options/,"tscl");mk(/Manual Fix/,"tscl");master();mqMove()}
  run();setTimeout(run,800);setTimeout(run,2500)})();
 </script>
 <script>
