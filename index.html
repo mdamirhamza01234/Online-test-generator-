@@ -8954,12 +8954,15 @@ document.getElementById("mfEpGo").onclick=function(){go(document.getElementById(
   el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}))}
  async function ask(btn,el){
   var fk=(el.id==="mfTxQ")?"q":el.id.replace("mfTxO",""),ck=(MF_N())+"|"+(MF_L())+"|"+fk,sug=((window.__chemNames||{})[ck]||[])[0]||"";
-  if(!sug&&window.OM_AI&&window.OM_AI.key()&&typeof MF!=="undefined"&&MF.sel&&window.__mfImgSel){
+  if(!sug&&window.OM_AI&&window.OM_AI.key()&&typeof MF!=="undefined"){
    var ob=btn.textContent;btn.disabled=true;btn.textContent="AI naam...";
-   try{var pb=await window.__mfImgSel();if(pb){var tx="";
+   try{var pb=null;if(MF.sel&&window.__mfImgSel){try{pb=await window.__mfImgSel()}catch(e2){pb=null}}if(!pb&&window.__mfAutoB64){try{pb=await window.__mfAutoB64(MF.n,MF.step)}catch(e3){pb=null}}if(pb){var tx="";
      await window.OM_AI.stream(pb,"Look at this question-paper picture. Identify the organic structure "+(fk==="q"?"drawn in the QUESTION statement (above the options; if it is a reaction scheme take the main organic REACTANT, the first drawn structure)":"drawn for OPTION ("+fk+") (the structure next to the label ("+fk+"))")+". First count atoms/rings/substituents and their positions carefully, then give its correct IUPAC name (common name only if it is a very well known compound such as aspirin). Reply with ONLY the name, one line, nothing else.",function(t){tx=t},"image/jpeg",false);
      sug=String(tx).replace(/\[\[NAME:[^\]]*\]\]/g,"").split("\n")[0].replace(/^[\s"'`*]+|[\s"'`*.]+$/g,"").trim();
-     if(sug){window.__chemNames=window.__chemNames||{};window.__chemNames[ck]=[sug]}}}catch(e1){console.warn("AI naam",e1.message)}
+     }
+     if(!sug&&/chem(fig|scheme)/.test(el.value)){var tx2="";await window.OM_AI.stream([],"Below is chemfig code (it may contain mistakes). Work out which organic compound it is meant to draw and give its IUPAC name (common name only for very well known compounds). Reply with ONLY the name, one line.\n\n"+el.value.slice(0,1500),function(t){tx2=t},null,true);
+      sug=String(tx2).split("\n")[0].replace(/^[\s"'`*]+|[\s"'`*.]+$/g,"").trim()}
+     if(sug){window.__chemNames=window.__chemNames||{};window.__chemNames[ck]=[sug]}}catch(e1){console.warn("AI naam",e1.message)}
    btn.disabled=false;btn.textContent=ob}
   var nm=window.prompt("Molecule / compound ka naam likho (jaise Aspirin, 2-bromobutane, benzoic acid)."+(sug?"\nAI ne is structure ka naam ye likha hai - galat lage to badal do:":""),sug);if(!nm||!nm.trim())return;
   var old=btn.textContent;btn.disabled=true;btn.textContent="...";var out="";
