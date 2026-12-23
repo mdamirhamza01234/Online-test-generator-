@@ -8952,10 +8952,20 @@ document.getElementById("mfEpGo").onclick=function(){go(document.getElementById(
  function ins(el,code){var v=el.value,a=el.selectionStart,b=el.selectionEnd;if(typeof a!=="number"||a>v.length){a=b=v.length}
   el.value=v.slice(0,a)+code+v.slice(b);try{el.selectionStart=el.selectionEnd=a+code.length}catch(e){}
   el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}))}
+ function openNameModal(){
+  var ov=document.createElement("div");ov.style.cssText="position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.55);display:flex;align-items:flex-start;justify-content:center;padding:70px 16px 0";
+  ov.innerHTML='<div style="background:#fff;color:#111;border-radius:14px;padding:16px;width:100%;max-width:420px;box-shadow:0 10px 40px rgba(0,0,0,.4);font:15px system-ui,sans-serif"><div style="font-weight:700;margin-bottom:4px">\u2697 Molecule ka naam</div><div id="nmHint" style="font-size:13px;color:#555;margin-bottom:8px">Jaise Aspirin, 2-bromobutane, benzoic acid</div><input id="nmIn" type="text" autocomplete="off" style="width:100%;box-sizing:border-box;padding:10px;border:1px solid #888;border-radius:9px;font-size:16px"><div style="display:flex;gap:10px;justify-content:flex-end;margin-top:12px"><button id="nmNo" type="button" style="padding:8px 14px;border-radius:9px;border:1px solid #888;background:#fff;color:#111;font-weight:700">Cancel</button><button id="nmOk" type="button" style="padding:8px 18px;border-radius:9px;border:0;background:#0f766e;color:#fff;font-weight:700">OK</button></div></div>';
+  document.body.appendChild(ov);var inp=ov.querySelector("#nmIn"),hint=ov.querySelector("#nmHint"),res,P=new Promise(function(r){res=r});
+  function close(v){try{ov.remove()}catch(e){}res(v)}
+  ov.querySelector("#nmNo").onclick=function(){close(null)};ov.querySelector("#nmOk").onclick=function(){close(inp.value.trim()||null)};
+  inp.addEventListener("keydown",function(e){if(e.key==="Enter")close(inp.value.trim()||null)});
+  return {result:P,busy:function(m){hint.textContent=m;inp.placeholder="AI naam soch raha hai ...";},
+   fill:function(v,note){if(v){inp.value=v;hint.textContent=note||"AI ne is structure ka naam ye likha hai - galat lage to badal do, phir OK dabao."}else{hint.textContent="Naam khud likho (jaise Aspirin, 2-bromobutane, benzoic acid)."}inp.placeholder="naam likho";try{inp.focus();inp.select()}catch(e){}}}}
  async function ask(btn,el){
   var fk=(el.id==="mfTxQ")?"q":el.id.replace("mfTxO",""),ck=(MF_N())+"|"+(MF_L())+"|"+fk,sug=((window.__chemNames||{})[ck]||[])[0]||"";
+  var NM=openNameModal();
   if(!sug&&window.OM_AI&&window.OM_AI.key()&&typeof MF!=="undefined"){
-   var ob=btn.textContent;btn.disabled=true;btn.textContent="AI naam...";
+   NM.busy("AI picture dekh kar structure ka naam dhoondh raha hai ...");var ob=btn.textContent;btn.disabled=true;btn.textContent="AI naam...";
    try{var pb=null;if(MF.sel&&window.__mfImgSel){try{pb=await window.__mfImgSel()}catch(e2){pb=null}}if(!pb&&window.__mfAutoB64){try{pb=await window.__mfAutoB64(MF.n,MF.step)}catch(e3){pb=null}}if(pb){var tx="";
      await window.OM_AI.stream(pb,"Look at this question-paper picture. Identify the organic structure "+(fk==="q"?"drawn in the QUESTION statement (above the options; if it is a reaction scheme take the main organic REACTANT, the first drawn structure)":"drawn for OPTION ("+fk+") (the structure next to the label ("+fk+"))")+". First count atoms/rings/substituents and their positions carefully, then give its correct IUPAC name (common name only if it is a very well known compound such as aspirin). Reply with ONLY the name, one line, nothing else.",function(t){tx=t},"image/jpeg",false);
      sug=String(tx).replace(/\[\[NAME:[^\]]*\]\]/g,"").split("\n")[0].replace(/^[\s"'`*]+|[\s"'`*.]+$/g,"").trim();
@@ -8964,7 +8974,7 @@ document.getElementById("mfEpGo").onclick=function(){go(document.getElementById(
       sug=String(tx2).split("\n")[0].replace(/^[\s"'`*]+|[\s"'`*.]+$/g,"").trim()}
      if(sug){window.__chemNames=window.__chemNames||{};window.__chemNames[ck]=[sug]}}catch(e1){console.warn("AI naam",e1.message)}
    btn.disabled=false;btn.textContent=ob}
-  var nm=window.prompt("Molecule / compound ka naam likho (jaise Aspirin, 2-bromobutane, benzoic acid)."+(sug?"\nAI ne is structure ka naam ye likha hai - galat lage to badal do:":""),sug);if(!nm||!nm.trim())return;
+  NM.fill(sug);var nm=await NM.result;if(!nm||!nm.trim())return;
   var old=btn.textContent;btn.disabled=true;btn.textContent="...";var out="";
   try{
    if(window.CHE2){try{var cf=await window.CHE2.nameToChemfig(nm.trim());if(cf&&/\\chemfig/.test(cf)){ins(el,cf);btn.disabled=false;btn.textContent=old;return}}catch(e0){console.warn("Che2str",e0.message);if(!window.OM_AI||!window.OM_AI.key()){alert("Structure nahi mila: "+e0.message);btn.disabled=false;btn.textContent=old;return}}}
