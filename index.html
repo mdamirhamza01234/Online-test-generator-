@@ -7610,7 +7610,18 @@ function omDeFoot(out){
           var nm=gSpans(out,kind)[0];if(!nm)break;
           if(nm===cur)break;el.value=el.value.replace(cur,function(){return nm});cur=nm;pv2()}}}
     return done}
-    /* AI answer arrives after the user moved to another question/language: save it into the ORIGINAL question, not the one on screen */
+    /* remember the structure names (IUPAC) the AI wrote for each drawn molecule, so the Naam button can use them */
+  function recNames(C,raw,isAll,tg){try{
+    var nm=[];var tagged=String(raw||"").replace(/\[\[NAME:((?:(?!\]\]).)*)\]\]\s*/gi,function(m,x){nm.push(String(x).split("|")[0].trim());return "\uE100"+(nm.length-1)+"\uE101"});
+    if(!nm.length)return;window.__chemNames=window.__chemNames||{};var base=C.n+"|"+C.lang+"|",fields={};
+    function put(f,txt){var re=/\uE100(\d+)\uE101/g,m;while((m=re.exec(txt))){(fields[f]=fields[f]||[]).push(nm[+m[1]])}}
+    var t=aiClean(tagged);
+    if(isAll){var o=split(t);put("q",o.q||"");for(var k=0;k<4;k++)put(String(k+1),(o.o&&o.o[k])||"")}
+    else put(C.step==="q"?(tg==="q"?"q":String(tg)):"s",t);
+    ["q","1","2","3","4","s"].forEach(function(f){if(f in fields||isAll)window.__chemNames[base+f]=fields[f]||[]});
+    if(!isAll&&!(tg in fields)&&!fields[tg==="q"?"q":String(tg)])window.__chemNames[base+(tg==="q"?"q":String(tg))]=[]
+  }catch(e){console.warn("recNames",e)}}
+  /* AI answer arrives after the user moved to another question/language: save it into the ORIGINAL question, not the one on screen */
   function bgApply(C,isQ,tg,isAll,raw){try{
     var i=C.n-1,hi=C.lang==="hi",txt=aiClean(raw||"").replace(/^\s*(?:Q\.?\s*)?\d{1,3}\s*[.)]\s*/i,"");if(!txt.trim())return;
     if(!isQ){var arr=(hi&&!R.solOne)?R.sh:R.s;arr[i]=txt;if(R.solOne&&R.sh)R.sh[i]=txt}
@@ -7636,6 +7647,7 @@ async function takeAI(b64pre,forceAll){
         var seen=false;
         await aiStream(b64,"This picture is ONE NEET/JEE question with its four options. Write it out in exactly this style (this is a perfect example of the style - copy the STYLE, not the content):\n\nGiven three vectors $\\vec{A}$, $\\vec{B}$, and $\\vec{R}$ such that $\\vec{R} = \\vec{A} + \\vec{B}$. $\\vec{R}$ is perpendicular to $\\vec{A}$ and $|\\vec{R}| = 6$. If $|\\vec{A}| + |\\vec{B}| = 18$; then the angle between $\\vec{A}$ and $\\vec{B}$ is:\n\n(1) $135^\\circ$\n(2) $150^\\circ$\n(3) $127^\\circ$\n(4) $143^\\circ$\n\nSo: the question first, then a blank line, then the four options each on its own line starting with (1) (2) (3) (4). Every symbol, vector, magnitude bar, power, subscript, unit and degree sign is LaTeX inside $...$, plain words stay outside the dollars. Output ONLY this text. If an option is only a diagram write just its label e.g. (3). "+aiRule(),function(t){lastT=t;if(!same())return;
           var o=split(aiClean(t).replace(/^\s*(?:Q\.?\s*)?\d{1,3}\s*[.)]\s*/i,""));for(var k=1;k<=4;k++)o.o[k-1]=o.o[k-1].replace(/\s*\n+\s*/g," ");$("mfTxQ").value=o.q;for(k=1;k<=4;k++)if(o.o[k-1]||!/‹fig:/.test($("mfTxO"+k).value))$("mfTxO"+k).value=o.o[k-1];pv2()});
+        recNames(C,lastT,true);
         if(!same()){bgApply(C,isQ,tg,isAll,lastT);return}
         say("AI ne Question + options bhar diye ("+((Date.now()-t0)/1000).toFixed(1)+"s). Preview check karo, phir Save text dabao.")
       }else{
@@ -7645,6 +7657,7 @@ async function takeAI(b64pre,forceAll){
           var txt=aiClean(t).replace(/^\s*(?:Q\.?\s*)?\d{1,3}\s*[.)]\s*/i,"");
           if(isQ&&tg!=="q")txt=txt.replace(/^\(?\s*[1-4A-Da-d]\s*[).]\s*/,"").replace(/\s*\n+\s*/g," ");
           el.value=txt;pv2()});
+        recNames(C,lastT,false,tg);
         if(!same()){bgApply(C,isQ,tg,false,lastT);return}
         say("AI ne "+(!isQ?"solution":tg==="q"?"question":"option "+tg)+" bhar diya ("+((Date.now()-t0)/1000).toFixed(1)+"s). Preview check karo, phir Save text dabao.")}
       if((window.__aiGraph||window.__aiAdv)&&window.CHEMFIG){try{var gv=await gVerify(b64,window.__aiAdv?"chem":"graph");say("Check poora hua"+(gv?" ("+gv+" graph MATCH)":"")+". Preview dekho.")}catch(e){}}
@@ -8940,7 +8953,7 @@ document.getElementById("mfEpGo").onclick=function(){go(document.getElementById(
   el.value=v.slice(0,a)+code+v.slice(b);try{el.selectionStart=el.selectionEnd=a+code.length}catch(e){}
   el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}))}
  async function ask(btn,el){
-  var nm=window.prompt("Molecule / compound ka naam likho (jaise Aspirin, 2-bromobutane, benzoic acid):","");if(!nm||!nm.trim())return;
+  var fk=(el.id==="mfTxQ")?"q":el.id.replace("mfTxO",""),sug=((window.__chemNames||{})[(MF_N())+"|"+(MF_L())+"|"+fk]||[])[0]||"";var nm=window.prompt("Molecule / compound ka naam likho (jaise Aspirin, 2-bromobutane, benzoic acid)."+(sug?"\nAI ne is structure ka naam ye likha hai - galat lage to badal do:":""),sug);if(!nm||!nm.trim())return;
   var old=btn.textContent;btn.disabled=true;btn.textContent="...";var out="";
   try{
    if(window.CHE2){try{var cf=await window.CHE2.nameToChemfig(nm.trim());if(cf&&/\\chemfig/.test(cf)){ins(el,cf);btn.disabled=false;btn.textContent=old;return}}catch(e0){console.warn("Che2str",e0.message);if(!window.OM_AI||!window.OM_AI.key()){alert("Structure nahi mila: "+e0.message);btn.disabled=false;btn.textContent=old;return}}}
@@ -8952,7 +8965,13 @@ document.getElementById("mfEpGo").onclick=function(){go(document.getElementById(
   catch(e){alert("AI nahi chala: "+e.message)}
   btn.disabled=false;btn.textContent=old}
  function mkBtn(){var b=document.createElement("button");b.type="button";b.className="mfNmChem";b.textContent="\u2697 Naam";b.title="Molecule ka naam likho - AI chemfig code banayega";return b}
- function setup(){
+ function MF_N(){return (typeof MF!=="undefined"&&MF.n)||0}
+ function MF_L(){return (typeof MF!=="undefined"&&MF.lang)||"en"}
+ function caps(){var N=MF_N(),L=MF_L(),map=window.__chemNames||{};["q","1","2","3","4"].forEach(function(f){var el=document.getElementById(f==="q"?"mfTxQ":"mfTxO"+f);if(!el)return;var id="mfNmCap"+f,c=document.getElementById(id);var nm=map[N+"|"+L+"|"+f];
+   if(!nm||!nm.length){if(c)c.remove();return}
+   if(!c){c=document.createElement("div");c.id=id;c.style.cssText="font-size:12px;color:#0f766e;margin:2px 0 6px;font-weight:600";el.parentNode.insertBefore(c,el.nextSibling)}
+   c.textContent="AI ne naam likha: "+nm.join("  |  ")+"  (\u2697 Naam se is naam ka code lo)"})}
+ function setup(){try{caps()}catch(e){}
   for(var n=1;n<=4;n++){var el=document.getElementById("mfTxO"+n);if(!el||el.parentNode.querySelector(".mfNmChem"))continue;
    var b=mkBtn();b.style.cssText="position:absolute;right:6px;top:40px;z-index:2;padding:4px 8px;border:0;border-radius:8px;background:#0f766e;color:#fff;font-weight:700;font-size:12px";
    b.onclick=(function(bb,e2){return function(ev){ev.preventDefault();ask(bb,e2)}})(b,el);el.parentNode.appendChild(b)}
