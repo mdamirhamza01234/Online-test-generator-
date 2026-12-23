@@ -7823,6 +7823,7 @@ async function takeAI(b64pre,forceAll){
 #mfCropBar.mfcl>*:not(h3){display:none!important}
 .grp.pgcl>*:not(h3){display:none!important}
 .card.tscl>*:not(h2){display:none!important}
+.card.mstHide{display:none!important}
 .card.ocl>section.grp{display:none!important}
 .mfarr{padding:2px 8px;margin:0 0 0 auto;display:inline-flex;align-items:center;vertical-align:middle;background:#fff;border:1px solid #9fb0c8;border-radius:7px;color:#1d4ed8}
 .mfarr svg{width:16px;height:16px;transition:transform .15s}
@@ -8113,16 +8114,20 @@ function solBest(pages,cols,from,after){
       try{if(d.mf&&d.mf.n&&d.mf.n<=R.n){mfOpen(d.mf.n,d.mf.step);if(d.mf.lang&&d.mf.lang!=="en"&&R.qh){MF.lang=d.mf.lang;mfStep(MF.step)}}}catch(e){console.warn("mfOpen",e)}
       try{var X=d.tx;if(X&&window.__TX&&MF.n===X.n&&MF.step===X.step){var qq=$("mfTxQ");if(qq){qq.value=X.q;for(var k=1;k<=4;k++){var oo=$("mfTxO"+k);if(oo)oo.value=X.o[k-1]||""}window.__TX.figs=(X.figs||[]).slice();window.__TX.pos=X.pos||null;if(window.__txRefresh)window.__txRefresh();if(window.__txMarkDirty)window.__txMarkDirty();if(window.__txCommit)window.__txCommit()}}}catch(e){console.warn("tx restore",e)}
       try{mfStickyUpd()}catch(e){}
-      $("st").textContent="\u2705 Restore ho gaya ("+hhmm(d.t)+" ka autosave). "+(d.st||"")
+      $("st").textContent="\u2705 Restored ("+hhmm(d.t)+" autosave). "+(d.st||"")
     }
   }
   function banner(d){
-    var b=document.createElement("div");b.style.cssText="position:fixed;left:0;right:0;top:0;z-index:9999;background:#0b1f3a;color:#fff;padding:12px 14px;font:14px/1.4 -apple-system,Segoe UI,Arial,sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.35);display:flex;gap:10px;flex-wrap:wrap;align-items:center";
-    var n=d.R?(d.R.n+" questions"):"settings";
-    b.innerHTML='<span style="flex:1;min-width:200px">\uD83D\uDCBE Pichla kaam mila ('+hhmm(d.t)+', '+n+'). Wapas lao?</span>';
-    function btn(t,bg,fn){var x=document.createElement("button");x.type="button";x.textContent=t;x.style.cssText="padding:9px 14px;border:0;border-radius:8px;font:inherit;font-weight:600;background:"+bg+";color:#fff";x.onclick=fn;b.appendChild(x)}
-    btn("Restore karo","#157347",async function(){b.textContent="Restore ho raha hai...";try{await restore(d)}catch(e){console.error(e);alert("Restore mein error: "+(e&&e.message||e))}b.remove();go()});
-    btn("Naya shuru","#6b7280",async function(){b.textContent="History me save ho raha hai...";try{await archive(d)}catch(e){console.warn("archive",e)}try{await clearAll()}catch(e){}SID=null;b.remove();go()});
+    var b=document.createElement("div");b.style.cssText="position:fixed;inset:0;z-index:99990;background:rgba(8,15,35,.62);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;padding:20px;font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif";
+    var n=d.R?(d.R.n+" questions"):"your settings";
+    var card=document.createElement("div");card.style.cssText="background:#fff;color:#0f172a;border-radius:22px;width:100%;max-width:380px;padding:26px 22px 20px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.45)";
+    card.innerHTML='<div style="width:66px;height:66px;margin:0 auto 14px;border-radius:50%;background:linear-gradient(135deg,#dbeafe,#c7d2fe);display:flex;align-items:center;justify-content:center;font-size:32px">\uD83D\uDCBE</div>'
+     +'<div style="font-size:20px;font-weight:800;margin-bottom:6px">Previous work found</div>'
+     +'<div style="font-size:14.5px;color:#475569;line-height:1.5;margin-bottom:18px">We found your last autosaved session<br><b style="color:#0f172a">'+hhmm(d.t)+' \u00b7 '+n+'</b><br>Would you like to restore it?</div>';
+    var row=document.createElement("div");row.style.cssText="display:flex;flex-direction:column;gap:10px";card.appendChild(row);b.appendChild(card);
+    function btn(t,bg,fg,fn){var x=document.createElement("button");x.type="button";x.textContent=t;x.style.cssText="padding:13px 14px;border:0;border-radius:12px;font:inherit;font-size:16px;font-weight:700;background:"+bg+";color:"+fg;x.onclick=fn;row.appendChild(x)}
+    btn("Restore my work","linear-gradient(135deg,#16a34a,#15803d)","#fff",async function(){card.innerHTML='<div style="padding:26px 0;font-weight:700">Restoring...</div>';try{await restore(d)}catch(e){console.error(e);alert("Restore failed: "+(e&&e.message||e))}b.remove();go()});
+    btn("Start fresh","#eef2f7","#334155",async function(){card.innerHTML='<div style="padding:26px 0;font-weight:700">Saving to history...</div>';try{await archive(d)}catch(e){console.warn("archive",e)}try{await clearAll()}catch(e){}SID=null;b.remove();go()});
     document.body.appendChild(b)}
   function go(){paused=false;if(!SID)SID=newSid();lastSig="";lastFiles="";lastMq=undefined;lastMs=undefined;save();setInterval(save,4000)}
   ["input","change","click"].forEach(function(ev){document.addEventListener(ev,soon,true)});
@@ -8981,7 +8986,12 @@ document.getElementById("mfEpGo").onclick=function(){go(document.getElementById(
  var ex=document.querySelector(".mfarr");b.innerHTML=ex?ex.innerHTML:"\u25BE";
  b.onclick=function(c,k){return function(e){e.preventDefault();e.stopPropagation();var hid=c.classList.toggle(k);this.classList.toggle("open",!hid)}}(cd,cls);
  h.appendChild(b)}}
- function run(){mk(/Upload PDFs/,"tscl");mk(/Output options/,"tscl")}
+ function master(){if(document.getElementById("stepsMaster"))return;var cs=[];document.querySelectorAll(".card>h2").forEach(function(h){if(/^\s*[123]\s*(Upload PDFs|Test Settings|Output options)/.test(h.textContent))cs.push(h.parentNode)});if(cs.length<3)return;
+  var bar=document.createElement("button");bar.type="button";bar.id="stepsMaster";bar.style.cssText="display:flex;align-items:center;width:100%;margin:0 0 12px;padding:12px 16px;border:1px solid #c7d2fe;border-radius:14px;background:linear-gradient(135deg,#eef2ff,#e0e7ff);color:#1e3a8a;font:700 15px system-ui,sans-serif;text-align:left";
+  bar.innerHTML='<span style="flex:1">Steps 1\u20133 &nbsp;\u00b7&nbsp; Upload \u00b7 Settings \u00b7 Process</span><span class="mfarr open" style="margin:0;pointer-events:none">'+((document.querySelector(".mfarr")||{}).innerHTML||"\u25BE")+'</span>';
+  bar.onclick=function(){var ar=bar.querySelector(".mfarr"),hid=!cs[0].classList.contains("mstHide");cs.forEach(function(c){c.classList.toggle("mstHide",hid)});ar.classList.toggle("open",!hid)};
+  cs[0].parentNode.insertBefore(bar,cs[0])}
+ function run(){mk(/Upload PDFs/,"tscl");mk(/Output options/,"tscl");mk(/Manual Fix/,"tscl");master()}
  run();setTimeout(run,800);setTimeout(run,2500)})();
 </script>
 <script>
