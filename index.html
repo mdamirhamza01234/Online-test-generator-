@@ -7396,7 +7396,18 @@ function omDeFoot(out){
   async function aiStream(b64,prompt,onText,mime,fast,keyOv,opts){
     if(window.__aiStopAll&&!AIACT.size)throw new Error("AI roka gaya");
     var ac=new AbortController();if(!AIACT.size)aiT0=Date.now();AIACT.add(ac);aiChipUpd();opts=Object.assign({},opts||{},{signal:ac.signal});
-    try{return await aiStream0(b64,prompt,onText,mime,fast,keyOv,opts)}
+    try{
+      var KS=keyOv?[keyOv]:aiKeys();if(!KS.length)KS=[keyOv];
+      var now=Date.now(),W=window.__aiCool=window.__aiCool||{},st0=window.__aiKi||0,ord=[],ii;
+      for(ii=0;ii<KS.length;ii++)ord.push(KS[(st0+ii)%KS.length]);
+      var live=ord.filter(function(k){return !(W[k]>now)});if(!live.length)live=ord;
+      var lastE=null;
+      for(ii=0;ii<live.length;ii++){
+        try{var rs=await aiStream0(b64,prompt,onText,mime,fast,live[ii],opts);window.__aiKi=KS.indexOf(live[ii]);return rs}
+        catch(e){lastE=e;if(ac.signal.aborted)throw e;
+          if(/quota|exceeded|RESOURCE_EXHAUSTED|429|rate.?limit|API key|PERMISSION|403|401/i.test(String(e.message))&&ii<live.length-1){W[live[ii]]=Date.now()+(/quota|exceeded|RESOURCE_EXHAUSTED|429/i.test(String(e.message))?600000:3600000);continue}
+          throw e}}
+      throw lastE||new Error("Gemini nahi chala")}
     catch(e){if(ac.signal.aborted)throw new Error("AI roka gaya (timer tap)");throw e}
     finally{AIACT.delete(ac);aiChipUpd()}}
   /* a math span must not contain ordinary words (the model sometimes writes $a_1 and a_2 respectively$): move the words out of the dollars */
