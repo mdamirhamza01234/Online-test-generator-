@@ -8952,7 +8952,19 @@ function open(){load();
     if(b.hasAttribute("data-fi")){insertTok(+b.getAttribute("data-fi")+1);return}
     if(b.hasAttribute("data-fd")){delFig(+b.getAttribute("data-fd"))}})}
   ov.style.display="";$("mqMsg").textContent="";try{var sv=localStorage.getItem("om_mq_subj");if(sv)$("mqSubj").value=sv}catch(e){}showPane(0)}
-document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("#mqast");if(b)open()});
+function pickSubj(){
+  var o=document.createElement("div");o.style.cssText="position:fixed;inset:0;z-index:99995;background:rgba(8,15,35,.62);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;padding:20px;font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif";
+  var c=document.createElement("div");c.style.cssText="background:#fff;color:#0f172a;border-radius:22px;width:100%;max-width:380px;padding:24px 20px 18px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.45)";
+  c.innerHTML='<div style="font-size:20px;font-weight:800;margin-bottom:4px">Choose subject</div><div style="font-size:14px;color:#64748b;margin-bottom:16px">MQAST will be set up for this subject</div>';
+  var cur="";try{cur=localStorage.getItem("om_mq_subj")||""}catch(e){}
+  [["phy","Physics","#1d4ed8","\u269B"],["chem","Chemistry","#0f766e","\u2697"],["bio","Biology","#15803d","\uD83E\uDDEC"]].forEach(function(x){
+    var b=document.createElement("button");b.type="button";b.innerHTML='<span style="font-size:24px;margin-right:10px">'+x[3]+'</span>'+x[1];
+    b.style.cssText="display:flex;align-items:center;justify-content:center;width:100%;margin-bottom:10px;padding:15px;border:0;border-radius:14px;font:700 18px system-ui,sans-serif;color:#fff;background:"+x[2]+(cur===x[0]?";outline:3px solid #fbbf24":"");
+    b.onclick=function(){o.remove();try{localStorage.setItem("om_mq_subj",x[0])}catch(e){}open();var sel=$("mqSubj");if(sel){sel.value=x[0];try{sel.dispatchEvent(new Event("change",{bubbles:true}))}catch(e){}}};
+    c.appendChild(b)});
+  var cx=document.createElement("button");cx.type="button";cx.textContent="Cancel";cx.style.cssText="width:100%;padding:11px;border:0;border-radius:12px;background:#eef2f7;color:#334155;font:700 15px system-ui,sans-serif";cx.onclick=function(){o.remove()};c.appendChild(cx);
+  o.appendChild(c);o.addEventListener("click",function(e){if(e.target===o)o.remove()});document.body.appendChild(o)}
+document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("#mqast");if(b)pickSubj()});
 window.__mqast=open;
 })();
 </script>
