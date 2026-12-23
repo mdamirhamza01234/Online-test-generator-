@@ -8941,9 +8941,10 @@ document.getElementById("mfEpGo").onclick=function(){go(document.getElementById(
   el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}))}
  async function ask(btn,el){
   var nm=window.prompt("Molecule / compound ka naam likho (jaise Aspirin, 2-bromobutane, benzoic acid):","");if(!nm||!nm.trim())return;
-  if(!window.OM_AI||!window.OM_AI.key()){alert("Pehle Settings mein Gemini API key daalo.");return}
   var old=btn.textContent;btn.disabled=true;btn.textContent="...";var out="";
   try{
+   if(window.CHE2){try{var cf=await window.CHE2.nameToChemfig(nm.trim());if(cf&&/\\chemfig/.test(cf)){ins(el,cf);btn.disabled=false;btn.textContent=old;return}}catch(e0){console.warn("Che2str",e0.message);if(!window.OM_AI||!window.OM_AI.key()){alert("Structure nahi mila: "+e0.message);btn.disabled=false;btn.textContent=old;return}}}
+   
    await window.OM_AI.stream([],"TASK: draw the molecule / compound named below as chemfig code for the in-browser chemfig-lite engine. Name: "+nm.trim()+"\n\nFirst work out its exact structure (atoms, rings, bonds, substituents, correct skeleton and ring size), then write the code. Return ONLY the code, a single \\chemfig{...} (use \\chemscheme{...} only if the name is a reaction). No explanation, no $ signs, no markdown, no [[NAME]] marker.\n\n"+(window.OM_AI.chem||"")+"\n"+(window.OM_AI.rule||""),function(t){out=t},null,true);
    out=window.OM_AI.clean(String(out)).replace(/```[a-z]*/g,"").replace(/\[\[NAME:[^\]]*\]\]/g,"").trim();
    var m=out.match(/\\chem(?:fig|scheme)\s*\{[\s\S]*\}/);if(!m)throw new Error("code nahi mila");
@@ -8959,6 +8960,178 @@ document.getElementById("mfEpGo").onclick=function(){go(document.getElementById(
   if(q&&lab&&!document.querySelector("#mfNmQ")){var bq=mkBtn();bq.id="mfNmQ";bq.style.cssText="margin:0 0 0 6px;padding:4px 8px;border:0;border-radius:8px;background:#0f766e;color:#fff;font-weight:700;font-size:12px";
    bq.onclick=function(ev){ev.preventDefault();ask(bq,q)};var row=lab.closest("div");if(row)row.appendChild(bq)}}
  setup();setInterval(setup,1500)})();
+</script>
+<script>
+/* Che2str: molecule name -> PubChem/OPSIN structure -> chemfig code (no AI) */
+(function(){
+function parse(text) {
+  const L = text.split(/\r?\n/), na = +L[3].slice(0, 3), nb = +L[3].slice(3, 6);
+  const atoms = L.slice(4, 4 + na).map((l) => ({ x: +l.slice(0, 10) * 45, y: -l.slice(10, 20) * 45, el: l.slice(31, 34).trim(), h: 0, q: 0 }));
+  const bonds = L.slice(4 + na, 4 + na + nb).map((l) => ({ a: l.slice(0, 3) - 1, b: l.slice(3, 6) - 1, order: +l.slice(6, 9), stereo: +l.slice(9, 12) }));
+  L.filter((l) => l.startsWith("M  CHG")).forEach((l) => {
+    const n = l.slice(9).trim().split(/\s+/).map(Number);
+    for (let i = 0; i < n.length; i += 2) atoms[n[i] - 1].q = n[i + 1];
+  });
+  return { atoms, bonds };
+}
+
+// call after draw(), which folds hydrogens into atom.h
+function chemfig({ atoms, bonds }, rings = []) {
+  // each circle is placed from one ring atom, preferably one with no ring closure
+  const anchor = (r) => r.find((i) => !hooks[i].length) ?? r[0];
+  const adj = atoms.map(() => []);
+  bonds.forEach((b, id) => {
+    if (atoms[b.a].hide || atoms[b.b].hide) return;
+    adj[b.a].push({ to: b.b, b, id });
+    adj[b.b].push({ to: b.a, b, id });
+  });
+  const lengths = bonds.filter((b) => !atoms[b.a].hide && !atoms[b.b].hide).map((b) => Math.hypot(atoms[b.a].x - atoms[b.b].x, atoms[b.a].y - atoms[b.b].y)).sort((p, q) => p - q);
+  const unit = lengths[Math.floor(lengths.length / 2)] || 1;
+  const seen = new Set(), used = new Set(), kids = atoms.map(() => []), hooks = atoms.map(() => []);
+  let tags = 0;
+  const walk = (i) => {
+    seen.add(i);
+    adj[i].forEach((e) => {
+      if (used.has(e.id)) return;
+      used.add(e.id);
+      if (!seen.has(e.to)) { kids[i].push(e); walk(e.to); return; }
+      // ring closure: e.to was written first
+      const tag = "r" + ++tags, s = e.b.stereo;
+      const type = e.b.order > 1 ? e.b.order : s === 1 ? (e.b.a === e.to ? 5 : 4) : s === 6 ? (e.b.a === e.to ? 7 : 6) : 1;
+      hooks[e.to].push(`?[${tag}]`);
+      hooks[i].push(`?[${tag},${type}]`);
+    });
+  };
+  const inRing = (from, to, skip) => {
+    const todo = [from], got = new Set(todo);
+    while (todo.length) for (const e of adj[todo.pop()]) if (e.id !== skip && !got.has(e.to)) { got.add(e.to); todo.push(e.to); }
+    return got.has(to);
+  };
+  const carbons = atoms.filter((a) => a.el === "C").length;
+  const label = (i) => {
+    const a = atoms[i];
+    if (a.el === "C" && !a.q && carbons > 1) return "";
+    const H = a.h ? "H" + (a.h > 1 ? "_" + a.h : "") : "";
+    const left = adj[i].reduce((sum, e) => sum + atoms[e.to].x - a.x, 0) > 1;
+    const q = a.q ? `^{${Math.abs(a.q) > 1 ? Math.abs(a.q) : ""}${a.q > 0 ? "+" : "-"}}` : "";
+    return (left ? H + a.el : a.el + H) + q;
+  };
+  const bond = (i, e) => {
+    const A = atoms[i], B = atoms[e.to], dx = B.x - A.x, dy = A.y - B.y;
+    let type = e.b.order === 2 ? "=" : e.b.order === 3 ? "~" : "-";
+    if (e.b.order === 1 && (e.b.stereo === 1 || e.b.stereo === 6)) type = (e.b.a === i ? "<" : ">") + (e.b.stereo === 6 ? ":" : "");
+    if (type === "=" && inRing(i, e.to, e.id)) {
+      // put the second line inside the ring
+      const side = [...adj[i], ...adj[e.to]].filter((n) => n.id !== e.id).reduce((sum, n) => sum + Math.sign(dx * (A.y - atoms[n.to].y) - dy * (atoms[n.to].x - A.x)), 0);
+      if (side) type += side > 0 ? "^" : "_";
+    }
+    const angle = Math.round((Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360), len = Math.hypot(dx, dy) / unit;
+    return `${type}[:${angle}${Math.abs(len - 1) > 0.05 ? "," + len.toFixed(2) : ""}]`;
+  };
+  const write = (i) => (rings.some((r) => anchor(r) === i) ? `@{m${i}}` + (!label(i) && hooks[i].length ? "{}" : "") : "") + label(i) + hooks[i].join("") + kids[i].map((e, n) => {
+    const part = bond(i, e) + write(e.to);
+    return n < kids[i].length - 1 ? `(${part})` : part;
+  }).join("");
+  const parts = [];
+  atoms.forEach((a, i) => {
+    if (a.hide || seen.has(i)) return;
+    walk(i);
+    parts.push(`\\chemfig{${write(i)}}`);
+  });
+  const circles = rings.map((r) => {
+    const side = r.reduce((sum, a, i) => { const b = r[(i + 1) % r.length]; return sum + Math.hypot(atoms[a].x - atoms[b].x, atoms[a].y - atoms[b].y); }, 0) / r.length;
+    const radius = (3 * side / unit) * 0.7 / (2 * Math.tan(Math.PI / r.length));
+    const from = atoms[anchor(r)], mean = (k) => r.reduce((sum, i) => sum + atoms[i][k], 0) / r.length;
+    const dx = mean("x") - from.x, dy = from.y - mean("y");
+    return `\\draw ([shift={(${Math.round(Math.atan2(dy, dx) * 180 / Math.PI)}:${(3 * Math.hypot(dx, dy) / unit).toFixed(2)}em)}]m${anchor(r)}) circle[radius=${radius.toFixed(2)}em];`;
+  });
+  return parts.join("\n\\qquad\n") + (circles.length ? `\n\\chemmove{${circles.join("")}}` : "");
+}
+
+const ELEMENTS = "H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Sc Ti V Cr Mn Fe Co Ni Cu Zn Ga Ge As Se Br Kr Rb Sr Y Zr Nb Mo Tc Ru Rh Pd Ag Cd In Sn Sb Te I Xe Cs Ba La Ce Pr Nd Pm Sm Eu Gd Tb Dy Ho Er Tm Yb Lu Hf Ta W Re Os Ir Pt Au Hg Tl Pb Bi Po At Rn".split(" ");
+const url = (name, type) => `https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/name/${encodeURIComponent(name)}/${type}?record_type=2d`;
+
+// Script tag (JSONP) works where the page is not allowed to use fetch
+function jsonp(name) {
+  return new Promise((ok, fail) => {
+    const tag = document.createElement("script");
+    const done = () => { clearTimeout(timer); tag.remove(); };
+    const bad = () => { done(); fail(new Error("Data nahi aaya. Naam ki spelling aur internet check karein.")); };
+    const timer = setTimeout(bad, 20000);
+    window.pubchemData = (data) => { done(); data.PC_Compounds ? ok(toMol(data.PC_Compounds[0])) : bad(); };
+    tag.onerror = bad;
+    tag.src = url(name, "record/JSONP") + "&callback=pubchemData";
+    document.head.appendChild(tag);
+  });
+}
+
+function toMol(c) {
+  const { aid, element, charge = [] } = c.atoms, co = c.coords[0], conf = co.conformers[0], st = conf.style || { annotation: [] };
+  const n = (v) => String(v).padStart(3);
+  const atoms = aid.map((id, i) => {
+    const j = co.aid.indexOf(id);
+    return [conf.x[j], conf.y[j], 0].map((v) => v.toFixed(4).padStart(10)).join("") + " " + ELEMENTS[element[i] - 1].padEnd(3) + " 0  0";
+  });
+  const bonds = c.bonds.aid1.map((a, i) => {
+    let b = c.bonds.aid2[i], stereo = 0;
+    st.annotation.forEach((type, k) => {
+      const p = st.aid1[k], q = st.aid2[k];
+      if ((type === 5 || type === 6) && ((p === a && q === b) || (p === b && q === a))) { stereo = type === 5 ? 1 : 6; a = p; b = q; }
+    });
+    return n(aid.indexOf(a) + 1) + n(aid.indexOf(b) + 1) + n(c.bonds.order[i]) + n(stereo);
+  });
+  const chg = charge.map((q) => "M  CHG  1 " + n(aid.indexOf(q.aid) + 1) + " " + n(q.value));
+  return ["", "", "", n(atoms.length) + n(bonds.length) + "  0  0  0  0  0  0  0  0999 V2000", ...atoms, ...bonds, ...chg, "M  END", ""].join("\n");
+}
+
+function cmlToMol(cml) {
+  const attrs = (t) => Object.fromEntries([...t.matchAll(/([\w:]+)="([^"]*)"/g)].map((m) => [m[1], m[2]]));
+  const list = [...cml.matchAll(/<atom\s[^>]*>/g)].map((m) => attrs(m[0]));
+  if (!list.length || list.some((a) => a.x2 === undefined || a.y2 === undefined)) throw new Error("OPSIN se drawing ke coordinates nahi mile.");
+  const index = new Map(list.map((a, i) => [a.id, i]));
+  const bonds = [...cml.matchAll(/<bond\s[^>]*?(?:\/>|>[\s\S]*?<\/bond>)/g)].map((m) => {
+    const b = attrs(m[0].slice(0, m[0].indexOf(">") + 1)), [p, q] = b.atomRefs2.split(" ").map((id) => index.get(id));
+    const wedge = (m[0].match(/<bondStereo[^>]*>\s*([WH])\s*</) || [])[1];
+    return { p, q, order: { S: 1, D: 2, T: 3 }[b.order] || +b.order || 1, stereo: wedge === "W" ? 1 : wedge === "H" ? 6 : 0 };
+  });
+  // scale so that a normal bond is 1 unit, like PubChem
+  const lengths = bonds.map((b) => Math.hypot(list[b.p].x2 - list[b.q].x2, list[b.p].y2 - list[b.q].y2)).sort((x, y) => x - y);
+  const unit = lengths[Math.floor(lengths.length / 2)] || 1;
+  const n = (v) => String(v).padStart(3);
+  return ["", "", "", n(list.length) + n(bonds.length) + "  0  0  0  0  0  0  0  0999 V2000",
+    ...list.map((a) => [a.x2 / unit, a.y2 / unit, 0].map((v) => v.toFixed(4).padStart(10)).join("") + " " + a.elementType.padEnd(3) + " 0  0"),
+    ...bonds.map((b) => n(b.p + 1) + n(b.q + 1) + n(b.order) + n(b.stereo)),
+    ...list.flatMap((a, i) => +a.formalCharge ? ["M  CHG  1 " + n(i + 1) + " " + n(+a.formalCharge)] : []),
+    "M  END", ""].join("\n");
+}
+
+async function opsin(name) {
+  let r;
+  try { r = await fetch(`https://www.ebi.ac.uk/opsin/ws/${encodeURIComponent(name)}.cml`); }
+  catch { throw new Error("OPSIN tak connection nahi ho paya. Tool ko web hosting par chala kar dekhein."); }
+  if (!r.ok) throw new Error(r.status === 404 ? "OPSIN is naam ko nahi samajh paya. IUPAC naam likhein." : "OPSIN abhi jawab nahi de raha.");
+  return cmlToMol(await r.text());
+}
+
+async function getMol(name) {
+  let r;
+  try { r = await fetch(url(name, "SDF")); } catch { return jsonp(name); }
+  if (!r.ok) throw new Error(r.status === 404 ? "Ye naam nahi mila. Spelling check karein." : "PubChem abhi jawab nahi de raha. Thodi der baad try karein.");
+  return (await r.text()).split("M  END")[0] + "M  END\n";
+}
+
+function foldH(model){model.bonds.forEach(function(b){[[b.a,b.b],[b.b,b.a]].forEach(function(p){var i=p[0],j=p[1];if(model.atoms[i].el==="H"&&model.atoms[j].el!=="H"&&!b.stereo){model.atoms[i].hide=true;model.atoms[j].h++}})})}
+
+async function lookup(name){
+  try{return [await getMol(name),"PubChem"]}
+  catch(first){try{return [await opsin(name),"OPSIN"]}catch(second){throw new Error("PubChem: "+first.message+" | OPSIN: "+second.message)}}}
+async function nameToChemfig(name){
+  var r=await lookup(name),model=parse(r[0]);foldH(model);
+  var code=chemfig(model,[]);
+  return code.replace(/\n\\qquad\n/g,"  ").replace(/\\qquad/g,"  ").replace(/\\chemfig\{\}/g,"").trim()+"";
+}
+window.CHE2={nameToChemfig:nameToChemfig,lookup:lookup,parse:parse,chemfig:chemfig,foldH:foldH};
+})();
 </script>
 </body>
 </html>
