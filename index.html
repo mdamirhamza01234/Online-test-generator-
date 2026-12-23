@@ -9011,6 +9011,8 @@ document.getElementById("mfEpGo").onclick=function(){go(document.getElementById(
    ins(el,m[0])}
   catch(e){alert("AI nahi chala: "+e.message)}
   btn.disabled=false;btn.textContent=old}
+ function mkClr(el){var c=document.createElement("button");c.type="button";c.className="mfClr";c.textContent="\u2715 Clear";c.title="Is box ka text saaf karo";
+  c.onclick=function(ev){ev.preventDefault();if(el.value&&el.value.trim()&&!confirm("Is box ka poora text hata dun?"))return;el.value="";el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}))};return c}
  function mkBtn(){var b=document.createElement("button");b.type="button";b.className="mfNmChem";b.textContent="\u2697 Naam";b.title="Molecule ka naam likho - AI chemfig code banayega";return b}
  function MF_N(){return (typeof MF!=="undefined"&&MF.n)||0}
  function MF_L(){return (typeof MF!=="undefined"&&MF.lang)||"en"}
@@ -9021,10 +9023,11 @@ document.getElementById("mfEpGo").onclick=function(){go(document.getElementById(
  function setup(){try{caps()}catch(e){}
   for(var n=1;n<=4;n++){var el=document.getElementById("mfTxO"+n);if(!el||el.parentNode.querySelector(".mfNmChem"))continue;
    var b=mkBtn();b.style.cssText="position:absolute;right:6px;top:40px;z-index:2;padding:4px 8px;border:0;border-radius:8px;background:#0f766e;color:#fff;font-weight:700;font-size:12px";
-   b.onclick=(function(bb,e2){return function(ev){ev.preventDefault();ask(bb,e2)}})(b,el);el.parentNode.appendChild(b)}
+   b.onclick=(function(bb,e2){return function(ev){ev.preventDefault();ask(bb,e2)}})(b,el);el.parentNode.appendChild(b);
+  if(!el.parentNode.querySelector(".mfClr")){var cb=mkClr(el);cb.style.cssText="position:absolute;right:92px;top:40px;z-index:2;padding:4px 10px;border:0;border-radius:8px;background:#b91c1c;color:#fff;font-weight:700;font-size:12px";el.parentNode.appendChild(cb)}}
   var q=document.getElementById("mfTxQ"),lab=document.getElementById("mfTxQL");
   if(q&&lab&&!document.querySelector("#mfNmQ")){var bq=mkBtn();bq.id="mfNmQ";bq.style.cssText="margin:0 0 0 6px;padding:4px 8px;border:0;border-radius:8px;background:#0f766e;color:#fff;font-weight:700;font-size:12px";
-   bq.onclick=function(ev){ev.preventDefault();ask(bq,q)};var row=lab.closest("div");if(row)row.appendChild(bq)}}
+   bq.onclick=function(ev){ev.preventDefault();ask(bq,q)};var row=lab.closest("div");if(row){row.appendChild(bq);var cq=mkClr(q);cq.style.cssText="margin:0 0 0 6px;padding:4px 10px;border:0;border-radius:8px;background:#b91c1c;color:#fff;font-weight:700;font-size:12px";row.appendChild(cq)}}}
  setup();setInterval(setup,1500)})();
 </script>
 <script>
