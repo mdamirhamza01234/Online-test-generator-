@@ -7220,6 +7220,7 @@ function omDeFoot(out){
         bt.style.cssText="margin:0;padding:0;width:38px;height:30px;font-size:"+(txt?"12px":"22px")+";font-weight:"+(txt?"700":"600")+";line-height:1;display:inline-flex;align-items:center;justify-content:center";
         bt.onclick=x[2];d.appendChild(bt)});nv.appendChild(d)}
     var _ad=document.createElement("span");_ad.style.cssText="display:inline-flex;margin-right:2px";tick(_ad,"AI",!!TX.ai,function(){TX.ai=!TX.ai;try{localStorage.setItem('om_ai_on',TX.ai?'1':'')}catch(e){}drawTg();if(TX.ai&&!aiKey())say('AI ke liye pehle \u2699 Settings mein Gemini API key daalo.',true);else say(TX.ai?'AI ON: box select karo, target chuno, Auto-fill dabao \u2014 Gemini picture se text / LaTeX bharega.':'AI OFF.')});
+    tick(_ad,"2C",!!$("mfTwo").checked,function(){var t=$("mfTwo");t.checked=!t.checked;if(!t.checked)mfClearParts();try{mfParts()}catch(e){}drawTg();say(t.checked?'2C ON: pehla box select karke Auto-fill / AI dabao (crop 1 save hoga), phir dusra box (page / column badal sakte ho) select karke dobara dabao - dono ek saath AI ko jayenge.':'2C OFF.')});
     navRow("P",[_ad,["Que","Question PDF (is Q ka page)",function(){showPdf("q")}],["Sol","Solution PDF (is Q ka page)",function(){showPdf("s")}],["\u2039","Pichla page",function(){var o=$("mfPrev");if(o)o.click()}],["\u203a","Agla page",function(){var o=$("mfNext");if(o)o.click()}]]);
     var qj=document.createElement("input");qj.type="number";qj.min="1";qj.setAttribute("inputmode","numeric");qj.placeholder="Q no.";qj.title="Is question number par jao";qj.setAttribute("aria-label","Jump to question number");
     qj.style.cssText="margin:0;padding:0 2px;width:40px;height:30px;box-sizing:border-box;text-align:center;font-size:12px;flex:none;border:1px solid var(--line);border-radius:8px";
@@ -7239,7 +7240,12 @@ function omDeFoot(out){
   var _ui=mfUI;mfUI=function(){var r=_ui.apply(this,arguments);try{sync()}catch(e){console.warn("mfTx",e)}return r};
   new MutationObserver(function(){try{sync()}catch(e){}}).observe($("mfBody"),{attributes:true,attributeFilter:["hidden"]});
   ["mfTxQ","mfTxO1","mfTxO2","mfTxO3","mfTxO4"].forEach(function(id){$(id).addEventListener("input",pv2)});
-  async function imgSel(){var c=await mfCrop();if(!c)return null;var b=c.toDataURL("image/jpeg",0.92).split(",")[1];c.width=c.height=0;return b}
+  async function imgSel(){
+    /* 2C tick: crop 1 (saved earlier) + the current crop are joined into ONE picture */
+    if($("mfTwo").checked&&MF.parts.length&&MF.sel){var c2=await mfCrop();if(!c2)return null;
+      var cs=MF.parts.map(function(p){var k=document.createElement("canvas");k.width=p.cv.width;k.height=p.cv.height;k.getContext("2d").drawImage(p.cv,0,0);return k});cs.push(c2);
+      var jb=joinParts(cs);mfClearParts();mfParts();return jb}
+    var c=await mfCrop();if(!c)return null;var b=c.toDataURL("image/jpeg",0.92).split(",")[1];c.width=c.height=0;return b}
   /* v29: an SVG that is mostly blank compared with the real crop (figure is a picture inside the PDF) -> trace the picture instead */
   function inkOf(c){var w=Math.max(1,Math.min(300,c.width)),h=Math.max(1,Math.round(c.height*w/Math.max(1,c.width))),t=document.createElement("canvas");t.width=w;t.height=h;
     var g=t.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,w,h);g.drawImage(c,0,0,w,h);var d=g.getImageData(0,0,w,h).data,n=0;
