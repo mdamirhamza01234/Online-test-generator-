@@ -509,8 +509,33 @@ function split(text){
     p=b;
   }
   if(p<s.length)out.push({t:s.slice(p)});
-  return out;
+  return polyBr(out);
 }
+/* polymer brackets:  $( \chemfig{..} )_n$  /  \left[ \chemfig{..} \right]_{n}  -> one picture with tall brackets and the subscript */
+function polyBr(out){
+  var i=1;
+  while(i<out.length-1){
+    var pr=out[i-1],cu=out[i],nx=out[i+1];
+    if(cu.c!=null&&pr.t!=null&&nx.t!=null&&cu.c.charAt(0)!=="\u0001"){
+      var mo=/(?:\$\s*)?(?:\\left\s*)?([(\[])[\s$\u200b]*$/.exec(pr.t),mc=/^[\s$\u200b]*(?:\\right\s*)?([)\]])\s*(?:_\s*(?:\{([^{}]*)\}|(\w+)))?(?:\s*\$)?/.exec(nx.t);
+      if(mo&&mc){
+        pr.t=pr.t.slice(0,mo.index);nx.t=nx.t.slice(mc[0].length);
+        cu.c="\u0001P"+mo[1]+"\u0003"+(mc[2]||mc[3]||"")+"\u0003"+cu.c;
+        if(!pr.t.trim()){out.splice(i-1,1);i--}
+        if(!nx.t.trim()){var ix=out.indexOf(nx);if(ix>=0)out.splice(ix,1)}
+        continue}}
+    i++}
+  return out}
+function polySvg(code){
+  var m=/^\u0001P(.)\u0003([^\u0003]*)\u0003([\s\S]*)$/.exec(code),sv=svg(m[3]),vb=/viewBox="([-\d.\s]+)"/.exec(sv||"");
+  if(!vb)return sv;var v=vb[1].trim().split(/\s+/).map(Number),x=v[0],y=v[1],w=v[2],h=v[3],sq=m[1]==="[",sub=m[2];
+  var padR=sub?10+sub.length*9:6,bx0=x+7,bx1=x+w-7,y0=y+2,y1=y+h-2,t=6,d;
+  function br(xx,dir){return sq?'M'+r1(xx+dir*-t)+' '+r1(y0)+'H'+r1(xx)+'V'+r1(y1)+'H'+r1(xx+dir*-t):'M'+r1(xx+dir*-t)+' '+r1(y0)+'Q'+r1(xx+dir*t*0.6)+' '+r1((y0+y1)/2)+' '+r1(xx+dir*-t)+' '+r1(y1)}
+  var g='<g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="'+br(bx0,-1).replace(/^M/,"M")+'"/><path d="'+br(bx1,1)+'"/></g>';
+  if(sub)g+='<text x="'+r1(bx1+5)+'" y="'+r1(y1+4)+'" font-size="15" font-style="italic" fill="currentColor" stroke="none" font-family="Times New Roman,serif">'+sub.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/[{}\\]/g,"")+'</text>';
+  var nw=w+padR-6,nh=h+8;
+  return sv.replace(vb[0],'viewBox="'+r1(x)+" "+r1(y)+" "+r1(nw)+" "+r1(nh)+'"').replace(/width="[\d.]+em"/,'width="'+r1(nw/FS)+'em"').replace(/height="[\d.]+em"/,'height="'+r1(nh/FS)+'em"').replace(/<\/svg>\s*$/,g+"</svg>")}
+
 
 /* ---------- \chemscheme: a molecule + arrows (also a line that splits into several arrows) ----------
    \chemscheme{ \chemfig{...} ## H_2/Ni >> (a) >> Cl_2/h\nu \\ Monochlorination >> (c) ## O_3 \\ Zn/H_2O >> (b) Number of product }
@@ -619,8 +644,8 @@ function fixCode(c){if(typeof c!=="string")return c;
       }catch(e){}});
     return '<svg xmlns="http://www.w3.org/2000/svg" data-code="'+encodeURIComponent(code)+'" viewBox="0 0 '+W+' '+H+'" width="'+W+'" style="max-width:100%;height:auto;overflow:hidden" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" font-family="Arial,sans-serif">'+s+'</svg>'}
 
-var svg0=svg,parse0=parse;svg=function(c){return typeof c==="string"&&c.indexOf("\u0001G")===0?codeSvg(c.slice(2)):typeof c==="string"&&c.indexOf("\u0001S")===0?schemeSvg(c.slice(2)):svg0(fixCode(c))};parse=function(c){return parse0(fixCode(c))};
-g.CHEMFIG={svg:svg,parse:parse,split:split,fix:fixCode,version:"1.23"};
+var svg0=svg,parse0=parse;svg=function(c){return typeof c==="string"&&c.indexOf("\u0001P")===0?polySvg(c):typeof c==="string"&&c.indexOf("\u0001G")===0?codeSvg(c.slice(2)):typeof c==="string"&&c.indexOf("\u0001S")===0?schemeSvg(c.slice(2)):svg0(fixCode(c))};parse=function(c){return parse0(fixCode(c))};
+g.CHEMFIG={svg:svg,parse:parse,split:split,fix:fixCode,version:"1.24"};
 })(typeof window!=="undefined"?window:this);
 if(typeof module!=="undefined")module.exports=(typeof window!=="undefined"?window:this).CHEMFIG;
 
