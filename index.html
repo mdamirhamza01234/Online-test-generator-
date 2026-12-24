@@ -1241,6 +1241,24 @@ function repairSeq(pages,cols,r,N){
     return {m:m2,last:r.last,sizes:r.sizes,holes:r.holes,tot:r.tot}
   }catch(e){console.warn("repairSeq",e);return r}
 }
+/* options printed as (a)(b)(c)(d) / (A)(B)(C)(D) -> (1)(2)(3)(4), so the mock test can split them (only when the question has no (1)-(4) series already) */
+function letterOpts(t){
+  try{
+    t=String(t||"");if(!t||/(^|\s)\(\s*1\s*\)[\s\S]*\(\s*2\s*\)[\s\S]*\(\s*3\s*\)/.test(t))return t;
+    var L=["a","b","c","d"];
+    for(var cs=0;cs<2;cs++){
+      var up=cs===1,pos=[],from=t.length,ok=true;
+      for(var k=3;k>=0;k--){
+        var ch=up?L[k].toUpperCase():L[k],re=new RegExp("(^|[\\s>])(\\(\\s*"+ch+"\\s*\\)"+(k===2?"|"+ch+"\\)":"")+")(?=\\s|\\$|\u2039|\\S)","g"),best=-1,m,seg=t.slice(0,from);
+        while((m=re.exec(seg)))best=m.index+m[1].length;
+        if(best<0){ok=false;break}
+        pos[k]={i:best,len:(/^\(/.test(seg.slice(best))?seg.slice(best).indexOf(")")+1:2)};from=best}
+      if(!ok)continue;
+      var out="",last=0;
+      for(var q=0;q<4;q++){out+=t.slice(last,pos[q].i)+"("+(q+1)+")";last=pos[q].i+pos[q].len}
+      return out+t.slice(last)}
+  }catch(e){console.warn("letterOpts",e)}
+  return t}
 function pickSol(pages,cols,from,after){
   var cur=after,fr=from,first=null;
   for(var k=0;k<4;k++){
@@ -5531,7 +5549,7 @@ async function extractTasks(doc,tasks,label,p0,p1){
       if(--o.t.left===0){
         var figsAll=[],tx=[],flAll=[],posAll=[];
         o.t.parts.forEach(function(q){if(!q)return;var off=figsAll.length;tx.push(q.t.replace(/‹fig:(\d+)›/g,function(m,k){return "‹fig:"+(+k+off)+"›"}));figsAll=figsAll.concat(q.f);posAll=posAll.concat(q.fp||[]);flAll=flAll.concat(q.fl)});
-        var rr2=TXF.fixText(omStrip(tx.filter(Boolean).join("\n"),o.t.n,sol));rr2=hangMark(String(rr2||"")).replace(/\u0005/g,"\u00a0");
+        var rr2=TXF.fixText(omStrip(tx.filter(Boolean).join("\n"),o.t.n,sol));rr2=hangMark(String(rr2||"")).replace(/\u0005/g,"\u00a0");if(!sol)rr2=letterOpts(rr2);
         if(rr2||figsAll.length)out[o.t.n]=rr2||"";
         if(figsAll.length){FIG[o.t.n]=figsAll;POS[o.t.n]=posAll}
         if(flAll.length)FLG[o.t.n]=flAll;
