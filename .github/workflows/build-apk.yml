@@ -65,10 +65,13 @@ jobs:
         run: |
           D=android/app/src/main/java/com/neet/testgenerator
           mkdir -p "$D"
-          cp UpdateChecker.java AppUpdaterPlugin.java MainActivity.java "$D/"
+          cp UpdateChecker.java AppUpdaterPlugin.java MainActivity.java KeepAliveService.java "$D/"
           sed -i '0,/^dependencies {/s//dependencies {\n    implementation "androidx.work:work-runtime:2.9.1"/' android/app/build.gradle
           M=android/app/src/main/AndroidManifest.xml
           grep -q POST_NOTIFICATIONS "$M" || sed -i 's#<application#<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n    <application#' "$M"
+          # background OCR: foreground service + wake lock
+          grep -q "FOREGROUND_SERVICE_DATA_SYNC" "$M" || sed -i 's#<application#<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />\n    <uses-permission android:name="android.permission.WAKE_LOCK" />\n    <application#' "$M"
+          grep -q "KeepAliveService" "$M" || sed -i 's#</application>#    <service android:name="com.neet.testgenerator.KeepAliveService" android:exported="false" android:foregroundServiceType="dataSync" />\n    </application>#' "$M"
           FP=android/app/src/main/res/xml/file_paths.xml
           if [ -f "$FP" ] && ! grep -q "cache-path" "$FP"; then sed -i 's#</paths>#    <cache-path name="tg_updates" path="." />\n</paths>#' "$FP"; fi
           cat "$FP" | head -12; grep -n "fileprovider" "$M" | head -2

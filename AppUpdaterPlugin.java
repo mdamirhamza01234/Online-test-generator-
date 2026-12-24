@@ -34,6 +34,30 @@ public class AppUpdaterPlugin extends Plugin {
         notifyListeners("progress", o);
     }
 
+    /** Start / stop the foreground service that keeps OCR running with the screen off. */
+    @PluginMethod
+    public void keepAlive(final PluginCall call) {
+        try {
+            Context c = getContext();
+            boolean on = Boolean.TRUE.equals(call.getBoolean("on", false));
+            Intent i = new Intent(c, KeepAliveService.class);
+            if (on) {
+                i.putExtra("text", call.getString("text", "OCR / AI OCR is running in the background..."));
+                if (Build.VERSION.SDK_INT >= 33 && c.checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED && getActivity() != null) {
+                    getActivity().requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 7312);
+                }
+                MainActivity.keep = true;
+                if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i); else c.startService(i);
+            } else {
+                MainActivity.keep = false;
+                c.stopService(i);
+            }
+            call.resolve();
+        } catch (Throwable t) {
+            call.reject(t.getClass().getSimpleName() + ": " + String.valueOf(t.getMessage()));
+        }
+    }
+
     @PluginMethod
     public void info(final PluginCall call) {
         Context c = getContext();

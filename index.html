@@ -9302,6 +9302,19 @@ async function nameToChemfig(name){
 }
 window.CHE2={nameToChemfig:nameToChemfig,lookup:lookup,parse:parse,chemfig:chemfig,foldH:foldH};
 })();
+
+/* Android app: keep OCR / AI OCR running with the screen off (foreground service + wake lock) */
+(function(){
+  var on=false,ac=null,osc=null;
+  function plug(){try{return window.Capacitor&&Capacitor.isPluginAvailable&&Capacitor.isPluginAvailable("AppUpdater")?Capacitor.Plugins.AppUpdater:null}catch(e){return null}}
+  function silent(start){try{
+    if(start){var A=window.AudioContext||window.webkitAudioContext;if(!A)return;ac=ac||new A();var g=ac.createGain();g.gain.value=0.0001;osc=ac.createOscillator();osc.frequency.value=20;osc.connect(g);g.connect(ac.destination);osc.start();try{ac.resume()}catch(e){}}
+    else{if(osc){osc.stop();osc=null}}}catch(e){}}
+  function set(v){if(v===on)return;on=v;var P=plug();if(P&&P.keepAlive){try{P.keepAlive({on:v,text:v?"OCR / AI OCR is running - you can lock the screen":""}).catch(function(){})}catch(e){}}silent(v)}
+  function init(){var g=document.getElementById("go");if(!g)return;
+    new MutationObserver(function(){set(!!g.disabled)}).observe(g,{attributes:true,attributeFilter:["disabled"]})}
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init()
+})();
 </script>
 </body>
 </html>
