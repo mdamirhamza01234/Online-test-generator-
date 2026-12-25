@@ -9279,9 +9279,31 @@ async function getMol(name) {
 
 function foldH(model){model.bonds.forEach(function(b){[[b.a,b.b],[b.b,b.a]].forEach(function(p){var i=p[0],j=p[1];if(model.atoms[i].el==="H"&&model.atoms[j].el!=="H"&&!b.stereo){model.atoms[i].hide=true;model.atoms[j].h++}})})}
 
-async function lookup(name){
+var ABBR={DMF:"N,N-dimethylformamide",DMSO:"dimethyl sulfoxide",THF:"tetrahydrofuran",TFA:"trifluoroacetic acid",DCM:"dichloromethane",TNT:"2,4,6-trinitrotoluene",DMBA:"7,12-dimethylbenz[a]anthracene",MTBE:"tert-butyl methyl ether",EtOH:"ethanol",MeOH:"methanol",AcOH:"acetic acid",EtOAc:"ethyl acetate",DMAP:"4-dimethylaminopyridine",DCC:"N,N'-dicyclohexylcarbodiimide",NBS:"N-bromosuccinimide",BHT:"butylated hydroxytoluene",PAH:"benzene"};
+function nameVariants(name){
+  var v=[],seen={};function add(x){x=(x||"").replace(/\s+/g," ").trim();if(x&&!seen[x]){seen[x]=1;v.push(x)}}
+  add(name);
+  var n=name.trim();
+  /* short forms: DB[a,l]P, B[a]P, DB[a,h]A, DMF ... */
+  var e=n.replace(/\bDB\[([a-z,]+)\]P\b/g,"dibenzo[$1]pyrene").replace(/\bDB\[([a-z,]+)\]A\b/g,"dibenz[$1]anthracene").replace(/\bB\[([a-z,]+)\]P\b/g,"benzo[$1]pyrene").replace(/\bB\[([a-z,]+)\]A\b/g,"benz[$1]anthracene").replace(/\b([A-Za-z]{2,5})\b/g,function(m){return ABBR[m]||m});
+  add(e);
+  [n,e].forEach(function(x){
+    /* drop stereo descriptors: (-)-, (+)-, (+/-)-, trans-, cis-, 11R,12R-, (R)-, (E)- ... */
+    var t=x.replace(/\(\s*[+\-\u00b1\u2212](?:\/[+\-])?\s*\)\s*-?/g,"").replace(/\b(?:rac|meso)-/gi,"").replace(/\b(?:trans|cis|syn|anti|endo|exo)-/gi,"").replace(/-(\d+)[RS]\s*,\s*(\d+)[RS]-(?=\w*(?:ol|one|oic acid|amine)\b)/g,"-$1,$2-").replace(/\b\d+[a-z]?[RSEZ](?:\s*,\s*\d+[a-z]?[RSEZ])*-/g,"").replace(/\(\s*[RSEZ](?:\s*,\s*[RSEZ])*\s*\)-?/g,"").replace(/\(\s*\d+[a-z]?[RSEZ](?:\s*,\s*\d+[a-z]?[RSEZ])*\s*\)-?/g,"").replace(/^-+|-+$/g,"").replace(/--+/g,"-").replace(/^\s*-\s*/,"");
+    add(t);
+    /* "<PAH>-11,12-diol" of a hydrocarbon is the dihydrodiol */
+    var m=/^(.*?\])?([a-z]+)-(\d+),(\d+)-diol$/i.exec(t);
+    var d=/^(.*?)(\d+),(\d+)-dihydro/i.test(t);
+    var m2=/^((?:[a-z]+\[[^\]]+\][a-z]+))-(\d+),(\d+)-diol$/i.exec(t);
+    if(m2&&!d)add(m2[2]+","+m2[3]+"-dihydro"+m2[1]+"-"+m2[2]+","+m2[3]+"-diol")});
+  return v}
+async function lookup1(name){
   try{return [await getMol(name),"PubChem"]}
   catch(first){try{return [await opsin(name),"OPSIN"]}catch(second){throw new Error("PubChem: "+first.message+" | OPSIN: "+second.message)}}}
+async function lookup(name){
+  var vs=nameVariants(name),errs=[];
+  for(var i=0;i<vs.length;i++){try{var r=await lookup1(vs[i]);if(i>0)r.push(vs[i]);return r}catch(e){errs.push(vs[i]+" -> "+e.message)}}
+  throw new Error(errs.join(" || "))}
 function collapseGroups(m){var A=m.atoms,B=m.bonds;
   function nb(i){var r=[];B.forEach(function(b){if(A[b.a].hide||A[b.b].hide)return;if(b.a===i)r.push({to:b.b,o:b.order,b:b});else if(b.b===i)r.push({to:b.a,o:b.order,b:b})});return r}
   function term(j){return nb(j).length===1}
