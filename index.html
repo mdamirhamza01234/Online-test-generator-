@@ -6644,7 +6644,7 @@ function omDeFoot(out){
   var _optAIbusy=false;
   async function optAIOCR(btn){
     if(_optAIbusy)return;if(!aiKey()){say("Pehle \u2699 Settings mein Gemini API key daalo.",true);return}
-    var ks=[];for(var k=0;k<TX.figs.length;k++)if(/^mfTxO[1-4]$/.test(figWhere(k)))ks.push(k);
+    var ks=[];for(var k=0;k<TX.figs.length;k++)if(isOptFig(k))ks.push(k);
     if(!ks.length){say("Options mein koi img/SVG nahi mila.",true);return}
     _optAIbusy=true;var lab=btn.textContent,t0=Date.now(),tm=setInterval(function(){btn.textContent="\u23f1 "+((Date.now()-t0)/1000).toFixed(1)+"s"},100);
     say("Gemini "+ks.length+" option ek saath padh raha hai ...");
@@ -6673,6 +6673,7 @@ function omDeFoot(out){
   $("mfTxPv").addEventListener("click",function(e){var b=e.target&&e.target.closest&&e.target.closest("#mfRmOptFig");if(!b)return;
     var n=0;["mfTxO1","mfTxO2","mfTxO3","mfTxO4"].forEach(function(id){var t=$(id);if(!t)return;
       t.value=t.value.replace(/[ \t]*\u2039fig:\d+\u203a[ \t]*/g,function(){n++;return " "}).replace(/[ \t]+$/,"")});
+    var tq=$("mfTxQ"),pq=optMark(tq.value);if(pq>=0){var hd=tq.value.slice(0,pq),tl=tq.value.slice(pq).replace(/[ \t]*\u2039fig:\d+\u203a[ \t]*/g,function(){n++;return " "});tq.value=(hd+tl).replace(/[ \t]+$/gm,"")}
     if(!n){say("Options mein koi img/SVG nahi mila.",true);return}
     pruneFigs();pv2();say(n+" option img/SVG hata diye.")});
   $("mfTxPv").addEventListener("change",async function(e){var c=e.target;if(!c||c.id!=="mfAllTx")return;
@@ -6681,7 +6682,7 @@ function omDeFoot(out){
     _allTxBusy=true;c.disabled=true;var ok=0,bad=0,last="",k=0;
     try{
       while(k<TX.figs.length){var w=figWhere(k);
-        if(/^mfTxO[1-4]$/.test(w)){
+        if(isOptFig(k)){
           say("Option ke img/SVG text mein badal raha hoon ... ("+(ok+bad+1)+")");
           try{await figToText(k);ok++}catch(er){bad++;last=er.message;k++}
         }else k++}
@@ -6853,6 +6854,8 @@ function omDeFoot(out){
   }
   function figWhere(k){var ids=["mfTxQ","mfTxO1","mfTxO2","mfTxO3","mfTxO4"],tag="\u2039fig:"+k+"\u203a";
     for(var j=0;j<ids.length;j++){var e=$(ids[j]);if(e&&e.value.indexOf(tag)>=0)return ids[j]}return ""}
+  function optMark(v){var m=/(^|\s)\(1\)(\s|$)/.exec(v);return m?m.index:-1}
+  function isOptFig(k){var w=figWhere(k);if(/^mfTxO[1-4]$/.test(w))return true;if(w==="mfTxQ"){var v=$("mfTxQ").value,p=optMark(v);return p>=0&&v.indexOf("\u2039fig:"+k+"\u203a")>p}return false}
   function moveFig(k,id,nm){var ids=["mfTxQ","mfTxO1","mfTxO2","mfTxO3","mfTxO4"],re=new RegExp("\\s*\u2039fig:"+k+"\u203a","g");
     ids.forEach(function(x){var e=$(x);e.value=e.value.replace(re,"").trim()});
     var t=$(id);
@@ -7099,7 +7102,7 @@ function omDeFoot(out){
       +'<button type="button" class="sec" id="mfAdvOCR" title="Chemistry: advanced structure / reaction scheme ke liye khaas prompt" onclick="window.__mfAdvOCR(this)" style="'+qb+';color:#fff;background:#0f766e;border-color:#0f766e;font-weight:700;display:none">A-OCR</button>'
       +'</div><div id="mfTxSlot" style="margin-left:auto;display:flex;min-width:0"></div></div>'}
   /* v29-24: "All opt img/SVG to text" tick on the right of the ANSWER heading (question step only) */
-  function hasOptFig(){try{for(var k=0;k<TX.figs.length;k++){if(/^mfTxO[1-4]$/.test(figWhere(k)))return true}}catch(e){}return false}
+  function hasOptFig(){try{for(var k=0;k<TX.figs.length;k++){if(isOptFig(k))return true}}catch(e){}return false}
   function pvBox(lab,col,html){var tk=(lab==="Answer"&&MF.step==="q"&&hasOptFig())?'<button type="button" id="mfOptAI" style="background:#7c3aed;color:#fff;border:0;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:700;margin-right:8px">Opt AI OCR</button><button type="button" id="mfRmOptFig" style="background:#dc2626;color:#fff;border:0;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:700;white-space:nowrap">Remove All opt img/SVG</button>':"";
     if(lab==="Answer")tk+='<span style="margin-left:auto;display:inline-flex;gap:4px;align-items:center"><input id="mfAJ" type="number" min="1" inputmode="numeric" placeholder="Q no." title="Is question number par jao" aria-label="Jump to question number" onkeydown="if(event.key===\'Enter\'){event.preventDefault();window.__mfJump(this)}" style="margin:0;padding:0 2px;width:58px;height:32px;box-sizing:border-box;text-align:center;font-size:13px;border:1px solid #9fb0c8;border-radius:8px"><button type="button" title="Jump to question" onclick="window.__mfJump(document.getElementById(\'mfAJ\'))" style="margin:0;padding:0 12px;height:32px;font-size:13px;font-weight:700;background:#fff;color:#1d4ed8;border:1px solid #9fb0c8;border-radius:8px">Go</button></span>';
     var sol=/^solution/i.test(lab),op=!!window.__pvSolOpen,arr=sol?'<button type="button" aria-label="Show or hide solution" onclick="window.__pvSolOpen=!window.__pvSolOpen;var o=window.__pvSolOpen,c=this.closest(\'[data-pvb]\').querySelector(\'.pvc\');c.style.display=o?\'\':\'none\';this.firstChild.style.transform=o?\'rotate(180deg)\':\'none\'" style="margin-left:auto;padding:2px 8px;background:#fff;border:1px solid #9fb0c8;border-radius:7px;color:#1d4ed8;display:inline-flex;align-items:center"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;transition:transform .15s;transform:'+(op?'rotate(180deg)':'none')+'"><path d="m6 9 6 6 6-6"/></svg></button>':"";
