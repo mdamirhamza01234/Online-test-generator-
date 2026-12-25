@@ -31,7 +31,7 @@ jobs:
           VERCEL_URL: ${{ vars.VERCEL_URL || 'https://mock-test-generator-blue.vercel.app' }}
         run: |
           mkdir -p www/libs
-          cp index.html KaTeX-equation-file-v3.html chemfig-equation-file.html mock-template-file.html times-new-roman.zip www/
+          cp index.html KaTeX-equation-file-v3.html chemfig-equation-file.html che2str-smiles.js mock-template-file.html times-new-roman.zip www/
           cp node_modules/pdfjs-dist/build/pdf.min.js node_modules/pdfjs-dist/build/pdf.worker.min.js www/libs/
           cp node_modules/pdf-lib/dist/pdf-lib.min.js www/libs/
           cp -r node_modules/pdfjs-dist/cmaps www/libs/cmaps

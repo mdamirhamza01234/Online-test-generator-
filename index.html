@@ -7651,7 +7651,7 @@ function omDeFoot(out){
     var oldTg=TX.tg;
     try{
       if(!R||!MF.n)return;
-      if(part&&MF.step!=="q"){say("Ye AI button sirf Question step me kaam karta hai.",true);return}
+      if(part&&part!=="q"&&MF.step!=="q"){say("Option AI sirf Question step me kaam karta hai.",true);return}
       if(part)TX.tg=part;
       if(!aiKey()){say("Pehle ⚙ Settings mein Gemini API key daalo.",true);return}
       var lab=btn&&btn.textContent,t0=Date.now(),tm=btn&&setInterval(function(){btn.textContent="⏱ "+((Date.now()-t0)/1000).toFixed(1)+"s"},100);
@@ -9064,7 +9064,7 @@ document.getElementById("mfEpGo").onclick=function(){go(document.getElementById(
   el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}))}
  function openNameModal(){
   var ov=document.createElement("div");ov.style.cssText="position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.55);display:flex;align-items:flex-start;justify-content:center;padding:70px 16px 0";
-  ov.innerHTML='<div style="background:#fff;color:#111;border-radius:14px;padding:16px;width:100%;max-width:420px;box-shadow:0 10px 40px rgba(0,0,0,.4);font:15px system-ui,sans-serif"><div style="font-weight:700;margin-bottom:4px">\u2697 Molecule ka naam</div><div id="nmHint" style="font-size:13px;color:#555;margin-bottom:8px">Jaise Aspirin, 2-bromobutane, benzoic acid</div><div id="nmBox"><input id="nmIn" type="text" autocomplete="off" style="width:100%;box-sizing:border-box;padding:10px;border:1px solid #888;border-radius:9px;font-size:16px"></div><div style="display:flex;gap:10px;justify-content:flex-end;margin-top:12px"><button id="nmNo" type="button" style="padding:8px 14px;border-radius:9px;border:1px solid #888;background:#fff;color:#111;font-weight:700">Cancel</button><button id="nmPlus" type="button" title="Dusra molecule jodo" style="padding:8px 16px;border-radius:9px;border:0;background:#2563eb;color:#fff;font-weight:700;font-size:16px">+</button><button id="nmOk" type="button" style="padding:8px 18px;border-radius:9px;border:0;background:#0f766e;color:#fff;font-weight:700">OK</button></div></div>';
+  ov.innerHTML='<div style="background:#fff;color:#111;border-radius:14px;padding:16px;width:100%;max-width:420px;box-shadow:0 10px 40px rgba(0,0,0,.4);font:15px system-ui,sans-serif"><div style="font-weight:700;margin-bottom:4px">\u2697 Molecule ka naam ya SMILES</div><div id="nmHint" style="font-size:13px;color:#555;margin-bottom:8px">Naam: Aspirin, 2-bromobutane  |  SMILES: CC(=O)Oc1ccccc1C(=O)O</div><div id="nmBox"><input id="nmIn" type="text" autocomplete="off" style="width:100%;box-sizing:border-box;padding:10px;border:1px solid #888;border-radius:9px;font-size:16px"></div><div style="display:flex;gap:10px;justify-content:flex-end;margin-top:12px"><button id="nmNo" type="button" style="padding:8px 14px;border-radius:9px;border:1px solid #888;background:#fff;color:#111;font-weight:700">Cancel</button><button id="nmPlus" type="button" title="Dusra molecule jodo" style="padding:8px 16px;border-radius:9px;border:0;background:#2563eb;color:#fff;font-weight:700;font-size:16px">+</button><button id="nmOk" type="button" style="padding:8px 18px;border-radius:9px;border:0;background:#0f766e;color:#fff;font-weight:700">OK</button></div></div>';
   document.body.appendChild(ov);var inp=ov.querySelector("#nmIn"),hint=ov.querySelector("#nmHint"),res,P=new Promise(function(r){res=r});
   var box=ov.querySelector("#nmBox");
   function vals(){var r=[];box.querySelectorAll("input").forEach(function(i){if(i.value.trim())r.push(i.value.trim())});return r.length?r:null}
@@ -9105,13 +9105,16 @@ document.getElementById("mfEpGo").onclick=function(){go(document.getElementById(
  function MF_L(){return (typeof MF!=="undefined"&&MF.lang)||"en"}
  function caps(){var N=MF_N(),L=MF_L(),map=(window.__cnStore?window.__cnStore():{});["q","1","2","3","4"].forEach(function(f){var el=document.getElementById(f==="q"?"mfTxQ":"mfTxO"+f);if(!el)return;var id="mfNmCap"+f,c=document.getElementById(id);var nm=map[N+"|"+L+"|"+f];
    if(!nm||!nm.length){if(c)c.remove();return}
-   if(!c){c=document.createElement("div");c.id=id;c.style.cssText="font-size:12px;color:#0f766e;margin:2px 0 6px;font-weight:600";el.parentNode.insertBefore(c,el.nextSibling)}
+   if(!c){c=document.createElement("div");c.id=id;c.style.cssText="font-size:12px;color:#0f766e;margin:2px 0 6px;font-weight:600";var rf=el.nextSibling;if(rf&&rf.classList&&rf.classList.contains("mfNmRow"))rf=rf.nextSibling;el.parentNode.insertBefore(c,rf)}
    c.textContent="AI ne naam likha: "+nm.join("  |  ")+"  (\u2697 Naam se is naam ka code lo)"})}
  function setup(){try{caps()}catch(e){}
   for(var n=1;n<=4;n++){var el=document.getElementById("mfTxO"+n);if(!el||el.parentNode.querySelector(".mfNmChem"))continue;
    var b=mkBtn();b.style.cssText="position:absolute;right:6px;top:40px;z-index:2;padding:4px 8px;border:0;border-radius:8px;background:#0f766e;color:#fff;font-weight:700;font-size:12px";
-   b.onclick=(function(bb,e2){return function(ev){ev.preventDefault();ask(bb,e2)}})(b,el);el.parentNode.appendChild(b);
-  if(!el.parentNode.querySelector(".mfClr")){var cb=mkClr(el);cb.style.cssText="position:absolute;right:92px;top:40px;z-index:2;padding:4px 10px;border:0;border-radius:8px;background:#b91c1c;color:#fff;font-weight:700;font-size:12px";el.parentNode.appendChild(cb)}}
+   b.style.cssText="margin:0;padding:4px 10px;border:0;border-radius:8px;background:#0f766e;color:#fff;font-weight:700;font-size:12px";
+   b.onclick=(function(bb,e2){return function(ev){ev.preventDefault();ask(bb,e2)}})(b,el);
+   var cb=mkClr(el);cb.style.cssText="margin:0;padding:4px 10px;border:0;border-radius:8px;background:#b91c1c;color:#fff;font-weight:700;font-size:12px";
+   var strip=document.createElement("div");strip.className="mfNmRow";strip.style.cssText="display:flex;gap:8px;justify-content:flex-end;margin:4px 0 2px;width:100%";strip.appendChild(cb);strip.appendChild(b);
+   el.parentNode.insertBefore(strip,el.nextSibling)}
   var q=document.getElementById("mfTxQ"),lab=document.getElementById("mfTxQL");
   if(q&&lab&&!document.querySelector("#mfNmQ")){var bq=mkBtn();bq.id="mfNmQ";bq.style.cssText="margin:0 0 0 6px;padding:4px 8px;border:0;border-radius:8px;background:#0f766e;color:#fff;font-weight:700;font-size:12px";
    bq.onclick=function(ev){ev.preventDefault();ask(bq,q)};var row=lab.closest("div");if(row){row.appendChild(bq);var cq=mkClr(q);cq.style.cssText="margin:0 0 0 6px;padding:4px 10px;border:0;border-radius:8px;background:#b91c1c;color:#fff;font-weight:700;font-size:12px";row.appendChild(cq)}}}
@@ -9318,7 +9321,7 @@ function collapseGroups(m){var A=m.atoms,B=m.bonds;
       if(d2.length===2&&h2.length===1&&r2.length===1){a.grp=["SO_3H","HO_3S"];d2.concat(h2).forEach(function(e){A[e.to].hide=true})}}
   })}
 async function nameToChemfig(name){
-  var r=await lookup(name),model=parse(r[0]);foldH(model);try{collapseGroups(model)}catch(eg){console.warn("collapse",eg)}
+  var r=(window.CHE2X&&await window.CHE2X.mol(name))||await lookup(name),model=parse(r[0]);foldH(model);try{collapseGroups(model)}catch(eg){console.warn("collapse",eg)}
   var code=chemfig(model,[]);
   return code.replace(/\n\\qquad\n/g,"  ").replace(/\\qquad/g,"  ").replace(/\\chemfig\{\}/g,"").trim()+"";
 }
@@ -9338,5 +9341,6 @@ window.CHE2={nameToChemfig:nameToChemfig,lookup:lookup,parse:parse,chemfig:chemf
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init()
 })();
 </script>
+<script src="che2str-smiles.js"></script>
 </body>
 </html>
