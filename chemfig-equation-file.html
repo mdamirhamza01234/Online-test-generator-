@@ -101,7 +101,7 @@ function parse(src){
   var pendQ={},uq=0;
   function closure(n){/* ?[name,{bond}] : first use marks the atom, second use draws a bond to it (chemfig ring-closing bond); bare ? pairs up in order */
     i++;var nm="",bt="-";
-    if(s.charAt(i)==="["){var q=s.indexOf("]",i);if(q<0)err("missing ]");var inner=s.slice(i+1,q);i=q+1;var parts=inner.split(/,(.*)/);nm=(parts[0]||"").trim();var o=(parts[1]||"").replace(/[{}\s]/g,"");if(/^[-=~]/.test(o))bt=o.charAt(0)}
+    if(s.charAt(i)==="["){var q=s.indexOf("]",i);if(q<0)err("missing ]");var inner=s.slice(i+1,q);i=q+1;var parts=inner.split(/,(.*)/);nm=(parts[0]||"").trim();var o=(parts[1]||"").replace(/[{}\s]/g,"");if(/^[-=~]/.test(o))bt=o.charAt(0);else if(o==="2")bt="=";else if(o==="3")bt="~"}
     if(!nm)nm="\u0002"+(uq%2===0?"a"+(uq/2|0):"a"+((uq-1)/2|0));uq++;
     if(pendQ[nm]){edge(pendQ[nm],n,bt,null,undefined);delete pendQ[nm]}else pendQ[nm]=n}
   function takeName(n){if(lastName){n.name=lastName;lastName=null}}
@@ -287,6 +287,14 @@ function build(code){
     }
     return 0.62*FS+ (Math.abs(dy)>0.9?0.12*FS:0);
   }
+  var cyc=null,adjM=null;
+  function cycleCentre(e){ /* shortest cycle (<=8 atoms) through edge e: centre of its atoms, or null */
+    if(!adjM){adjM={};G.edges.forEach(function(q){(adjM[q.a.id]=adjM[q.a.id]||[]).push([q.b,q]);(adjM[q.b.id]=adjM[q.b.id]||[]).push([q.a,q])})}
+    var prev={},qu=[e.a],seen={},k=0;seen[e.a.id]=1;
+    while(k<qu.length){var n=qu[k++];if(n===e.b)break;(adjM[n.id]||[]).forEach(function(p){if(p[1]===e||seen[p[0].id])return;seen[p[0].id]=1;prev[p[0].id]=n;qu.push(p[0])})}
+    if(!seen[e.b.id])return null;var pts=[],n2=e.b,g=0;while(n2&&g++<12){pts.push(n2);if(n2===e.a)break;n2=prev[n2.id]}
+    if(pts.length<3||pts.length>8||pts[pts.length-1]!==e.a)return null;
+    var sx=0,sy=0;pts.forEach(function(p){sx+=p.px;sy+=p.py});return [sx/pts.length,sy/pts.length]}
   G.edges.forEach(function(e){
     var a=e.a,b=e.b,dx=b.px-a.px,dy=b.py-a.py,len=Math.hypot(dx,dy);
     if(len<1)return;
@@ -304,6 +312,10 @@ function build(code){
         var sg=((cx-mx)*nx+(cy-my)*ny)>=0?1:-1,off=5.2,sh=0.14*len;
         line(x1,y1,x2,y2);
         line(x1+ux*sh+nx*sg*off,y1+uy*sh+ny*sg*off,x2-ux*sh+nx*sg*off,y2-uy*sh+ny*sg*off);
+      }else if(t.length===1&&(cyc=cycleCentre(e))){ /* plain "=" inside a ring (e.g. ring-closure bond): second line towards the ring centre */
+        var sg2=((cyc[0]-(a.px+b.px)/2)*nx+(cyc[1]-(a.py+b.py)/2)*ny)>=0?1:-1,sh2=0.14*len;
+        line(x1,y1,x2,y2);
+        line(x1+ux*sh2+nx*sg2*5.2,y1+uy*sh2+ny*sg2*5.2,x2-ux*sh2+nx*sg2*5.2,y2-uy*sh2+ny*sg2*5.2);
       }else if(t.charAt(1)==="_"||t.charAt(1)==="^"){ /* =_ : second line below, =^ : above (chemfig) */
         var sd=t.charAt(1)==="_"?1:-1,o2=4.6,shr=0.12*len;line(x1,y1,x2,y2);
         line(x1+ux*shr+nx*sd*o2,y1+uy*shr+ny*sd*o2,x2-ux*shr+nx*sd*o2,y2-uy*shr+ny*sd*o2);
@@ -645,7 +657,7 @@ function fixCode(c){if(typeof c!=="string")return c;
     return '<svg xmlns="http://www.w3.org/2000/svg" data-code="'+encodeURIComponent(code)+'" viewBox="0 0 '+W+' '+H+'" width="'+W+'" style="max-width:100%;height:auto;overflow:hidden" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" font-family="Arial,sans-serif">'+s+'</svg>'}
 
 var svg0=svg,parse0=parse;svg=function(c){return typeof c==="string"&&c.indexOf("\u0001P")===0?polySvg(c):typeof c==="string"&&c.indexOf("\u0001G")===0?codeSvg(c.slice(2)):typeof c==="string"&&c.indexOf("\u0001S")===0?schemeSvg(c.slice(2)):svg0(fixCode(c))};parse=function(c){return parse0(fixCode(c))};
-g.CHEMFIG={svg:svg,parse:parse,split:split,fix:fixCode,version:"1.24"};
+g.CHEMFIG={svg:svg,parse:parse,split:split,fix:fixCode,version:"1.25"};
 })(typeof window!=="undefined"?window:this);
 if(typeof module!=="undefined")module.exports=(typeof window!=="undefined"?window:this).CHEMFIG;
 
