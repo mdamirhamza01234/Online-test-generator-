@@ -82,7 +82,9 @@ async function paint(){
   if(msg.length)toast("\ud83d\udcd5 Naya question: "+msg.join(", "));
   if(Object.keys(cur).length){prevIdx=Object.assign(prevIdx||{},cur);Object.keys(cur).forEach(function(k){tellSeen(k,cur[k])})}}
 /* ---------- subject ---------- */
-function tagLine(r,p){var a=[];if(r.ch)a.push(esc(r.ch));if(r.why)a.push(esc(r.why));if(p){if(p.s)a.push("\u2713 "+p.s+"/"+SET.mst);if(p.w)a.push("\u2717 "+p.w+" baar galat")}return a.join(" \u2022 ")}
+function tagText(r){var a=[];if(r.cl)a.push(r.cl+"th");if(r.ch)a.push(r.ch);if(r.tp)a.push(r.tp);return a.join(" \u2022 ")}
+function chOrder(k,ch){var C=FB.CH&&FB.CH[k]||{},n=0;for(var c in C){var i=C[c].indexOf(ch);if(i>=0)return (+c)*100+i}return 9999}
+function tagLine(r,p){var a=[];if(r.ch)a.push(esc((r.cl?r.cl+"th \u2022 ":"")+r.ch+(r.tp?" \u2022 "+r.tp:"")));if(r.why)a.push(esc(r.why));if(p){if(p.s)a.push("\u2713 "+p.s+"/"+SET.mst);if(p.w)a.push("\u2717 "+p.w+" baar galat")}return a.join(" \u2022 ")}
 async function subject(k){
   var w=wrap(head(COL[k][2]+" "+NAME[k],"Load ho raha hai ...")+'<div id="mbBody"></div>');bindHead(w);
   var d=await sync(k),recs=d.recs,prog=d.prog;
@@ -92,7 +94,7 @@ async function subject(k){
   if(!act.length){B.innerHTML='<div style="opacity:.85">'+(nm?"Saare questions master ho gaye! \ud83c\udf89 Master Folder mein dekho.":"Abhi koi question nahi hai. MQAST mein question likho aur \ud83d\udcd5 dabao.")+(d.err?'<br><small style="color:#fca5a5">'+esc(d.err)+'</small>':"")+'</div>';return}
   var chs={},whys={};act.forEach(function(r){if(r.ch)chs[r.ch]=1;if(r.why)whys[r.why]=1});
   var weak=act.filter(function(r){return prog[r.id]&&prog[r.id].w}).length;
-  B.innerHTML='<div class="mbF"><label>Chapter<select id="mbCh" class="mbS"><option value="">Sab chapters</option>'+Object.keys(chs).sort().map(function(c){return '<option>'+esc(c)+'</option>'}).join("")+'</select></label><label>Galti ka type<select id="mbWy" class="mbS"><option value="">Sab</option>'+Object.keys(whys).map(function(c){return '<option>'+esc(c)+'</option>'}).join("")+'</select></label>'+
+  B.innerHTML='<div class="mbF"><label>Chapter<select id="mbCh" class="mbS"><option value="">Sab chapters</option>'+Object.keys(chs).sort(function(a,b){return chOrder(k,a)-chOrder(k,b)||(a<b?-1:1)}).map(function(c){return '<option>'+esc(c)+'</option>'}).join("")+'</select></label><label>Galti ka type<select id="mbWy" class="mbS"><option value="">Sab</option>'+Object.keys(whys).map(function(c){return '<option>'+esc(c)+'</option>'}).join("")+'</select></label>'+
    '<div style="display:flex;gap:10px"><label style="flex:1">Kitne questions<input id="mbNq" type="number" min="1" class="mbS"></label><label style="flex:1">Order<select id="mbOr" class="mbS"><option value="weak">Kamzor pehle</option><option value="shuffle">Shuffle</option><option value="old">Purane pehle</option></select></label></div></div>'+
    '<div id="mbSum" style="opacity:.8;font-size:13px;margin:-2px 0 12px"></div>'+
    '<button class="mbB" id="mbT" style="background:linear-gradient(135deg,'+COL[k][0]+','+COL[k][1]+')">\u25b6 Test do (Mock Test)</button><button class="mbB" id="mbR" style="background:#334155">\ud83d\udcd6 Padho (Question Read PDF)</button><button class="mbB" id="mbM" style="background:#1e293b;border:1px solid #475569">\ud83d\udccb Questions ki list</button>';
@@ -145,12 +147,13 @@ async function closeTest(){if(!testOv)return;var t=testOv;testOv=null;clearInter
 async function run(k,recs,read,prog){
   if(!recs.length)return;
   try{prep(k,recs)}catch(e){alert("Test data nahi bana: "+e.message);return}
+  window.__qTags=recs.map(tagText);
   if(read){var b=$("pdfBtn");if(b){pdfOpen=true;try{history.pushState({mb:"pdf"},"")}catch(e){}b.click();return}alert("PDF view nahi mila.");return}
   var parts;try{parts=window.build()}catch(e){alert("Mock test nahi bana: "+e.message);return}
   var o=document.createElement("div");o.style.cssText="position:fixed;inset:0;z-index:100060;background:#000;display:flex;flex-direction:column";
   o.innerHTML='<div style="display:flex;align-items:center;gap:10px;padding:6px 10px;background:#0b1220;color:#fff"><button id="mbX" style="background:#1e293b;color:#fff;border:0;border-radius:10px;padding:8px 14px;font-weight:700">\u2190 Mistake Book</button><span style="font-size:13px;opacity:.8">'+NAME[k]+' \u2022 '+recs.length+' Q</span></div>';
   var f=document.createElement("iframe");f.style.cssText="flex:1;border:0;width:100%;background:#fff";f.src=URL.createObjectURL(new Blob(parts,{type:"text/html"}));o.appendChild(f);document.body.appendChild(o);
-  var T={el:o,done:false},rec=false;testOv=T;try{history.pushState({mb:"test"},"")}catch(e){}
+  var T={el:o,done:false,tags:recs.map(tagText)},rec=false;testOv=T;f.onload=function(){try{var w=f.contentWindow,oq=w.qHtml,oo=w.optSplit,tg=function(i){var t=T.tags[i];return t?'<div style="display:inline-block;font:700 12px system-ui,sans-serif;color:#1e40af;background:#e0e7ff;border-radius:6px;padding:2px 8px;margin-bottom:6px">'+esc(t)+'</div><br>':""};w.qHtml=function(i){return tg(i)+oq(i)};w.optSplit=function(i,force){var r=oo(i,force);if(r&&typeof r.body==="string")r.body=tg(i)+r.body;return r}}catch(e){}};try{history.pushState({mb:"test"},"")}catch(e){}
   async function record(){if(rec)return;var w=f.contentWindow,res=[];try{if(!w.eval("done"))return;for(var i=0;i<recs.length;i++)res.push(w.eval("grade("+i+").c"))}catch(e){return}
     rec=true;var ok=0,bad=0,ms=0,now=Date.now(),ids=[];
     res.forEach(function(c,i){var r=recs[i],p=prog[r.id]||(prog[r.id]={s:0,w:0,c:0,m:0,l:0});

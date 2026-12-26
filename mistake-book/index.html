@@ -9380,8 +9380,8 @@ function cover(n){
 function items(w){
   var D=w.eval("DATA"),n=D.answers.length,i,c1=O.cols>=2,T=esc(g("title")||"Mock Test");
   function key(i){try{return w.keyTxt(i)}catch(e){var a=D.answers[i];return Array.isArray(a)?a.join(", "):String(a==null?"-":a)}}
-  function qb(i){var os=null,b;try{os=w.optSplit(i)}catch(e){}
-    try{b=os?os.body:w.qHtml(i)}catch(e){b="<i>(question render nahi hua)</i>"}
+  function qb(i){var os=null,b,tg=(window.__qTags&&window.__qTags[i])||"";try{os=w.optSplit(i)}catch(e){}
+    try{b=os?os.body:w.qHtml(i)}catch(e){b="<i>(question render nahi hua)</i>"}b=(tg?'<div class="qtag">'+esc(tg)+'</div>':"")+b
     var oh=os&&os.opts?'<div class="po">'+os.opts.map(function(o,k){return '<div class="pop"><b>('+(k+1)+')</b><div class="pob">'+o+'</div></div>'}).join("")+'</div>':"";
     return '<div class="qtx">'+b+'</div>'+oh}
   function sol(i){var s="";try{s=w.sHtml(i)}catch(e){}
@@ -9404,7 +9404,7 @@ async function layout(w,my){
    '.cl{display:flex;gap:'+gap+'px;height:100%}.cc1{width:'+colW+'px;flex:none;'+(nc>1?'border-right:1px solid #bbb;padding-right:'+(gap/2-1)+'px;margin-right:-'+(gap/2-1)+'px':"")+'}.cc1:last-child{border:0}.pn{position:absolute;left:0;right:0;bottom:'+(m*mm*0.4)+'px;text-align:center;font-size:11px;color:#555}'+
    '.ct{font-size:28px;text-align:center;margin:10px 0 6px}.cs{text-align:center;color:#444;margin-bottom:12px}.cc{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:12px 0}.cc div{border:1px solid #999;border-radius:6px;padding:6px 12px;text-align:center}.cc small{display:block;color:#555;font-size:11px}.cx{text-align:center;font-size:13px;margin:8px 0}h2{font-size:19px;border-bottom:2px solid #000;margin:6px 0 8px}h3{font-size:16px;margin:16px 0 6px}.tp{border-collapse:collapse;width:100%}.tp th,.tp td{border:1px solid #999;padding:4px 8px;text-align:left;font-size:13px}.ci{font-size:14px;line-height:1.5;padding-left:20px}'+
    '.kg{display:grid;grid-template-columns:repeat('+(nc>=2?5:8)+',1fr);gap:4px 10px;font-size:14px}'+
-   '.pq{border-bottom:1px solid #999;padding:6px 0 8px}.pqh{display:flex;justify-content:space-between;font-size:'+(+O.fs+1)+'px;margin-bottom:3px}.pa{color:#0a6b2c;font-weight:700}.po{display:grid;grid-template-columns:'+(nc>=2?"1fr":"1fr 1fr")+';gap:4px 14px;margin:6px 0}.pop{display:flex;gap:6px;align-items:flex-start}.pob{flex:1;min-width:0}.ps{margin-top:6px;padding:6px 8px;background:#f3f6fb;border-left:3px solid #2457d6}.qtx{font-size:'+O.fs+'px;line-height:1.55;overflow-wrap:anywhere}img,svg,canvas{max-width:100%}.meas{position:absolute;left:-99999px;top:0;visibility:hidden}'+
+   '.pq{border-bottom:1px solid #999;padding:6px 0 8px}.pqh{display:flex;justify-content:space-between;font-size:'+(+O.fs+1)+'px;margin-bottom:3px}.pa{color:#0a6b2c;font-weight:700}.po{display:grid;grid-template-columns:'+(nc>=2?"1fr":"1fr 1fr")+';gap:4px 14px;margin:6px 0}.pop{display:flex;gap:6px;align-items:flex-start}.pob{flex:1;min-width:0}.ps{margin-top:6px;padding:6px 8px;background:#f3f6fb;border-left:3px solid #2457d6}.qtx{font-size:'+O.fs+'px;line-height:1.55;overflow-wrap:anywhere}img,svg,canvas{max-width:100%}.meas{position:absolute;left:-99999px;top:0;visibility:hidden}.qtag{display:inline-block;font:700 11px system-ui,sans-serif;color:#1e40af;background:#e0e7ff;border-radius:6px;padding:2px 8px;margin-bottom:4px}'+
    '@media print{html,body{background:#fff!important}.pages{padding:0;zoom:1!important}.pg{margin:0;box-shadow:none}.ps{background:none}@page{size:'+O.paper+' '+O.orient+';margin:0}}</style>';
   [].forEach.call(d.querySelectorAll("style[data-pdf]"),function(x){x.remove()});
   d.head.insertAdjacentHTML("beforeend",css);
@@ -9481,6 +9481,9 @@ var b=document.getElementById("pdfBtn");if(b)b.addEventListener("click",open);
 /* Mistake Book link: send the MQAST question to Firebase Realtime Database (REST). The Mistake Book app reads the same database. */
 (function(){
 var SUBJ={phy:"physics",chem:"chemistry",bio:"biology"},NAME={physics:"Physics",chemistry:"Chemistry",biology:"Biology"};
+var CH={physics:{11:["Units and Measurements","Motion in a Straight Line","Motion in a Plane","Laws of Motion","Work, Energy and Power","System of Particles and Rotational Motion","Gravitation","Mechanical Properties of Solids","Mechanical Properties of Fluids","Thermal Properties of Matter","Thermodynamics","Kinetic Theory","Oscillations","Waves"],12:["Electric Charges and Fields","Electrostatic Potential and Capacitance","Current Electricity","Moving Charges and Magnetism","Magnetism and Matter","Electromagnetic Induction","Alternating Current","Electromagnetic Waves","Ray Optics and Optical Instruments","Wave Optics","Dual Nature of Radiation and Matter","Atoms","Nuclei","Semiconductor Electronics"]},
+chemistry:{11:["Some Basic Concepts of Chemistry","Structure of Atom","Classification of Elements and Periodicity","Chemical Bonding and Molecular Structure","States of Matter","Thermodynamics","Equilibrium","Redox Reactions","Hydrogen","The s-Block Elements","The p-Block Elements (Group 13 and 14)","Organic Chemistry: Basic Principles and Techniques","Hydrocarbons","Environmental Chemistry"],12:["Solutions","Electrochemistry","Chemical Kinetics","The d- and f-Block Elements","Coordination Compounds","Haloalkanes and Haloarenes","Alcohols, Phenols and Ethers","Aldehydes, Ketones and Carboxylic Acids","Amines","Biomolecules","The Solid State","Surface Chemistry","The p-Block Elements (Group 15-18)","General Principles of Isolation of Elements","Polymers","Chemistry in Everyday Life"]},
+biology:{11:["The Living World","Biological Classification","Plant Kingdom","Animal Kingdom","Morphology of Flowering Plants","Anatomy of Flowering Plants","Structural Organisation in Animals","Cell: The Unit of Life","Biomolecules","Cell Cycle and Cell Division","Transport in Plants","Mineral Nutrition","Photosynthesis in Higher Plants","Respiration in Plants","Plant Growth and Development","Digestion and Absorption","Breathing and Exchange of Gases","Body Fluids and Circulation","Excretory Products and their Elimination","Locomotion and Movement","Neural Control and Coordination","Chemical Coordination and Integration"],12:["Sexual Reproduction in Flowering Plants","Human Reproduction","Reproductive Health","Principles of Inheritance and Variation","Molecular Basis of Inheritance","Evolution","Human Health and Disease","Microbes in Human Welfare","Biotechnology: Principles and Processes","Biotechnology and its Applications","Organisms and Populations","Ecosystem","Biodiversity and Conservation"]}};
 var WHY=["Concept clear nahi","Calculation mistake","Silly mistake","Guess kiya","Formula yaad nahi","Time kam pada"];
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(k)||"";localStorage.setItem(k,v)}catch(e){return ""}}
 function base(){return ls("om_fb_url").trim().replace(/\.json.*$/,"").replace(/\/+$/,"")}
@@ -9491,7 +9494,7 @@ async function req(m,path,body,q){var u=base();if(!u)throw new Error("Firebase U
   return r.json()}
 function newId(){return "m"+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
 var FB=window.MBFB={
-  base:base,NAME:NAME,SUBJ:SUBJ,WHY:WHY,req:req,newId:newId,
+  base:base,NAME:NAME,SUBJ:SUBJ,WHY:WHY,CH:CH,req:req,newId:newId,
   /* one atomic write: the question + its index entry (the index is tiny, so the app can sync only what changed) */
   send:async function(subj,rec){rec.ts=Date.now();rec.subj=subj;var o={};o["mistakes/"+subj+"/"+rec.id]=rec;o["idx/"+subj+"/"+rec.id]=rec.ts;await req("PATCH","/",o);return rec.id},
   idx:function(subj){return req("GET","/idx/"+subj)},
@@ -9508,29 +9511,37 @@ var FB=window.MBFB={
     c.querySelector("#mbS").onclick=async function(){var u=c.querySelector("#mbU").value.trim();if(!/^https:\/\/.+/.test(u)){c.querySelector("#mbM").textContent="https:// wala URL daalo.";return}
       ls("om_fb_url",u);ls("om_fb_auth",c.querySelector("#mbA").value.trim());c.querySelector("#mbM").style.color="#555";c.querySelector("#mbM").textContent="Test ho raha hai ...";
       try{await req("PUT","/ping",{t:Date.now()});o.remove();if(done)done()}catch(e){c.querySelector("#mbM").style.color="#b42318";c.querySelector("#mbM").textContent=e.message+" (Rules mein read/write true karo)"}}},
-  /* send dialog: subject + chapter + why wrong + note */
+  /* send dialog: (subject only if MQAST subject is Auto) + class + chapter + topic + why wrong + note */
   dlg:function(defSubj,go){
-    var chs=[];try{chs=JSON.parse(ls("om_mb_chs")||"[]")}catch(e){}
-    var sub=defSubj||"",why="";
+    var sub=defSubj||"",why="",cl=+ls("om_mb_cl")||11;
     var o=document.createElement("div");o.style.cssText="position:fixed;inset:0;z-index:100100;background:rgba(15,23,42,.6);display:flex;align-items:center;justify-content:center;padding:14px;overflow:auto";
     var c=document.createElement("div");c.style.cssText="background:#fff;border-radius:16px;padding:16px;max-width:420px;width:100%;font-family:system-ui,sans-serif;color:#0f172a;max-height:94vh;overflow:auto";
     var chip=function(on){return "padding:8px 12px;border-radius:16px;border:1px solid #0f766e;margin:3px;font-size:13px;font-weight:700;background:"+(on?"#0f766e":"#fff")+";color:"+(on?"#fff":"#0f766e")};
-    c.innerHTML='<div style="font-size:18px;font-weight:800;margin-bottom:8px">\ud83d\udcd5 Mistake Book mein bhejo</div><div style="font-size:12px;color:#64748b">Subject</div><div id="dS"></div><div style="font-size:12px;color:#64748b;margin-top:8px">Chapter</div><input id="dC" list="dCl" placeholder="jaise Rotational Motion" style="width:100%;box-sizing:border-box;padding:10px;border:1px solid #cbd5e1;border-radius:10px;font-size:15px"><datalist id="dCl">'+chs.map(function(x){return '<option value="'+x.replace(/"/g,"&quot;")+'">'}).join("")+'</datalist><div style="font-size:12px;color:#64748b;margin-top:8px">Galti kyun hui? (optional)</div><div id="dW"></div><input id="dN" placeholder="Note (optional)" style="width:100%;box-sizing:border-box;padding:10px;border:1px solid #cbd5e1;border-radius:10px;font-size:14px;margin-top:6px"><div id="dM" style="color:#b42318;font-size:12px;min-height:16px;margin-top:4px"></div><div style="display:flex;gap:8px"><button type="button" id="dX" style="flex:1;padding:12px;border-radius:12px;border:1px solid #cbd5e1;background:#fff;font-weight:700">Cancel</button><button type="button" id="dG" style="flex:1;padding:12px;border-radius:12px;border:0;background:#0f766e;color:#fff;font-weight:800">Bhejo</button></div>';
+    var inp="width:100%;box-sizing:border-box;padding:10px;border:1px solid #cbd5e1;border-radius:10px;font-size:15px;background:#fff;color:#0f172a";
+    c.innerHTML='<div style="font-size:18px;font-weight:800;margin-bottom:6px">\ud83d\udcd5 Mistake Book mein bhejo</div><div id="dSw"></div><div style="font-size:12px;color:#64748b;margin-top:8px">Class</div><div id="dK"></div><div style="font-size:12px;color:#64748b;margin-top:6px">Chapter</div><select id="dC" style="'+inp+'"></select><div style="font-size:12px;color:#64748b;margin-top:8px">Topic (optional)</div><input id="dT" placeholder="jaise Torque, Moment of inertia" style="'+inp+'"><div style="font-size:12px;color:#64748b;margin-top:8px">Galti kyun hui? (optional)</div><div id="dW"></div><input id="dN" placeholder="Note (optional)" style="'+inp+';font-size:14px;margin-top:6px"><div id="dM" style="color:#b42318;font-size:12px;min-height:16px;margin-top:4px"></div><div style="display:flex;gap:8px"><button type="button" id="dX" style="flex:1;padding:12px;border-radius:12px;border:1px solid #cbd5e1;background:#fff;font-weight:700">Cancel</button><button type="button" id="dG" style="flex:1;padding:12px;border-radius:12px;border:0;background:#0f766e;color:#fff;font-weight:800">Bhejo</button></div>';
     o.appendChild(c);document.body.appendChild(o);
-    function paint(){var S1=c.querySelector("#dS");S1.innerHTML="";["physics","chemistry","biology"].forEach(function(k){var b=document.createElement("button");b.type="button";b.textContent=NAME[k];b.style.cssText=chip(sub===k);b.onclick=function(){sub=k;paint()};S1.appendChild(b)});
-      var W=c.querySelector("#dW");W.innerHTML="";WHY.forEach(function(w){var b=document.createElement("button");b.type="button";b.textContent=w;b.style.cssText=chip(why===w);b.onclick=function(){why=why===w?"":w;paint()};W.appendChild(b)})}
-    paint();c.querySelector("#dC").value=ls("om_mb_lastch");
+    var selCh=ls("om_mb_ch_"+(sub||"x"));
+    function fillCh(keep){var S=c.querySelector("#dC");S.innerHTML="";if(!sub){S.innerHTML='<option value="">Pehle subject chuno</option>';return}
+      var o0=document.createElement("option");o0.value="";o0.textContent="-- chapter chuno --";S.appendChild(o0);
+      (CH[sub][cl]||[]).forEach(function(n,i){var op=document.createElement("option");op.value=n;op.textContent=(i+1)+". "+n;S.appendChild(op)});
+      var ot=document.createElement("option");ot.value="__other";ot.textContent="Other (khud likhunga)";S.appendChild(ot);if(keep)S.value=keep}
+    function paint(){var W=c.querySelector("#dSw");W.innerHTML="";
+      if(defSubj){W.innerHTML='<div style="font-weight:800;color:#0f766e;font-size:15px">Subject: '+NAME[sub]+'</div>'}
+      else{W.innerHTML='<div style="font-size:12px;color:#64748b">Subject</div>';["physics","chemistry","biology"].forEach(function(k){var b=document.createElement("button");b.type="button";b.textContent=NAME[k];b.style.cssText=chip(sub===k);b.onclick=function(){sub=k;paint();fillCh()};W.appendChild(b)})}
+      var K=c.querySelector("#dK");K.innerHTML="";[11,12].forEach(function(n){var b=document.createElement("button");b.type="button";b.textContent=n+"th";b.style.cssText=chip(cl===n);b.onclick=function(){cl=n;ls("om_mb_cl",String(n));paint();fillCh()};K.appendChild(b)});
+      var Y=c.querySelector("#dW");Y.innerHTML="";WHY.forEach(function(w){var b=document.createElement("button");b.type="button";b.textContent=w;b.style.cssText=chip(why===w);b.onclick=function(){why=why===w?"":w;paint()};Y.appendChild(b)})}
+    paint();fillCh(selCh);
+    c.querySelector("#dC").onchange=function(){if(this.value==="__other"){var v=prompt("Chapter ka naam likho");if(v&&v.trim()){var op=document.createElement("option");op.value=op.textContent=v.trim();this.insertBefore(op,this.lastChild);this.value=v.trim()}else this.value=""}};
     c.querySelector("#dX").onclick=function(){o.remove()};
-    c.querySelector("#dG").onclick=function(){if(!sub){c.querySelector("#dM").textContent="Subject chuno.";return}var ch=c.querySelector("#dC").value.trim();
-      if(ch){ls("om_mb_lastch",ch);if(chs.indexOf(ch)<0){chs.unshift(ch);ls("om_mb_chs",JSON.stringify(chs.slice(0,80)))}}
-      o.remove();go(sub,{ch:ch,why:why,note:c.querySelector("#dN").value.trim()})}}
+    c.querySelector("#dG").onclick=function(){if(!sub){c.querySelector("#dM").textContent="Subject chuno.";return}var ch=c.querySelector("#dC").value;if(!ch||ch==="__other"){c.querySelector("#dM").textContent="Chapter chuno.";return}
+      ls("om_mb_ch_"+sub,ch);o.remove();go(sub,{ch:ch,cl:cl,tp:c.querySelector("#dT").value.trim(),why:why,note:c.querySelector("#dN").value.trim()})}}
 };
 document.addEventListener("click",async function(e){var b=e.target.closest&&e.target.closest("#mqMb");if(!b)return;e.preventDefault();
   var say=function(t){var m=document.getElementById("mqMsg");if(m)m.textContent=t;else alert(t)};
   function start(){var rec;try{rec=window.__mqRecord()}catch(er){alert(er.message);return}
     FB.dlg(SUBJ[(document.getElementById("mqSubj")||{}).value]||"",function(sub,meta){
       var id=window.__mqId();if(!id){id=FB.newId();window.__mqId(id)}
-      rec.id=id;rec.ch=meta.ch;rec.why=meta.why;rec.note=meta.note;rec.src=(document.getElementById("title")||{}).value||"";
+      rec.id=id;rec.ch=meta.ch;rec.cl=meta.cl;rec.tp=meta.tp;rec.why=meta.why;rec.note=meta.note;rec.src=(document.getElementById("title")||{}).value||"";
       say("Mistake Book mein bhej raha hoon ...");
       FB.send(sub,rec).then(function(){say("\ud83d\udcd5 "+NAME[sub]+" Mistake Book mein chala gaya"+(meta.ch?" ("+meta.ch+")":"")+".")}).catch(function(er){say("Nahi gaya: "+er.message)})})}
   if(!base()){FB.cfg(start);return}start()});
@@ -9621,7 +9632,9 @@ async function paint(){
   if(msg.length)toast("\ud83d\udcd5 Naya question: "+msg.join(", "));
   if(Object.keys(cur).length){prevIdx=Object.assign(prevIdx||{},cur);Object.keys(cur).forEach(function(k){tellSeen(k,cur[k])})}}
 /* ---------- subject ---------- */
-function tagLine(r,p){var a=[];if(r.ch)a.push(esc(r.ch));if(r.why)a.push(esc(r.why));if(p){if(p.s)a.push("\u2713 "+p.s+"/"+SET.mst);if(p.w)a.push("\u2717 "+p.w+" baar galat")}return a.join(" \u2022 ")}
+function tagText(r){var a=[];if(r.cl)a.push(r.cl+"th");if(r.ch)a.push(r.ch);if(r.tp)a.push(r.tp);return a.join(" \u2022 ")}
+function chOrder(k,ch){var C=FB.CH&&FB.CH[k]||{},n=0;for(var c in C){var i=C[c].indexOf(ch);if(i>=0)return (+c)*100+i}return 9999}
+function tagLine(r,p){var a=[];if(r.ch)a.push(esc((r.cl?r.cl+"th \u2022 ":"")+r.ch+(r.tp?" \u2022 "+r.tp:"")));if(r.why)a.push(esc(r.why));if(p){if(p.s)a.push("\u2713 "+p.s+"/"+SET.mst);if(p.w)a.push("\u2717 "+p.w+" baar galat")}return a.join(" \u2022 ")}
 async function subject(k){
   var w=wrap(head(COL[k][2]+" "+NAME[k],"Load ho raha hai ...")+'<div id="mbBody"></div>');bindHead(w);
   var d=await sync(k),recs=d.recs,prog=d.prog;
@@ -9631,7 +9644,7 @@ async function subject(k){
   if(!act.length){B.innerHTML='<div style="opacity:.85">'+(nm?"Saare questions master ho gaye! \ud83c\udf89 Master Folder mein dekho.":"Abhi koi question nahi hai. MQAST mein question likho aur \ud83d\udcd5 dabao.")+(d.err?'<br><small style="color:#fca5a5">'+esc(d.err)+'</small>':"")+'</div>';return}
   var chs={},whys={};act.forEach(function(r){if(r.ch)chs[r.ch]=1;if(r.why)whys[r.why]=1});
   var weak=act.filter(function(r){return prog[r.id]&&prog[r.id].w}).length;
-  B.innerHTML='<div class="mbF"><label>Chapter<select id="mbCh" class="mbS"><option value="">Sab chapters</option>'+Object.keys(chs).sort().map(function(c){return '<option>'+esc(c)+'</option>'}).join("")+'</select></label><label>Galti ka type<select id="mbWy" class="mbS"><option value="">Sab</option>'+Object.keys(whys).map(function(c){return '<option>'+esc(c)+'</option>'}).join("")+'</select></label>'+
+  B.innerHTML='<div class="mbF"><label>Chapter<select id="mbCh" class="mbS"><option value="">Sab chapters</option>'+Object.keys(chs).sort(function(a,b){return chOrder(k,a)-chOrder(k,b)||(a<b?-1:1)}).map(function(c){return '<option>'+esc(c)+'</option>'}).join("")+'</select></label><label>Galti ka type<select id="mbWy" class="mbS"><option value="">Sab</option>'+Object.keys(whys).map(function(c){return '<option>'+esc(c)+'</option>'}).join("")+'</select></label>'+
    '<div style="display:flex;gap:10px"><label style="flex:1">Kitne questions<input id="mbNq" type="number" min="1" class="mbS"></label><label style="flex:1">Order<select id="mbOr" class="mbS"><option value="weak">Kamzor pehle</option><option value="shuffle">Shuffle</option><option value="old">Purane pehle</option></select></label></div></div>'+
    '<div id="mbSum" style="opacity:.8;font-size:13px;margin:-2px 0 12px"></div>'+
    '<button class="mbB" id="mbT" style="background:linear-gradient(135deg,'+COL[k][0]+','+COL[k][1]+')">\u25b6 Test do (Mock Test)</button><button class="mbB" id="mbR" style="background:#334155">\ud83d\udcd6 Padho (Question Read PDF)</button><button class="mbB" id="mbM" style="background:#1e293b;border:1px solid #475569">\ud83d\udccb Questions ki list</button>';
@@ -9684,12 +9697,13 @@ async function closeTest(){if(!testOv)return;var t=testOv;testOv=null;clearInter
 async function run(k,recs,read,prog){
   if(!recs.length)return;
   try{prep(k,recs)}catch(e){alert("Test data nahi bana: "+e.message);return}
+  window.__qTags=recs.map(tagText);
   if(read){var b=$("pdfBtn");if(b){pdfOpen=true;try{history.pushState({mb:"pdf"},"")}catch(e){}b.click();return}alert("PDF view nahi mila.");return}
   var parts;try{parts=window.build()}catch(e){alert("Mock test nahi bana: "+e.message);return}
   var o=document.createElement("div");o.style.cssText="position:fixed;inset:0;z-index:100060;background:#000;display:flex;flex-direction:column";
   o.innerHTML='<div style="display:flex;align-items:center;gap:10px;padding:6px 10px;background:#0b1220;color:#fff"><button id="mbX" style="background:#1e293b;color:#fff;border:0;border-radius:10px;padding:8px 14px;font-weight:700">\u2190 Mistake Book</button><span style="font-size:13px;opacity:.8">'+NAME[k]+' \u2022 '+recs.length+' Q</span></div>';
   var f=document.createElement("iframe");f.style.cssText="flex:1;border:0;width:100%;background:#fff";f.src=URL.createObjectURL(new Blob(parts,{type:"text/html"}));o.appendChild(f);document.body.appendChild(o);
-  var T={el:o,done:false},rec=false;testOv=T;try{history.pushState({mb:"test"},"")}catch(e){}
+  var T={el:o,done:false,tags:recs.map(tagText)},rec=false;testOv=T;f.onload=function(){try{var w=f.contentWindow,oq=w.qHtml,oo=w.optSplit,tg=function(i){var t=T.tags[i];return t?'<div style="display:inline-block;font:700 12px system-ui,sans-serif;color:#1e40af;background:#e0e7ff;border-radius:6px;padding:2px 8px;margin-bottom:6px">'+esc(t)+'</div><br>':""};w.qHtml=function(i){return tg(i)+oq(i)};w.optSplit=function(i,force){var r=oo(i,force);if(r&&typeof r.body==="string")r.body=tg(i)+r.body;return r}}catch(e){}};try{history.pushState({mb:"test"},"")}catch(e){}
   async function record(){if(rec)return;var w=f.contentWindow,res=[];try{if(!w.eval("done"))return;for(var i=0;i<recs.length;i++)res.push(w.eval("grade("+i+").c"))}catch(e){return}
     rec=true;var ok=0,bad=0,ms=0,now=Date.now(),ids=[];
     res.forEach(function(c,i){var r=recs[i],p=prog[r.id]||(prog[r.id]={s:0,w:0,c:0,m:0,l:0});
