@@ -8791,6 +8791,11 @@ function writeInto(idx,push){/* write S into R at idx (or push) */
     if(wantH){put2(R.qh,hp.q.t);put2(R.qfh,hp.q.f);put2(R.sh,hp.s.t);put2(R.sfh,hp.s.f)}
     else{put2(R.qh,BLANK);put2(R.qfh,[]);put2(R.sh,R.solOne?sol.t:BLANK);put2(R.sfh,[])}}}
 function saveExisting(){if(view<0||!window.R)return true;syncIn();if(!S.q.trim()||!S.a)return false;writeInto(view,false);return true}
+window.__mqRecord=function(){syncIn();if(!S.q.trim())throw new Error("Pehle English question likho.");if(!S.a)throw new Error("Sahi option ka letter (A-D) dabao.");
+  var old=window.R,r0={stems:[],n:0,q:[],s:[],ans:[],raw:[],qh:null,sh:null,solOne:false,qf:[],sf:[],qfp:[],sfp:[],qfh:null,sfh:null};
+  window.R=r0;try{writeInto(0,true);var r=window.R,i=0,rec={q:r.q[i],s:r.s[i],a:r.ans[i],qf:r.qf[i]||[],sf:r.sf[i]||[]};
+    if(r.qh){rec.qh=r.qh[i];rec.sh=r.sh?r.sh[i]:BLANK;rec.qfh=(r.qfh&&r.qfh[i])||[];rec.sfh=(r.sfh&&r.sfh[i])||[];rec.solOne=!!r.solOne}
+    return rec}finally{window.R=old}};
 function addToTest(){syncIn();
   if(!S.q.trim()){alert("English question likho (Hindi ke liye upar EN/\u0939\u093f\u0928\u094d\u0926\u0940 switch hai).");return}
   if(!S.a){alert("Sahi option ka letter (A-D) dabao.");return}
@@ -8983,7 +8988,7 @@ function open(){load();
    +'<div class="mqCard"><div class="mqCH"><h3>Solution</h3><button type="button" class="mqBtn mqAi" id="mqSolve" title="AI upar likhe question ko solve kare">'+IC.ai+'AI solve</button><button type="button" class="mqBtn mqOut" id="mqChk" title="AI khud solve karke answer key check kare">'+IC.ai+'AI check</button><button type="button" class="mqBtn mqBl" id="mqSI" title="Solution ke photo / crop se OCR">'+IC.img+'Img OCR</button></div><textarea id="mqS" class="mqTa" rows="4" placeholder="Solution likho"></textarea></div>'
    +'<div class="mqCard"><div class="mqCH"><h3>Preview</h3></div><div id="mqPv"></div></div>'
    +'<div id="mqMsg"></div></div></div></div>'
-   +'<div id="mqBar"><div class="mqBarIn"><div class="mqNv"><button type="button" id="mqPrev" title="Pichla question">\u2039</button><span id="mqPos"></span><button type="button" id="mqNext" title="Agla question">\u203A</button></div><button type="button" class="mqEye" id="mqView" title="Poora test student jaisa dekho">'+IC.eye+'</button><button type="button" id="mqAdd">Test mein jodo</button></div></div>';
+   +'<div id="mqBar"><div class="mqBarIn"><div class="mqNv"><button type="button" id="mqPrev" title="Pichla question">\u2039</button><span id="mqPos"></span><button type="button" id="mqNext" title="Agla question">\u203A</button></div><button type="button" class="mqEye" id="mqView" title="Poora test student jaisa dekho">'+IC.eye+'</button><button type="button" class="mqEye" id="mqMb" title="Mistake Book mein bhejo">\ud83d\udcd5</button><button type="button" id="mqAdd">Test mein jodo</button></div></div>';
   document.body.appendChild(ov);
   ov.addEventListener("focusin",function(e){if(e.target&&/^mq[QOS]/.test(e.target.id||""))lastTa=e.target.id});
   ov.addEventListener("input",function(e){if(e.target&&/^mq[QOS]/.test(e.target.id||"")){syncIn();later()}});
@@ -9466,6 +9471,50 @@ function open(){
       alert("Is device par direct print nahi chala; printable file download ho gayi, use browser me khol ke Print > Save as PDF karo.")}};
 }
 var b=document.getElementById("pdfBtn");if(b)b.addEventListener("click",open);
+})();
+</script>
+<script>
+/* Mistake Book link: send the MQAST question to Firebase Realtime Database (REST). The Mistake Book app reads the same database. */
+(function(){
+var SUBJ={phy:"physics",chem:"chemistry",bio:"biology"},NAME={physics:"Physics",chemistry:"Chemistry",biology:"Biology"};
+function ls(k,v){try{if(v===undefined)return localStorage.getItem(k)||"";localStorage.setItem(k,v)}catch(e){return ""}}
+function base(){var u=ls("om_fb_url").trim().replace(/\.json.*$/,"").replace(/\/+$/,"");return u}
+function au(q){var a=ls("om_fb_auth").trim();return a?(q?"&":"?")+"auth="+encodeURIComponent(a):""}
+function hash(t){var h=5381;for(var i=0;i<t.length;i++)h=((h<<5)+h+t.charCodeAt(i))|0;return (h>>>0).toString(36)}
+async function req(m,path,body,q){var u=base();if(!u)throw new Error("Firebase URL set nahi hai.");
+  var r=await fetch(u+path+".json"+(q||"")+au(q),{method:m,headers:body?{"Content-Type":"application/json"}:undefined,body:body?JSON.stringify(body):undefined});
+  if(!r.ok){var t="";try{t=(await r.text()).slice(0,120)}catch(e){}throw new Error("Firebase "+r.status+" "+t)}
+  return r.json()}
+var FB=window.MBFB={
+  base:base,NAME:NAME,SUBJ:SUBJ,
+  send:async function(subj,rec){var id="m"+hash(String(rec.q).slice(0,400)+"|"+rec.a);rec.id=id;rec.ts=Date.now();rec.subj=subj;
+    await req("PUT","/mistakes/"+subj+"/"+id,rec);return id},
+  list:async function(subj){var o=await req("GET","/mistakes/"+subj);var a=[];if(o)Object.keys(o).forEach(function(k){var r=o[k];if(r&&r.q){r.id=k;a.push(r)}});a.sort(function(x,y){return (x.ts||0)-(y.ts||0)});return a},
+  counts:async function(){var r={};for(var k in NAME){try{var o=await req("GET","/mistakes/"+k,null,"?shallow=true");r[k]=o?Object.keys(o).length:0}catch(e){r[k]=-1}}return r},
+  remove:function(subj,id){return req("DELETE","/mistakes/"+subj+"/"+id)},
+  cfg:function(done){
+    var o=document.createElement("div");o.style.cssText="position:fixed;inset:0;z-index:100100;background:rgba(15,23,42,.6);display:flex;align-items:center;justify-content:center;padding:16px";
+    var c=document.createElement("div");c.style.cssText="background:#fff;border-radius:16px;padding:18px;max-width:420px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.4);font-family:system-ui,sans-serif;color:#0f172a";
+    c.innerHTML='<div style="font-size:19px;font-weight:800;margin-bottom:4px">Firebase (Mistake Book)</div><div style="font-size:13px;color:#64748b;margin-bottom:10px">Realtime Database ka URL daalo, jaise https://myapp-default-rtdb.firebaseio.com</div><input id="mbU" placeholder="https://...firebaseio.com" style="width:100%;box-sizing:border-box;padding:10px;border:1px solid #cbd5e1;border-radius:10px;font-size:14px;margin-bottom:8px"><input id="mbA" placeholder="Database secret / token (optional)" style="width:100%;box-sizing:border-box;padding:10px;border:1px solid #cbd5e1;border-radius:10px;font-size:14px"><div id="mbM" style="font-size:12px;color:#b42318;min-height:16px;margin:6px 0"></div><div style="display:flex;gap:8px"><button type="button" id="mbC" style="flex:1;padding:11px;border-radius:10px;border:1px solid #cbd5e1;background:#fff;font-weight:700">Cancel</button><button type="button" id="mbS" style="flex:1;padding:11px;border-radius:10px;border:0;background:#0f766e;color:#fff;font-weight:700">Save + Test</button></div>';
+    o.appendChild(c);document.body.appendChild(o);c.querySelector("#mbU").value=ls("om_fb_url");c.querySelector("#mbA").value=ls("om_fb_auth");
+    c.querySelector("#mbC").onclick=function(){o.remove()};
+    c.querySelector("#mbS").onclick=async function(){var u=c.querySelector("#mbU").value.trim();if(!/^https:\/\/.+/.test(u)){c.querySelector("#mbM").textContent="https:// wala URL daalo.";return}
+      ls("om_fb_url",u);ls("om_fb_auth",c.querySelector("#mbA").value.trim());c.querySelector("#mbM").style.color="#555";c.querySelector("#mbM").textContent="Test ho raha hai ...";
+      try{await req("PUT","/ping",{t:Date.now()});o.remove();if(done)done()}catch(e){c.querySelector("#mbM").style.color="#b42318";c.querySelector("#mbM").textContent=e.message+" (Rules mein read/write true karo)"}}}
+};
+document.addEventListener("click",async function(e){var b=e.target.closest&&e.target.closest("#mqMb");if(!b)return;e.preventDefault();
+  var say=function(t){var m=document.getElementById("mqMsg");if(m)m.textContent=t;else alert(t)};
+  var sv=(document.getElementById("mqSubj")||{}).value||"auto";
+  function go(sub){if(!base()){FB.cfg(function(){go(sub)});return}
+    var rec;try{rec=window.__mqRecord()}catch(er){alert(er.message);return}
+    say("Mistake Book mein bhej raha hoon ...");
+    FB.send(sub,rec).then(function(){say("\ud83d\udcd5 "+NAME[sub]+" Mistake Book mein chala gaya.")}).catch(function(er){say("Nahi gaya: "+er.message)})}
+  if(SUBJ[sv]){go(SUBJ[sv]);return}
+  var o=document.createElement("div");o.style.cssText="position:fixed;inset:0;z-index:100100;background:rgba(15,23,42,.6);display:flex;align-items:center;justify-content:center;padding:16px";
+  var c=document.createElement("div");c.style.cssText="background:#fff;border-radius:16px;padding:16px;max-width:360px;width:100%;font-family:system-ui,sans-serif";
+  c.innerHTML='<div style="font-size:18px;font-weight:800;margin-bottom:10px">Kis subject ki Mistake Book?</div>';
+  ["physics","chemistry","biology"].forEach(function(k){var x=document.createElement("button");x.type="button";x.textContent=NAME[k];x.style.cssText="display:block;width:100%;padding:13px;margin-top:8px;border-radius:12px;border:1px solid #0f766e;background:#fff;color:#0f766e;font-weight:800;font-size:16px";x.onclick=function(){o.remove();go(k)};c.appendChild(x)});
+  var cx=document.createElement("button");cx.type="button";cx.textContent="Cancel";cx.style.cssText="display:block;width:100%;padding:11px;margin-top:10px;border-radius:12px;border:0;background:#eef1f6;font-weight:700";cx.onclick=function(){o.remove()};c.appendChild(cx);o.appendChild(c);document.body.appendChild(o)});
 })();
 </script>
 </body>
