@@ -1,8 +1,9 @@
-name: Build APK
+name: Build Mistake Book APK
 
 on:
   push:
     branches: [main, master]
+    paths: ['mistake-book/**', '.github/workflows/build-mistake-book-apk.yml']
   workflow_dispatch:
 
 permissions:
@@ -11,6 +12,9 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mistake-book
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -75,7 +79,7 @@ jobs:
           mkdir -p ~/.android
           cp debug.keystore ~/.android/debug.keystore
       - name: Build debug APK
-        working-directory: android
+        working-directory: mistake-book/android
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
@@ -84,11 +88,11 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: Mistake-Book-APK
-          path: Mistake-Book.apk
+          path: mistake-book/Mistake-Book.apk
       - name: Publish to Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: build-${{ github.run_number }}
+          tag_name: mistake-book-${{ github.run_number }}
           name: Mistake Book - build ${{ github.run_number }}
           body: ${{ github.event.head_commit.message }}
-          files: Mistake-Book.apk
+          files: mistake-book/Mistake-Book.apk
