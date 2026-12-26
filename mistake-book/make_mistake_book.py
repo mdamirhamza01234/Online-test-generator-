@@ -24,6 +24,10 @@ html = rd("index.html")
 html = re.sub(r"<title>.*?</title>", "<title>Mistake Book</title>", html, count=1, flags=re.S)
 i = html.index("<head>") + 6
 html = html[:i] + "\n" + boot + html[i:]
+old_u = '"/releases/latest",{headers:{Accept:"application/vnd.github+json"}}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(r){'
+new_u = '"/releases?per_page=30",{headers:{Accept:"application/vnd.github+json"}}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(a){var r=a.filter(function(x){return /^mistake-book-/.test(x.tag_name)&&!x.draft})[0];if(!r)throw 0;'
+assert old_u in html, "update JS changed in generator"
+html = html.replace(old_u, new_u, 1)
 layer = "<script>\n" + open(os.path.join(here, "mb-layer.js"), encoding="utf-8").read() + "\n</script>\n"
 j = html.rindex("</body>")
 html = html[:j] + layer + html[j:]

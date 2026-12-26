@@ -11,7 +11,11 @@ var st=document.createElement("style");st.textContent='#mbRoot *{box-sizing:bord
 document.head.appendChild(st);
 function wrap(inner){root.innerHTML='<div style="max-width:520px;margin:0 auto;padding:18px 16px 40px">'+inner+'</div>';return root.firstChild}
 function strip(t){return String(t||"").replace(/\\f\d+|\u2039fig:\d+\u203a/g," ").replace(/\$/g,"").replace(/\s+/g," ").trim()}
-var cache={};
+var cache={},prev=null;
+function nat(){try{if(window.Capacitor&&Capacitor.isPluginAvailable&&Capacitor.isPluginAvailable("MistakeNative"))return Capacitor.Plugins.MistakeNative}catch(e){}return null}
+function tellNative(c){var n=nat();if(!n)return;try{var u=FB.base();if(u)n.setFirebase({url:u,auth:(function(){try{return localStorage.getItem("om_fb_auth")||""}catch(e){return ""}})()});if(c)n.markSeen({counts:c})}catch(e){}}
+function toast(t){var d=document.createElement("div");d.style.cssText="position:fixed;left:12px;right:12px;top:12px;z-index:100200;background:#0f766e;color:#fff;border-radius:14px;padding:14px 16px;font-weight:700;box-shadow:0 6px 24px rgba(0,0,0,.5)";d.textContent=t;document.body.appendChild(d);setTimeout(function(){d.remove()},5000)}
+var poll=null;
 /* ---------- home ---------- */
 async function home(){
   var w=wrap('<div style="display:flex;align-items:center;gap:10px;margin-bottom:18px"><div style="flex:1"><div style="font-size:28px;font-weight:900">\ud83d\udcd5 Mistake Book</div><div style="opacity:.7;font-size:13px">Apni galtiyon se seekho</div></div><button class="mbI" id="mbSync" title="Refresh">\u21bb</button><button class="mbI" id="mbSet" title="Firebase settings">\u2699</button></div><div id="mbList"></div><div id="mbMsg" style="opacity:.8;font-size:13px;margin-top:6px"></div>');
@@ -20,14 +24,19 @@ async function home(){
   w.querySelector("#mbSet").onclick=function(){FB.cfg(home)};
   w.querySelector("#mbSync").onclick=home;
   if(!FB.base()){w.querySelector("#mbMsg").innerHTML="Pehle \u2699 dabake Firebase Realtime Database ka URL daalo. Phir MQAST mein \ud83d\udcd5 dabake question bhejo.";Object.keys(NAME).forEach(function(k){$("mbN_"+k).textContent="Firebase set nahi hai"});return}
-  var c=await FB.counts();
-  Object.keys(NAME).forEach(function(k){var e=$("mbN_"+k);if(e)e.textContent=c[k]<0?"Load nahi hua (internet / rules check karo)":c[k]+" questions"})}
+  tellNative();
+  await paint();
+  clearInterval(poll);poll=setInterval(function(){if(!$("mbList")||document.hidden){return}paint(true)},45000)}
+async function paint(quiet){var c=await FB.counts();
+  Object.keys(NAME).forEach(function(k){var e=$("mbN_"+k);if(e)e.textContent=c[k]<0?"Load nahi hua (internet / rules check karo)":c[k]+" questions"});
+  if(prev){var add=0,m=[];Object.keys(NAME).forEach(function(k){if(c[k]>prev[k]&&prev[k]>=0){add+=c[k]-prev[k];m.push(NAME[k]+" +"+(c[k]-prev[k]))}});if(add)toast("\ud83d\udcd5 "+add+" naya question: "+m.join(", "))}
+  prev=c;tellNative(c)}
 /* ---------- subject screen ---------- */
 async function subject(k){
   var w=wrap('<button class="mbI" id="mbBk">\u2190</button><div style="font-size:26px;font-weight:900;margin:12px 0 2px">'+COL[k][2]+' '+NAME[k]+'</div><div id="mbCnt" style="opacity:.75;margin-bottom:16px">Load ho raha hai ...</div><div id="mbBody"></div>');
   w.querySelector("#mbBk").onclick=home;
   var list;try{list=await FB.list(k)}catch(e){$("mbCnt").textContent="Nahi aaya: "+e.message;return}
-  cache[k]=list;$("mbCnt").textContent=list.length+" questions";
+  cache[k]=list;$("mbCnt").textContent=list.length+" questions";if(prev){prev[k]=list.length}var o1={};o1[k]=list.length;var nn=nat();if(nn)try{nn.markSeen({counts:o1})}catch(e){}
   var B=$("mbBody");
   if(!list.length){B.innerHTML='<div style="opacity:.8">Abhi koi question nahi hai. MQAST mein question likho aur \ud83d\udcd5 dabao.</div>';return}
   B.innerHTML='<div style="display:flex;gap:10px;align-items:center;margin-bottom:14px"><label style="flex:1;font-size:13px;opacity:.85">Kitne questions<input id="mbNq" type="number" min="1" max="'+list.length+'" value="'+list.length+'" style="display:block;width:100%;padding:10px;border-radius:10px;border:0;margin-top:4px;font-size:16px"></label><label style="font-size:14px"><input type="checkbox" id="mbSh" checked> Shuffle</label></div>'+

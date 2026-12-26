@@ -41,6 +41,13 @@ jobs:
             -e 's#https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/standard_fonts/#libs/standard_fonts/#g' \
             -e 's#https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/cmaps/#libs/cmaps/#g' \
             www/index.html
+      - name: Load the live site (Vercel sub-domain) so web updates arrive automatically
+        env:
+          VERCEL_URL: ${{ vars.VERCEL_URL || 'https://mock-test-generator-blue.vercel.app' }}
+        run: |
+          U="${VERCEL_URL%/}/mistake-book/"
+          U="$U" node -e "const f='capacitor.config.json',c=require('./'+f);c.server.url=process.env.U;c.server.cleartext=false;require('fs').writeFileSync(f,JSON.stringify(c,null,2))"
+          grep -n '"url"' capacitor.config.json
       - name: Create Android project
         run: |
           npx cap add android
@@ -48,6 +55,18 @@ jobs:
           M=android/app/src/main/AndroidManifest.xml
           grep -q "android.permission.INTERNET" "$M" || sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET" />\n    <application#' "$M"
           sed -i 's#<application#<application android:resizeableActivity="true"#' "$M"
+      - name: Add native parts (update notifier + new-question notification)
+        run: |
+          D=android/app/src/main/java/com/neet/mistakebook
+          mkdir -p "$D"
+          cp native/*.java "$D/"
+          sed -i '0,/^dependencies {/s//dependencies {\n    implementation "androidx.work:work-runtime:2.9.1"/' android/app/build.gradle
+          M=android/app/src/main/AndroidManifest.xml
+          sed -i 's#<application#<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n    <application#' "$M"
+          FP=android/app/src/main/res/xml/file_paths.xml
+          if [ -f "$FP" ] && ! grep -q "cache-path" "$FP"; then sed -i 's#</paths>#    <cache-path name="tg_updates" path="." />\n</paths>#' "$FP"; fi
+          printf '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <string name="update_build">%s</string>\n    <string name="update_repo">%s</string>\n    <string name="update_native">%s</string>\n</resources>\n' "${{ github.run_number }}" "${{ github.repository }}" "$(tr -dc 0-9 < native-version.txt)" > android/app/src/main/res/values/update_info.xml
+          ls "$D"
       - name: Shrink APK (arm64 only)
         run: sed -i '0,/defaultConfig {/s//defaultConfig {\n        ndk { abiFilters "arm64-v8a" }/' android/app/build.gradle
       - name: Set app icon
@@ -89,10 +108,15 @@ jobs:
         with:
           name: Mistake-Book-APK
           path: mistake-book/Mistake-Book.apk
+      - name: Native version for release name
+        id: nv
+        run: echo "v=$(tr -dc 0-9 < native-version.txt)" >> "$GITHUB_OUTPUT"
+
       - name: Publish to Releases
         uses: softprops/action-gh-release@v2
         with:
           tag_name: mistake-book-${{ github.run_number }}
-          name: Mistake Book - build ${{ github.run_number }}
+          name: Mistake Book - build ${{ github.run_number }} (native-${{ steps.nv.outputs.v }})
           body: ${{ github.event.head_commit.message }}
+          make_latest: false
           files: mistake-book/Mistake-Book.apk
