@@ -62,6 +62,19 @@ public class MistakeWatcher {
             super(c, p);
         }
 
+        static String get(String q) throws Exception {
+            HttpURLConnection con = (HttpURLConnection) new URL(q).openConnection();
+            con.setConnectTimeout(15000);
+            con.setReadTimeout(15000);
+            if (con.getResponseCode() != 200) return null;
+            StringBuilder sb = new StringBuilder();
+            try (BufferedReader r = new BufferedReader(new InputStreamReader(con.getInputStream(), "UTF-8"))) {
+                String line;
+                while ((line = r.readLine()) != null) sb.append(line);
+            }
+            return sb.toString().trim();
+        }
+
         @NonNull
         @Override
         public Result doWork() {
@@ -71,39 +84,54 @@ public class MistakeWatcher {
                 String url = sp.getString("url", "").trim().replaceAll("/+$", "");
                 if (url.isEmpty()) return Result.success();
                 String auth = sp.getString("auth", "").trim();
+                String au = auth.isEmpty() ? "" : "?auth=" + URLEncoder.encode(auth, "UTF-8");
                 StringBuilder msg = new StringBuilder();
+                String sample = "";
                 int add = 0;
                 SharedPreferences.Editor ed = sp.edit();
                 for (int i = 0; i < SUBJ.length; i++) {
-                    String q = url + "/mistakes/" + SUBJ[i] + ".json?shallow=true" + (auth.isEmpty() ? "" : "&auth=" + URLEncoder.encode(auth, "UTF-8"));
-                    HttpURLConnection con = (HttpURLConnection) new URL(q).openConnection();
-                    con.setConnectTimeout(15000);
-                    con.setReadTimeout(15000);
-                    if (con.getResponseCode() != 200) continue;
-                    StringBuilder sb = new StringBuilder();
-                    try (BufferedReader r = new BufferedReader(new InputStreamReader(con.getInputStream(), "UTF-8"))) {
-                        String line;
-                        while ((line = r.readLine()) != null) sb.append(line);
+                    String t = get(url + "/idx/" + SUBJ[i] + ".json" + au);
+                    if (t == null) continue;
+                    JSONObject now = (t.isEmpty() || t.equals("null")) ? new JSONObject() : new JSONObject(t);
+                    String kn = sp.getString("known_" + SUBJ[i], null);
+                    if (kn != null) {
+                        JSONObject known = new JSONObject(kn);
+                        int n = 0;
+                        String firstId = null;
+                        java.util.Iterator<String> it = now.keys();
+                        while (it.hasNext()) {
+                            String id = it.next();
+                            if (!known.has(id) || now.optLong(id) > known.optLong(id)) {
+                                n++;
+                                if (firstId == null) firstId = id;
+                            }
+                        }
+                        if (n > 0) {
+                            add += n;
+                            if (msg.length() > 0) msg.append(", ");
+                            msg.append(NAME[i]).append(" +").append(n);
+                            if (sample.isEmpty() && firstId != null) {
+                                String q = get(url + "/mistakes/" + SUBJ[i] + "/" + firstId + "/q.json" + au);
+                                if (q != null && q.length() > 2) {
+                                    q = q.replaceAll("\\\\f\\d+|\\\\n|\\n", " ").replace("$", "").replace("\\", "").replace("\"", "").replaceAll("\\s+", " ").trim();
+                                    sample = q.length() > 90 ? q.substring(0, 90) + "..." : q;
+                                }
+                            }
+                        }
                     }
-                    String t = sb.toString().trim();
-                    int n = (t.isEmpty() || t.equals("null")) ? 0 : new JSONObject(t).length();
-                    int seen = sp.getInt("seen_" + SUBJ[i], -1);
-                    if (seen >= 0 && n > seen) {
-                        add += n - seen;
-                        if (msg.length() > 0) msg.append(", ");
-                        msg.append(NAME[i]).append(" +").append(n - seen);
-                    }
-                    ed.putInt("seen_" + SUBJ[i], n);
+                    ed.putString("known_" + SUBJ[i], now.toString());
                 }
                 ed.apply();
                 if (add > 0) {
                     Intent open = c.getPackageManager().getLaunchIntentForPackage(c.getPackageName());
                     if (open != null) open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
                     PendingIntent pi = open == null ? null : PendingIntent.getActivity(c, 1, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+                    String body = msg.toString() + (sample.isEmpty() ? "" : "\n" + sample);
                     NotificationCompat.Builder nb = new NotificationCompat.Builder(c, CHANNEL)
                             .setSmallIcon(android.R.drawable.ic_dialog_info)
                             .setContentTitle("\uD83D\uDCD5 Mistake Book mein " + add + " naya question")
-                            .setContentText(msg.toString() + " \u2013 tap karke practice karo")
+                            .setContentText(msg.toString())
+                            .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
                             .setPriority(NotificationCompat.PRIORITY_HIGH)
                             .setAutoCancel(true);
                     if (pi != null) nb.setContentIntent(pi);

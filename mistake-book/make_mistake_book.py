@@ -18,7 +18,7 @@ for k, v in packs.items():
 data = json.dumps(packs).replace("</", "<\\/")
 ver = hashlib.md5(data.encode()).hexdigest()[:10]
 boot = ('<script>/* Mistake Book bootstrap: own copy of KaTeX + Chemfig + Mock template, no uploads needed; autosave/restore off */\n'
- '(function(){try{Object.defineProperty(window,"indexedDB",{value:undefined,configurable:true})}catch(e){}'
+ '(function(){window.__IDB=window.indexedDB;try{Object.defineProperty(window,"indexedDB",{value:undefined,configurable:true})}catch(e){}'
  'var P=' + data + ';try{if(localStorage.getItem("om_mb_packver")!=="' + ver + '"){for(var k in P)localStorage.setItem(k,JSON.stringify(P[k]));localStorage.setItem("om_mb_packver","' + ver + '")}}catch(e){window.__mbNoLS=1}})();</script>\n')
 html = rd("index.html")
 html = re.sub(r"<title>.*?</title>", "<title>Mistake Book</title>", html, count=1, flags=re.S)

@@ -25,16 +25,15 @@ public class MistakeNativePlugin extends Plugin {
         }
     }
 
-    /** counts = {physics:n, chemistry:n, biology:n}: what the user can see right now (no notification for these). */
+    /** subj + idx ({id: ts}) = the questions the user can see right now: no notification for these. */
     @PluginMethod
     public void markSeen(PluginCall call) {
         try {
-            JSObject c = call.getObject("counts");
-            SharedPreferences.Editor e = getContext().getSharedPreferences(MistakeWatcher.PREFS, Context.MODE_PRIVATE).edit();
-            for (String k : new String[]{"physics", "chemistry", "biology"}) {
-                if (c != null && c.has(k)) e.putInt("seen_" + k, c.getInteger(k));
-            }
-            e.apply();
+            String subj = call.getString("subj", "");
+            JSObject idx = call.getObject("idx");
+            if (subj.isEmpty()) { call.resolve(); return; }
+            getContext().getSharedPreferences(MistakeWatcher.PREFS, Context.MODE_PRIVATE)
+                    .edit().putString("known_" + subj, idx == null ? "{}" : idx.toString()).apply();
             call.resolve();
         } catch (Throwable t) {
             call.reject(String.valueOf(t.getMessage()));
