@@ -1,0 +1,479 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PDF OCR — Fast</title>
+<style>
+:root{font-family:system-ui,Arial,sans-serif;color:#172033;background:#f3f6fb}
+*{box-sizing:border-box}body{margin:0;padding:18px}.app{max-width:780px;margin:auto;background:#fff;padding:22px;border:1px solid #e0e5ef;border-radius:18px;box-shadow:0 10px 30px #14213d0c}
+h1{font-size:clamp(1.4rem,4vw,2rem);margin:0 0 8px}.sub{line-height:1.55;color:#5c667a}
+.drop{border:2px dashed #9aa9c0;border-radius:14px;padding:24px;text-align:center;background:#f9fbff}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:18px 0}
+label.field{display:flex;flex-direction:column;gap:7px;font-weight:650}select,input[type=number],input[type=text]{font:inherit;padding:10px;border:1px solid #cbd3e1;border-radius:9px;background:white}
+button{border:0;border-radius:10px;padding:13px 17px;background:#245bd6;color:white;font:inherit;font-weight:700;cursor:pointer}button:disabled{opacity:.5}
+button.sec{background:#8a94a8;margin-left:8px}
+.status{white-space:pre-wrap;background:#f1f5fb;padding:12px;border-radius:10px;margin-top:15px}.ok{background:#eaf8ef}.err{background:#fff0f0;color:#a61b1b}
+.bar{height:10px;background:#e3e9f4;border-radius:6px;margin-top:12px;overflow:hidden}.bar>i{display:block;height:100%;width:0;background:#245bd6;transition:width .2s}
+.note{font-size:.9rem;line-height:1.55;color:#657187;margin-top:18px}.check{display:flex;gap:9px;align-items:flex-start;margin:14px 0}
+.list{margin:14px 0 0;display:flex;flex-direction:column;gap:10px}
+.row{border:1px solid #dbe2ee;border-radius:12px;padding:10px 12px;background:#fbfcff}
+.row .top{display:flex;align-items:center;gap:6px}.row .num{font-weight:800;color:#245bd6;min-width:22px}
+.row .nm{flex:1;min-width:0;font-size:.88rem;color:#55617a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .rn{display:flex;align-items:center;gap:6px;margin-top:8px}.row .rn input{flex:1;min-width:0}.row .rn span{color:#657187;font-weight:650}
+.ico{padding:0;width:36px;height:36px;border-radius:9px;background:#e8eefb;color:#245bd6;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.ico svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ico.x{background:#fdeaea;color:#c62828}.ico:disabled{opacity:.35}
+.opt{border:1px solid #dbe2ee;border-radius:12px;padding:11px 12px;margin:12px 0;background:#fbfcff}
+.opt .check{margin:0}.opt .rn{display:flex;align-items:center;gap:6px;margin-top:9px}.opt .rn input{flex:1;min-width:0}.opt .rn span{color:#657187;font-weight:650}
+.opt input[type=text]:disabled{background:#eef1f6;color:#98a2b5}
+.hint{font-size:.85rem;color:#657187;line-height:1.5;margin:4px 0 0}
+.linkbtn{background:none;color:#c62828;padding:4px 2px;font-weight:650;font-size:.9rem;margin-left:auto}
+#pv{position:fixed;inset:0;background:#0d1424ee;z-index:50;display:none;flex-direction:column}
+#pv .bar2{display:flex;align-items:center;gap:10px;padding:10px 12px;background:#172033;color:#fff}
+#pv .bar2 b{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.95rem}
+#pvBody{flex:1;overflow:auto;padding:8px;display:flex;flex-direction:column;align-items:center;gap:10px;-webkit-overflow-scrolling:touch}
+#pvBody .pg{background:#fff;position:relative;display:flex;align-items:center;justify-content:center;color:#8a94a8;max-width:100%}
+#pvBody canvas{display:block;max-width:100%}
+@media(max-width:560px){body{padding:10px}.app{padding:15px}.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body><main class="app">
+<h1>PDF OCR — Fast ⚡</h1>
+<p class="sub">Scanned PDF mein copy/search hone wala invisible text layer add karta hai. Pages parallel mein process hote hain, isliye kaafi tez hai. Original page images ko chhua nahi jata.</p>
+<div class="drop"><b>PDF select karein (ek ya zyada)</b><br><input id="file" type="file" accept="application/pdf" multiple></div>
+<div id="listWrap" style="display:none"><div style="display:flex;align-items:center;margin-top:14px"><b id="listTitle"></b><button id="clearAll" class="linkbtn" type="button">Sab hatao</button></div><div id="list" class="list"></div></div>
+<div class="grid">
+<label class="field">OCR language
+<select id="lang"><option value="eng">English (sabse fast)</option><option value="hin">Hindi</option><option value="eng+hin" selected>English + Hindi</option></select></label>
+<label class="field">Speed / quality
+<select id="dpi"><option value="150">150 DPI — super fast</option><option value="200" selected>200 DPI — fast + accha (recommended)</option><option value="300">300 DPI — slow, best accuracy</option><option value="400">400 DPI — very slow, tiny/dhundhle text ke liye</option><option value="600">600 DPI — sabse slow, bahut zyada RAM</option></select></label>
+<label class="field">Parallel workers
+<select id="workers"><option value="auto" selected>Auto (recommended)</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="6">6</option></select></label>
+<label class="field">Hindi font file (sirf agar download fail ho)
+<input id="fontfile" type="file" accept=".ttf,.otf,.woff"></label>
+<label class="field">Columns (page layout)
+<select id="cols"><option value="auto" selected>Auto-detect (recommended)</option><option value="1">1 column</option><option value="2">2 columns</option><option value="3">3 columns</option><option value="manual">Manual — number khud bharein…</option></select></label>
+<label class="field" id="colsManualWrap" style="display:none">Number of columns (manual)
+<input id="colsManual" type="number" min="1" max="8" value="2"></label>
+<label class="field">Pages (khaali = sab)
+<input id="range" type="text" placeholder="jaise 1-10, 15, 20-25"></label>
+</div>
+<label class="check"><input id="skip" type="checkbox" checked> <span><b>Jin pages mein pehle se selectable text hai, unhe skip karein</b></span></label>
+<div class="opt">
+<label class="check"><input id="doZip" type="checkbox"> <span><b>Zip file</b> — sab PDFs ek zip mein</span></label>
+<div class="rn"><input id="zipName" type="text" value="ocr-pdfs" placeholder="zip file ka naam" disabled><span>.zip</span></div>
+</div>
+<div class="opt">
+<label class="check"><input id="doMerge" type="checkbox"> <span><b>Merge file PDF</b> — sab PDFs ko jod kar ek PDF</span></label>
+<div class="rn"><input id="mergeName" type="text" value="merged-copyable" placeholder="merge PDF ka naam" disabled><span>.pdf</span></div>
+<p class="hint">Merge ka order upar list ke order jaisa hoga (▲ ▼ se badlein).</p>
+</div>
+<p class="hint" style="margin:0 0 12px">Dono tick na ho to har PDF alag-alag download hogi. Sirf Zip = sirf zip. Sirf Merge = sirf merged PDF. Dono = zip + merged PDF.</p>
+<button id="go" disabled>Make text-copyable PDF</button><button id="cancel" class="sec" disabled>Stop &amp; save</button>
+<div class="bar"><i id="bar"></i></div>
+<div id="status" class="status">PDF select karke conversion shuru karein.</div>
+<p class="note"><b>Note:</b> Pehli baar libraries aur language data download hota hai (internet chahiye); uske baad browser cache se tez load hota hai. File server par upload nahi hoti. OCR mein spelling/maths symbols ki galti ho sakti hai. Original PDF ka backup rakhein.</p>
+</main>
+<div id="pv"><div class="bar2"><b id="pvTitle"></b><button id="pvClose" class="ico" type="button" title="Band karein"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div id="pvBody"></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/5.1.1/tesseract.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+(()=> {
+const $=id=>document.getElementById(id), fileInput=$('file'), go=$('go'), cancelBtn=$('cancel'), status=$('status'), bar=$('bar');
+let items=[], cancelled=false, running=false, pvDoc=null, pvObs=null;
+if(window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+function msg(s,kind=''){status.textContent=s;status.className='status '+kind}
+const ICON={
+ eye:'<svg viewBox="0 0 24 24"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+ up:'<svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg>',
+ down:'<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>',
+ x:'<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>'};
+const baseName=n=>n.replace(/\.pdf$/i,'');
+const fmtSize=b=>b>1048576?(b/1048576).toFixed(1)+' MB':Math.max(1,Math.round(b/1024))+' KB';
+function renderList(){
+  const box=$('list'); box.innerHTML='';
+  $('listWrap').style.display=items.length?'':'none';
+  $('listTitle').textContent=items.length+' PDF selected';
+  items.forEach((it,i)=>{
+    const row=document.createElement('div');row.className='row';
+    row.innerHTML=`<div class="top"><span class="num">${i+1}</span><span class="nm"></span>
+      <button type="button" class="ico" data-a="eye" title="Preview / review">${ICON.eye}</button>
+      <button type="button" class="ico" data-a="up" title="Upar" ${i===0?'disabled':''}>${ICON.up}</button>
+      <button type="button" class="ico" data-a="down" title="Neeche" ${i===items.length-1?'disabled':''}>${ICON.down}</button>
+      <button type="button" class="ico x" data-a="rm" title="Hatao">${ICON.x}</button></div>
+      <div class="rn"><input type="text" placeholder="naya naam"><span>.pdf</span></div>`;
+    row.querySelector('.nm').textContent=it.file.name+'  ('+fmtSize(it.file.size)+')';
+    const inp=row.querySelector('input'); inp.value=it.name;
+    inp.addEventListener('input',()=>{it.name=inp.value});
+    row.addEventListener('click',e=>{
+      const b=e.target.closest('button[data-a]'); if(!b)return;
+      const a=b.dataset.a;
+      if(a==='eye'){openPreview(it);return}
+      if(running)return;
+      if(a==='rm')items.splice(i,1);
+      else if(a==='up'&&i>0)[items[i-1],items[i]]=[items[i],items[i-1]];
+      else if(a==='down'&&i<items.length-1)[items[i+1],items[i]]=[items[i],items[i+1]];
+      renderList();
+    });
+    box.appendChild(row);
+  });
+  go.disabled=running||!items.length;
+}
+fileInput.addEventListener('change',()=>{
+  for(const f of fileInput.files){
+    if(items.some(x=>x.file.name===f.name&&x.file.size===f.size&&x.file.lastModified===f.lastModified))continue;
+    items.push({file:f,name:baseName(f.name)+'-copyable'});
+  }
+  fileInput.value=''; renderList();
+  msg(items.length?`${items.length} PDF selected. Naam badalna ho to list mein badlein.`:'PDF select karein.');
+});
+$('clearAll').addEventListener('click',()=>{if(running)return;items=[];renderList();msg('PDF select karke conversion shuru karein.')});
+$('doZip').addEventListener('change',()=>{$('zipName').disabled=!$('doZip').checked});
+$('doMerge').addEventListener('change',()=>{$('mergeName').disabled=!$('doMerge').checked});
+
+// ---------- Preview (review) ----------
+function closePreview(){
+  $('pv').style.display='none'; $('pvBody').innerHTML='';
+  if(pvObs){pvObs.disconnect();pvObs=null}
+  if(pvDoc){try{pvDoc.destroy()}catch(e){}pvDoc=null}
+}
+$('pvClose').addEventListener('click',closePreview);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closePreview()});
+async function openPreview(it){
+  if(!window.pdfjsLib){msg('PDF viewer library load nahi hui. Internet check karein.','err');return}
+  closePreview();
+  const body=$('pvBody'); $('pvTitle').textContent=it.file.name; $('pv').style.display='flex';
+  body.innerHTML='<div style="color:#fff;padding:20px">Loading…</div>';
+  try{
+    const doc=await pdfjsLib.getDocument({data:await it.file.arrayBuffer()}).promise;
+    if($('pv').style.display==='none'){try{doc.destroy()}catch(e){}return}
+    pvDoc=doc; body.innerHTML='';
+    const first=await doc.getPage(1);
+    const w=Math.min(body.clientWidth-16,900), vp1=first.getViewport({scale:1}), scale=w/vp1.width, dpr=Math.min(window.devicePixelRatio||1,2);
+    pvObs=new IntersectionObserver(es=>{es.forEach(async e=>{
+      const d=e.target; if(!e.isIntersecting||d.dataset.done)return; d.dataset.done='1';
+      try{
+        const pg=await doc.getPage(+d.dataset.p), vp=pg.getViewport({scale:scale*dpr});
+        const c=document.createElement('canvas'); c.width=Math.floor(vp.width); c.height=Math.floor(vp.height);
+        c.style.width=(vp.width/dpr)+'px'; c.style.height=(vp.height/dpr)+'px';
+        await pg.render({canvasContext:c.getContext('2d',{alpha:false}),viewport:vp}).promise;
+        d.style.height=''; d.style.width=''; d.textContent=''; d.appendChild(c);
+      }catch(err){d.dataset.done=''}
+    })},{root:body,rootMargin:'700px 0px'});
+    for(let p=1;p<=doc.numPages;p++){
+      const d=document.createElement('div'); d.className='pg'; d.dataset.p=p; d.textContent='Page '+p;
+      d.style.width=w+'px'; d.style.height=(vp1.height*scale)+'px';
+      body.appendChild(d); pvObs.observe(d);
+    }
+  }catch(e){body.innerHTML='<div style="color:#fff;padding:20px">Preview nahi khul payi: '+(e.message||e)+'</div>'}
+}
+
+$('cols').addEventListener('change',()=>{$('colsManualWrap').style.display=$('cols').value==='manual'?'':'none'});
+cancelBtn.addEventListener('click',()=>{cancelled=true;cancelBtn.disabled=true;msg('Rok raha hoon… ab tak ka kaam save ho raha hai.')});
+
+function parseRange(str,total){
+  str=(str||'').trim(); const all=Array.from({length:total},(_,i)=>i+1);
+  if(!str)return all;
+  const set=new Set();
+  for(const part of str.split(',')){
+    const m=part.trim().match(/^(\d+)(?:\s*-\s*(\d+))?$/); if(!m)continue;
+    let a=+m[1], b=m[2]?+m[2]:a; if(a>b)[a,b]=[b,a];
+    for(let p=Math.max(1,a);p<=Math.min(total,b);p++)set.add(p);
+  }
+  return set.size?[...set].sort((x,y)=>x-y):all;
+}
+function extractWords(d){
+  if(d.words&&d.words.length)return d.words;
+  const w=[];
+  for(const b of d.blocks||[])for(const p of b.paragraphs||[])for(const l of p.lines||[])for(const x of l.words||[])w.push(x);
+  return w;
+}
+// ---------- Column detection ----------
+// Page ko chhota karke har vertical line (x) par "ink" naapta hai; lambi vertical lines (column divider) ignore hoti hain.
+function inkProfile(canvas){
+  const W=Math.min(800,canvas.width), H=Math.max(1,Math.round(canvas.height*W/canvas.width));
+  const c=document.createElement('canvas'); c.width=W; c.height=H;
+  const cx=c.getContext('2d',{willReadFrequently:true}); cx.fillStyle='#fff'; cx.fillRect(0,0,W,H); cx.drawImage(canvas,0,0,W,H);
+  const d=cx.getImageData(0,0,W,H).data;
+  const y0=Math.floor(H*0.07), y1=Math.floor(H*0.95), rows=Math.max(1,y1-y0);
+  const maxRun=Math.max(6,Math.floor(rows*0.06));
+  const prof=new Float32Array(W);
+  for(let x=0;x<W;x++){
+    let run=0,cnt=0;
+    for(let y=y0;y<=y1;y++){
+      let dark=false;
+      if(y<y1){const i=(y*W+x)*4; dark=(d[i]*0.3+d[i+1]*0.59+d[i+2]*0.11)<170;}
+      if(dark)run++; else{ if(run>0&&run<maxRun)cnt+=run; run=0; }
+    }
+    prof[x]=cnt/rows;
+  }
+  c.width=c.height=1;
+  return prof;
+}
+function autoCuts(prof){
+  const W=prof.length; let total=0; for(const v of prof)total+=v;
+  if(total/W<0.01)return [];                       // lagbhag khaali page
+  const thr=0.012; const runs=[]; let s=-1;
+  for(let x=0;x<=W;x++){
+    const v=x<W&&prof[x]<=thr;
+    if(v&&s<0)s=x; else if(!v&&s>=0){runs.push([s,x-1]);s=-1}
+  }
+  const merged=[]; // patli line ki wajah se toot-ti gutter ko jodo
+  for(const r of runs){const l=merged[merged.length-1]; if(l&&r[0]-l[1]-1<=3)l[1]=r[1]; else merged.push([r[0],r[1]]);}
+  const cum=new Float32Array(W+1); for(let x=0;x<W;x++)cum[x+1]=cum[x]+prof[x];
+  const cands=merged.filter(([a,b])=>{
+    const w=b-a+1, ctr=(a+b)/2;
+    if(w<W*0.009||ctr<W*0.12||ctr>W*0.88)return false;
+    return cum[a]>=total*0.15 && (total-cum[b+1])>=total*0.15;   // dono taraf text hona chahiye
+  }).sort((p,q)=>(q[1]-q[0])-(p[1]-p[0]));
+  const cuts=[];
+  for(const [a,b] of cands){
+    if(cuts.length>=3)break;
+    const ctr=(a+b)/2;
+    if(ctr<W*0.18||ctr>W*0.82)continue;
+    if(cuts.every(c=>Math.abs(c-ctr)>=W*0.18))cuts.push(ctr);
+  }
+  return cuts.sort((p,q)=>p-q).map(c=>c/W);
+}
+function manualCuts(prof,n){
+  const W=prof.length; if(n<=1)return [];
+  const sm=new Float32Array(W);
+  for(let x=0;x<W;x++){let a=0,k=0;for(let j=-2;j<=2;j++){const q=x+j;if(q>=0&&q<W){a+=prof[q];k++}}sm[x]=a/k}
+  const cuts=[];
+  for(let k=1;k<n;k++){
+    const target=k*W/n, win=W/(2*n)*0.8;
+    let best=Math.round(target), bs=1e9;
+    for(let x=Math.max(1,Math.floor(target-win));x<=Math.min(W-2,Math.ceil(target+win));x++){
+      const sc=sm[x]+0.02*Math.abs(x-target)/W; if(sc<bs){bs=sc;best=x}
+    }
+    let a=best,b=best; const lim=sm[best]+0.003;
+    while(a>0&&sm[a-1]<=lim)a--; while(b<W-1&&sm[b+1]<=lim)b++;
+    cuts.push(((a+b)/2)/W);
+  }
+  return cuts;
+}
+async function ocrColumns(worker,canvas,cuts){
+  if(!cuts.length){const r=await worker.recognize(canvas,{},{blocks:true});return extractWords(r.data);}
+  const edges=[0,...cuts.map(f=>Math.round(f*canvas.width)),canvas.width], words=[];
+  for(let k=0;k<edges.length-1;k++){            // column 1 -> 2 -> 3 : sahi reading order
+    const x0=edges[k], w=edges[k+1]-x0; if(w<20)continue;
+    const c=document.createElement('canvas'); c.width=w; c.height=canvas.height;
+    c.getContext('2d',{alpha:false}).drawImage(canvas,x0,0,w,canvas.height,0,0,w,canvas.height);
+    const r=await worker.recognize(c,{},{blocks:true});
+    for(const wd of extractWords(r.data))words.push({text:wd.text,bbox:{x0:wd.bbox.x0+x0,x1:wd.bbox.x1+x0,y0:wd.bbox.y0,y1:wd.bbox.y1}});
+    c.width=c.height=1;
+  }
+  return words;
+}
+async function loadScript(urls,check){
+  for(const u of urls){
+    try{
+      await new Promise((res,rej)=>{const s=document.createElement('script');s.src=u;s.onload=res;s.onerror=()=>{s.remove();rej()};setTimeout(()=>rej(),12000);document.head.appendChild(s)});
+      if(check())return true;
+    }catch(e){}
+  }
+  return false;
+}
+async function loadFont(urls){
+  const errs=[];
+  for(const u of urls){
+    try{const r=await fetch(u,{cache:'force-cache'});if(!r.ok)throw Error('HTTP '+r.status);const b=await r.arrayBuffer();if(b.byteLength<5000)throw Error('incomplete');return b}
+    catch(e){errs.push(e.message||String(e))}
+  }
+  throw Error('Hindi font download nahi hua (CDN block ho sakta hai). Neeche "Hindi font file" mein .ttf/.woff font khud select karein, ya VPN / dusra network try karein. Details: '+errs.join('; '));
+}
+const FAST_LANG_PATH='https://tessdata.projectnaptha.com/4.0.0_fast';
+
+go.addEventListener('click',async()=>{
+ if(!items.length||running)return;
+ running=true; go.disabled=true; cancelBtn.disabled=false; cancelled=false; bar.style.width='0';
+ const workers=[]; const t0=performance.now();
+ const results=[], summary=[];
+ try{
+  if(/claudeusercontent\.com$|claude\.ai$/.test(location.hostname))throw Error('Ye tool Claude ke preview mein nahi chalta (sandbox workers/downloads block karta hai).\nFile ko DOWNLOAD karein aur Chrome mein kholein (file manager > pdf-ocr-fast.html > Open with Chrome).');
+  if(!window.pdfjsLib||!window.PDFLib||!window.Tesseract)throw Error('Libraries load nahi hui. Internet check karke page reload karein.');
+  const doZip=$('doZip').checked, doMerge=$('doMerge').checked;
+  if(doZip&&!window.JSZip)throw Error('Zip library load nahi hui. Internet check karke page reload karein, ya Zip ka tick hata dein.');
+  const colsMode=$('cols').value, colsN=Math.max(1,Math.min(8,parseInt($('colsManual').value)||1)); const colStat={};
+  const lang=$('lang').value, dpi=Number($('dpi').value), skip=$('skip').checked;
+
+  async function processOne(it,fi){
+    const tf=performance.now();
+  const bytes=await it.file.arrayBuffer();
+  const source=await pdfjsLib.getDocument({data:bytes.slice(0)}).promise;
+  const out=await PDFLib.PDFDocument.load(bytes,{ignoreEncryption:true});
+  const total=source.numPages;
+  const pages=parseRange($('range').value,total);
+
+  // Fonts: Latin words use built-in Helvetica (instant). Devanagari font only if Hindi is selected.
+  const helv=await out.embedFont(PDFLib.StandardFonts.Helvetica);
+  let devFont=null;
+  if(lang.includes('hin')){
+    msg('Hindi font load ho raha hai…');
+    const fontFile=$('fontfile').files[0];
+    const fp='/npm/@fontsource/noto-sans-devanagari/files/noto-sans-devanagari-devanagari-400-normal.woff';
+    const fontBytes=fontFile?await fontFile.arrayBuffer():await loadFont([
+     'https://cdn.jsdelivr.net'+fp,'https://fastly.jsdelivr.net'+fp,'https://gcore.jsdelivr.net'+fp,'https://unpkg.com'+fp.replace('/npm/',''+'/'),
+     'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/notosansdevanagari/NotoSansDevanagari%5Bwdth%2Cwght%5D.ttf',
+     'https://raw.githubusercontent.com/google/fonts/main/ofl/notosansdevanagari/NotoSansDevanagari%5Bwdth%2Cwght%5D.ttf']);
+    if(!window.fontkit){
+      const ok=await loadScript(['https://cdn.jsdelivr.net/npm/@pdf-lib/fontkit@1.1.1/dist/fontkit.umd.min.js','https://fastly.jsdelivr.net/npm/@pdf-lib/fontkit@1.1.1/dist/fontkit.umd.min.js','https://gcore.jsdelivr.net/npm/@pdf-lib/fontkit@1.1.1/dist/fontkit.umd.min.js','https://unpkg.com/@pdf-lib/fontkit@1.1.1/dist/fontkit.umd.min.js'],()=>!!window.fontkit);
+      if(!ok)throw Error('Fontkit load nahi hui. Internet/CDN check karein.');
+    }
+    out.registerFontkit(window.fontkit);
+    devFont=await out.embedFont(fontBytes,{subset:true});
+  }
+
+  // Worker pool (parallel OCR)
+  let n=$('workers').value==='auto'?Math.min(4,Math.max(1,(navigator.hardwareConcurrency||4)-1)):Number($('workers').value);
+  if(navigator.deviceMemory&&navigator.deviceMemory<=2)n=Math.min(n,2);
+  if($('workers').value==='auto'){if(dpi>=600)n=Math.min(n,1);else if(dpi>=400)n=Math.min(n,2);}
+  n=Math.max(1,Math.min(n,pages.length));
+  msg(`OCR engine start ho raha hai (${n} workers)…`);
+  const mk=async()=>{
+    let w;
+    try{w=await Tesseract.createWorker(lang,1,{langPath:FAST_LANG_PATH,logger:()=>{}});}
+    catch(e){w=await Tesseract.createWorker(lang,1,{logger:()=>{}});}
+    try{await w.setParameters({tessedit_do_invert:'0',user_defined_dpi:String(dpi)});}catch(e){}
+    return w;
+  };
+  if(!workers.length){const created=await Promise.all(Array.from({length:n},mk));workers.push(...created);}
+
+  const latin=/^[\x20-\x7E\xA0-\xFF]+$/, isL=c=>/[\x20-\x7E\xA0-\xFF]/.test(c);
+  function drawWord(pg,t,x,y,size,boxW){
+    // Text ko OCR bbox ki poori width mein fit (horizontal stretch) karte hain,
+    // taaki selection/highlight poore word ko cover kare, aadha nahi.
+    const runs=[];
+    for(const ch of t){const l=isL(ch),last=runs[runs.length-1];if(last&&last.l===l)last.s+=ch;else runs.push({l,s:ch})}
+    if(!devFont&&runs.some(r=>!r.l))return;
+    let total=0;
+    try{for(const r of runs){const f=r.l?helv:devFont;r.w=f.widthOfTextAtSize(r.s,size);total+=r.w}}catch(e){return}
+    if(!(total>0))return;
+    let k=boxW>0?boxW/total:1;
+    k=Math.max(0.2,Math.min(k,6));
+    try{
+      pg.pushOperators(PDFLib.pushGraphicsState(),PDFLib.concatTransformationMatrix(k,0,0,1,x,y));
+      let cx=0;
+      for(const r of runs){const f=r.l?helv:devFont;try{pg.drawText(r.s,{x:cx,y:0,size,font:f,opacity:0})}catch(e){}cx+=r.w}
+      pg.pushOperators(PDFLib.popGraphicsState());
+    }catch(e){}
+  }
+  // Sirf tab skip karo jab page par sach mein achha/poora text layer ho.
+  // Watermark, page number ya kharab (garbage) encoding wale pages OCR honge.
+  function hasGoodText(tc){
+    const t=tc.items.map(x=>x.str||'').join(' ').replace(/\s+/g,' ').trim();
+    const nonSpace=t.replace(/\s/g,'');
+    if(nonSpace.length<150)return false;               // bahut kam text = watermark/header/page no.
+    const good=(nonSpace.match(/[A-Za-z0-9\u0900-\u097F]/g)||[]).length;
+    if(good/nonSpace.length<0.7)return false;           // symbols/garbage zyada
+    const lat=(nonSpace.match(/[A-Za-z]/g)||[]);
+    if(lat.length>=100){                                // English text mein vowels ~30-45% hote hain
+      const v=lat.filter(c=>'aeiouAEIOU'.includes(c)).length/lat.length;
+      if(v<0.25||v>0.55)return false;
+    }
+    const words=t.split(' ').filter(w=>w.length>=2);    // lambe real words hone chahiye
+    if(words.length<25)return false;
+    return true;
+  }
+  let next=0, done=0, ocrd=0, skipped=0; const failed=[];
+  const update=()=>{
+    bar.style.width=((fi+done/pages.length)/items.length*100)+'%';
+    const el=(performance.now()-tf)/1000, rate=done/el, eta=rate>0?Math.round((pages.length-done)/rate):0;
+    msg(`${items.length>1?`File ${fi+1}/${items.length}: ${it.file.name}\n`:''}Page ${done}/${pages.length} complete  (OCR: ${ocrd}, skip: ${skipped})\nTime: ${Math.round(el)}s${eta&&done<pages.length?`  |  Baaki ~${eta}s`:''}`);
+  };
+
+  async function run(worker){
+    while(!cancelled){
+      const idx=next++; if(idx>=pages.length)break;
+      const i=pages[idx];
+      try{
+        const page=await source.getPage(i);
+        if(skip){
+          const tc=await page.getTextContent();
+          if(hasGoodText(tc)){skipped++;done++;update();page.cleanup();continue;}
+        }
+        const base=page.getViewport({scale:1});
+        let scale=Math.min(dpi/72,9000/Math.max(base.width,base.height));
+        const MAXPX=dpi>=400?45e6:25e6;                       // browser canvas/RAM safety
+        if(base.width*base.height*scale*scale>MAXPX)scale=Math.sqrt(MAXPX/(base.width*base.height));
+        try{await worker.setParameters({user_defined_dpi:String(Math.round(scale*72))});}catch(e){}
+        const vp=page.getViewport({scale});
+        const canvas=document.createElement('canvas');
+        canvas.width=Math.ceil(vp.width);canvas.height=Math.ceil(vp.height);
+        const ctx=canvas.getContext('2d',{alpha:false});
+        ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
+        await page.render({canvasContext:ctx,viewport:vp}).promise;
+        const prof=inkProfile(canvas);
+        const cuts=colsMode==='auto'?autoCuts(prof):manualCuts(prof,colsMode==='manual'?colsN:Number(colsMode));
+        colStat[cuts.length+1]=(colStat[cuts.length+1]||0)+1;
+        const words=await ocrColumns(worker,canvas,cuts);
+        const pdfPage=out.getPage(i-1), ps=pdfPage.getSize();
+        const sx=ps.width/canvas.width, sy=ps.height/canvas.height;
+        for(const w of words){
+          const t=(w.text||'').trim(); if(!t)continue;
+          const b=w.bbox, x=b.x0*sx, h=Math.max(2,(b.y1-b.y0)*sy), y=ps.height-b.y1*sy;
+          drawWord(pdfPage,t,x,y,h*0.86,(b.x1-b.x0)*sx);
+        }
+        ocrd++; canvas.width=canvas.height=1; page.cleanup();
+      }catch(e){failed.push(i)}
+      done++; update();
+    }
+  }
+  await Promise.all(workers.map(run));
+
+  msg('PDF save ho rahi hai…');
+  const outBytes=await out.save({useObjectStreams:true});
+  try{source.destroy()}catch(e){}
+  return {outBytes,total:pages.length,ocrd,skipped,failed};
+  }
+
+  for(let fi=0;fi<items.length&&!cancelled;fi++){
+    const it=items[fi];
+    try{
+      const r=await processOne(it,fi);
+      results.push({it,bytes:r.outBytes});
+      summary.push(`• ${it.file.name}: ${r.total} page, OCR ${r.ocrd}, skip ${r.skipped}${r.failed.length?`, fail: ${r.failed.join(',')}`:''}`);
+    }catch(e){
+      summary.push(`• ${it.file.name}: FAIL (${e.message||e})`);
+    }
+  }
+  await Promise.all(workers.map(w=>w.terminate().catch(()=>{}))); workers.length=0;
+  if(!results.length)throw Error('Koi PDF process nahi ho payi.\n'+summary.join('\n'));
+
+  // ---------- Naam + output ----------
+  const clean=(v,fb)=>{v=(v||'').trim().replace(/\.(pdf|zip)$/i,'').replace(/[\\/:*?"<>|\u0000-\u001f]+/g,'_').trim();return v||fb};
+  const used=new Set();
+  const uniq=n=>{let c=n,k=2;while(used.has(c.toLowerCase())){c=n.replace(/\.pdf$/i,'')+' ('+(k++)+').pdf'}used.add(c.toLowerCase());return c};
+  for(const r of results)r.name=uniq(clean(r.it.name,baseName(r.it.file.name)+'-copyable')+'.pdf');
+
+  msg('Files save ho rahi hain…');
+  const outputs=[];
+  if(doMerge){
+    const m=await PDFLib.PDFDocument.create();
+    for(const r of results){
+      const d=await PDFLib.PDFDocument.load(r.bytes,{ignoreEncryption:true});
+      const pgs=await m.copyPages(d,d.getPageIndices()); pgs.forEach(pg=>m.addPage(pg));
+    }
+    outputs.push({name:clean($('mergeName').value,'merged-copyable')+'.pdf',data:await m.save({useObjectStreams:true}),type:'application/pdf'});
+  }
+  if(doZip){
+    const z=new JSZip(); for(const r of results)z.file(r.name,r.bytes);
+    outputs.push({name:clean($('zipName').value,'ocr-pdfs')+'.zip',data:await z.generateAsync({type:'blob',compression:'STORE'}),type:'application/zip'});
+  }
+  if(!doMerge&&!doZip)for(const r of results)outputs.push({name:r.name,data:r.bytes,type:'application/pdf'});
+
+  for(const o of outputs){
+    const blob=o.data instanceof Blob?o.data:new Blob([o.data],{type:o.type}), url=URL.createObjectURL(blob);
+    const a=document.createElement('a');a.href=url;a.download=o.name;document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),120000);
+    await new Promise(r=>setTimeout(r,700));
+  }
+  bar.style.width='100%';
+  msg(`${cancelled?'Beech mein roka gaya, partial file(s) save hui.':'Done!'}\n${summary.join('\n')}\nTime: ${Math.round((performance.now()-t0)/1000)}s\nDownloaded: ${outputs.map(o=>o.name).join(', ')}`,'ok');
+ }catch(e){msg('Conversion failed: '+(e.message||e)+'\nInternet connection check karein.','err');}
+ finally{for(const w of workers){try{await w.terminate()}catch(e){}}running=false;go.disabled=!items.length;cancelBtn.disabled=true;}
+});
+})();
+</script></body></html>
