@@ -497,7 +497,7 @@ if(typeof PDFLib==="undefined")document.write('<script src="https://cdn.jsdelivr
 <script>
 /* TEMPLATE is NOT bundled. Upload mock-template-file.html once (Settings icon); it defines window.MOCKTEMPLATE. */
 /* ===== ENGINE: PDF -> lines -> questions / solutions ===== */
-var PXB=6000000,JQ=0.85; /* canvas pixel budget + JPEG quality (memory-safe) */
+window.__lowMem=!!((navigator.deviceMemory&&navigator.deviceMemory<=4)||/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent||""));var PXB=window.__lowMem?3000000:6000000,JQ=0.85; /* canvas pixel budget + JPEG quality (memory-safe) */
 try{pdfjsLib.GlobalWorkerOptions.workerSrc=window.PDFJS_WORKER}catch(e){}
 var ICP={"chevL":"<path d=\"m15 18-6-6 6-6\"/>","chevR":"<path d=\"m9 18 6-6-6-6\"/>","scissors":"<circle cx=\"6\" cy=\"6\" r=\"3\"/><circle cx=\"6\" cy=\"18\" r=\"3\"/><path d=\"M20 4 8.12 15.88\"/><path d=\"M14.47 14.48 20 20\"/><path d=\"M8.12 8.12 12 12\"/>","move":"<path d=\"m5 9-3 3 3 3\"/><path d=\"m9 5 3-3 3 3\"/><path d=\"m15 19-3 3-3-3\"/><path d=\"m19 9 3 3-3 3\"/><path d=\"M2 12h20M12 2v20\"/>","plus":"<path d=\"M12 5v14M5 12h14\"/>","full":"<path d=\"M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3\"/>","x":"<path d=\"M18 6 6 18M6 6l12 12\"/>","skip":"<path d=\"m5 4 10 8-10 8V4z\"/><path d=\"M19 5v14\"/>","undo":"<path d=\"M9 14 4 9l5-5\"/><path d=\"M4 9h10.5a5.5 5.5 0 0 1 0 11H11\"/>","trash":"<path d=\"M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6\"/><path d=\"M10 11v6M14 11v6\"/>","save":"<path d=\"M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z\"/><path d=\"M17 21v-8H7v8M7 3v5h8\"/>","doc":"<path d=\"M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z\"/><path d=\"M14 2v6h6M16 13H8M16 17H8M10 9H8\"/>","bulb":"<path d=\"M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5\"/><path d=\"M9 18h6M10 22h4\"/>","key":"<circle cx=\"7.5\" cy=\"15.5\" r=\"5.5\"/><path d=\"m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3\"/>","check":"<path d=\"M20 6 9 17l-5-5\"/>","warn":"<path d=\"m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3\"/><path d=\"M12 9v4M12 17h.01\"/>","stop":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m15 9-6 6M9 9l6 6\"/>","up":"<path d=\"m5 12 7-7 7 7M12 19V5\"/>","down":"<path d=\"M12 5v14M19 12l-7 7-7-7\"/>","right":"<path d=\"M5 12h14M12 5l7 7-7 7\"/>","play":"<polygon points=\"6 3 20 12 6 21 6 3\"/>","restart":"<path d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\"/><path d=\"M3 3v5h5\"/>","star":"<polygon points=\"12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2\"/>","repeat":"<path d=\"m17 2 4 4-4 4\"/><path d=\"M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4\"/><path d=\"M21 13v1a4 4 0 0 1-4 4H3\"/>","back":"<path d=\"M20 5H9l-7 7 7 7h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2z\"/><path d=\"m18 9-6 6M12 9l6 6\"/>"};function svgI(n,c){return '<svg class="ic'+(c?" "+c:"")+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+ICP[n]+"</svg>"}
 var SC=3;var RS=5; /* final crop render scale (set from the Crop quality selector) */
@@ -1789,7 +1789,7 @@ $("go").onclick=async function(){
       Object.keys(ST[k]).forEach(function(n){sT.push({n:ST[k][n].n+ix*1000,pcs:ST[k][n].pcs})});
     });
     try{mfHints(qT,sT)}catch(e){console.warn("mfHints",e)}RS=parseFloat(document.getElementById("qual").value)||5;
-    var totB=QF.concat(SOLF).reduce(function(a,f){return a+(f.size||0)},0);PXB=totB>20e6?4500000:6000000;JQ=RS<=3?0.78:(RS>=6?0.9:0.85);
+    var totB=QF.concat(SOLF).reduce(function(a,f){return a+(f.size||0)},0);PXB=window.__lowMem?(totB>20e6?2500000:3000000):(totB>20e6?4500000:6000000);JQ=RS<=3?0.78:(RS>=6?0.9:0.85);
     var qi=await extractTasks(dq,qT.concat(STEMS_.map(function(z,ix){return {n:5000+ix,pcs:z.pcs}})),"Questions",0.3,0.65),si={};
     if(sT.length)si=await extractTasks(ds,sT,"Solutions",0.65,0.95);
     try{await dq.destroy();if(ds!==dq)await ds.destroy()}catch(e){}
@@ -5398,7 +5398,7 @@ async function extractTasks(doc,tasks,label,p0,p1){
   tasks.forEach(function(t){t.parts=[];t.left=t.pcs.length;t.pcs.forEach(function(pc,i){(by[pc.p]=by[pc.p]||[]).push({t:t,i:i,pc:pc})})});
   var keys=Object.keys(by).map(Number).sort(function(a,b){return a-b}),done=0;
   for(var k=0;k<keys.length;k++){
-    var p=keys[k],pg=await doc.getPage(p+1),vp=pg.getViewport({scale:1}),tc=await pg.getTextContent(),its=[],cvP=null,RSx=4,FM=await FBOLD.map(pg,tc);
+    var p=keys[k],pg=await doc.getPage(p+1),vp=pg.getViewport({scale:1}),tc=await pg.getTextContent(),its=[],cvP=null,RSx=Math.min(4,Math.sqrt((window.__lowMem?3200000:8000000)/(vp.width*vp.height))),FM=await FBOLD.map(pg,tc);
     tc.items.forEach(function(it){
       if(!it.str||!it.str.trim())return;
       var tr=pdfjsLib.Util.transform(vp.transform,it.transform),fs=Math.hypot(tr[0],tr[1])||10;
@@ -5565,7 +5565,7 @@ async function extractTasks(doc,tasks,label,p0,p1){
       }
     }
     if(cvP)cvP.width=cvP.height=0;try{pg.cleanup()}catch(e){}
-    done++;await new Promise(function(r){setTimeout(r,0)});
+    done++;await new Promise(function(r){setTimeout(r,window.__lowMem?120:0)});
     prog(p0+(p1-p0)*done/keys.length);st(label+": page "+done+"/"+keys.length);
   }
   omDeFoot(out);
