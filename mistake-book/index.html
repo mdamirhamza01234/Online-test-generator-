@@ -255,6 +255,7 @@ body:not(.needUp) #eqSecs>section:has(#bzFile),body:not(.needUp) #eqSecs>section
         <div><label for="ncols">Columns per page</label>
           <select id="ncols" class="fx"><option value="0">Auto-detect</option><option value="1">1 column</option><option value="2">2 columns</option></select></div>
       </div>
+      <div class="chk" style="margin:10px 0"><label><input type="checkbox" id="scanPdf"> Scanned PDF hai <small>(tick karo jab PDF mein text select nahi hota. Tab <b>AI OCR</b> seedha PDF ke pages AI ko bhejta hai - Sections + Manual page ranges bharo. Tick nahi to AI OCR pehle jaisa chalega)</small></label></div>
       <label for="lay">Layout when ONE PDF has questions + solutions</label>
       <select id="lay" class="fx"><option value="auto">Auto-detect</option><option value="each">Question by question: each question followed by its solution + answer</option><option value="after">All questions first, then Answer key, then Solutions</option></select>
       </section>
@@ -1676,7 +1677,7 @@ $("go").onclick=async function(){
   $("go").disabled=true;$("pv").hidden=true;$("mfCard").hidden=true;R=null;prog(0);try{if(window.TXFX&&TXFX.stats){TXFX.stats.vOk=0;TXFX.stats.vBad=0}}catch(e){}
   try{
     st("Preparing PDFs...");SUBJNAMES=null;fq=await mergeList(QF,null);var qN=SUBJNAMES;fs=await mergeList(SOLF,fq);if(qN)SUBJNAMES=qN;st("Reading PDF...");
-    MQF=fq;MSF=fs||fq;var dq=await load(fq);cols=(+$("ncols").value||0)||await detectCols(dq);var pq=await scan(dq,cols,0,0.15);
+    MQF=fq;MSF=fs||fq;if($("scanPdf").checked&&window.__aiOnlyOK&&window.__aiOnlyInit&&await window.__aiOnlyInit(fq,fs)){$("go").disabled=false;return}var dq=await load(fq);cols=(+$("ncols").value||0)||await detectCols(dq);var pq=await scan(dq,cols,0,0.15);
     var NX=0;$("secs").value.split("\n").forEach(function(l){NX+=+(l.split("|")[1]||0)});
     var FC=+$("ncols").value||0;
     if(blankPg(pq)&&window.__aiOnlyInit&&await window.__aiOnlyInit(fq,fs)){$("go").disabled=false;return}
@@ -7626,7 +7627,7 @@ function omDeFoot(out){
     var done=[];parseBlocks(out,"S",z.from,z.to).forEach(function(b){if(!(z.have&&z.have[b.n])&&applyS(b.n,b.t))done.push(b.n)});return done}
   /* scanned PDF with no text: build empty questions from the Sections box and send the manual page ranges to the AI */
   window.__aiOnlyInit=async function(fq,fs){
-    try{if(!window.__aiOnlyOK)return false;var S=aiSecList(),guess="";
+    try{if(!window.__aiOnlyOK||!$("scanPdf")||!$("scanPdf").checked)return false;var S=aiSecList(),guess="";
       if(!S.length){var nf=QF.length;if(nf===3)$("secs").value="Physics | 45 | \nChemistry | 45 | \nBiology | 90 | ";else if(nf===2)$("secs").value="Physics | 45 | \nChemistry | 45 | ";else $("secs").value="All | 180 | ";S=aiSecList();guess=" (Sections box khali tha, NEET 180 maan kar bhar diya - galat ho to badal ke phir AI OCR dabao)"}
       if(!S.length)return false;
       var N=S[S.length-1].to,man=keyFrom($("key").value,false)||{},fin=[],raw=[];
