@@ -6199,6 +6199,7 @@ function omDeFoot(out){
   window.eqUpd=eqUpd;
   function activate(p){
     var s=document.createElement("style");s.id="cfcssLive";s.textContent=p.css;document.head.appendChild(s);
+    if(p.js.indexOf("__mdFix")<0)p.js+="\n;try{(function(){var o=CHEMFIG.svg;if(o.__mdFix)return;var f=function(c){return o(typeof c==='string'?c.replace(/\\*\\*([A-Za-z][^*\\n]*?)\\*\\*/g,'$1'):c)};f.__mdFix=1;CHEMFIG.svg=f})()}catch(e){}";
     var sc=document.createElement("script");sc.textContent=p.js;document.head.appendChild(sc);
     window.CFPACK=p;
   }
