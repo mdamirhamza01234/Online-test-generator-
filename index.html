@@ -6199,7 +6199,7 @@ function omDeFoot(out){
   window.eqUpd=eqUpd;
   function activate(p){
     var s=document.createElement("style");s.id="cfcssLive";s.textContent=p.css;document.head.appendChild(s);
-    if(p.js.indexOf("__mdFix")<0)p.js+="\n;try{(function(){var o=CHEMFIG.svg;if(o.__mdFix)return;var f=function(c){return o(typeof c==='string'?c.replace(/\\*\\*([A-Za-z][^*\\n]*?)\\*\\*/g,'$1'):c)};f.__mdFix=1;CHEMFIG.svg=f})()}catch(e){}";
+    if(p.js.indexOf("__mdFix")<0)p.js+="\n;try{(function(){var o=CHEMFIG.svg;if(o.__mdFix)return;var f=function(c){if(typeof c!=='string')return o(c);var r=o(c.replace(/\\*\\*([A-Za-z][^*\\n]*?)\\*\\*/g,'\\uE0B0$1\\uE0B1'));return r.replace(/\\uE0B0/g,'<tspan font-weight=\\u0022bold\\u0022>').replace(/\\uE0B1/g,'</tspan>')};f.__mdFix=1;CHEMFIG.svg=f})()}catch(e){}";
     var sc=document.createElement("script");sc.textContent=p.js;document.head.appendChild(sc);
     window.CFPACK=p;
   }
