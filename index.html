@@ -5395,7 +5395,7 @@ async function extractTasks(doc,tasks,label,p0,p1){
   tasks.forEach(function(t){t.parts=[];t.left=t.pcs.length;t.pcs.forEach(function(pc,i){(by[pc.p]=by[pc.p]||[]).push({t:t,i:i,pc:pc})})});
   var keys=Object.keys(by).map(Number).sort(function(a,b){return a-b}),done=0;
   for(var k=0;k<keys.length;k++){
-    var p=keys[k],pg=await doc.getPage(p+1),vp=pg.getViewport({scale:1}),tc=await pg.getTextContent(),its=[],cvP=null,RSx=Math.min(4,Math.sqrt((window.__lowMem?3200000:8000000)/(vp.width*vp.height))),FM=await FBOLD.map(pg,tc);
+    var p=keys[k],pg=await doc.getPage(p+1),vp=pg.getViewport({scale:1}),tc=await pg.getTextContent(),its=[],cvP=null,RSx=Math.min(4,Math.sqrt((window.__lowMem?(window.__aiBusy?2400000:3200000):8000000)/(vp.width*vp.height))),FM=await FBOLD.map(pg,tc);
     tc.items.forEach(function(it){
       if(!it.str||!it.str.trim())return;
       var tr=pdfjsLib.Util.transform(vp.transform,it.transform),fs=Math.hypot(tr[0],tr[1])||10;
