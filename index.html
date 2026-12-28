@@ -1841,6 +1841,7 @@ $("go").onclick=async function(){
     var msg=/password|PasswordException/i.test(em+nm)?"This PDF is password-protected. Remove the password (unlock the PDF) and try again.":
       /Invalid PDF|InvalidPDF|Missing PDF|corrupt|Unexpected server response|bad XRef/i.test(em+nm)?"This PDF looks damaged or is not a valid PDF file: "+em:
       net?em+" (the PDF library could not load - please check your internet connection and try again.)":em;
+    if(/Questions could not be detected/.test(em)&&window.__aiOnlyInit&&await window.__aiOnlyInit(MQF,MSF)){$("go").disabled=false;return}
     st("Error: "+msg);console.error(e)}
   $("go").disabled=false;
 };
@@ -7622,7 +7623,9 @@ function omDeFoot(out){
     var done=[];parseBlocks(out,"S",z.from,z.to).forEach(function(b){if(!(z.have&&z.have[b.n])&&applyS(b.n,b.t))done.push(b.n)});return done}
   /* scanned PDF with no text: build empty questions from the Sections box and send the manual page ranges to the AI */
   window.__aiOnlyInit=async function(fq,fs){
-    try{var S=aiSecList();if(!S.length||!(manLines().length||(QF.length>1&&QF.length===S.length))||!window.__aiOnlyOK)return false;
+    try{if(!window.__aiOnlyOK)return false;var S=aiSecList(),guess="";
+      if(!S.length){var nf=QF.length;if(nf===3)$("secs").value="Physics | 45 | \nChemistry | 45 | \nBiology | 90 | ";else if(nf===2)$("secs").value="Physics | 45 | \nChemistry | 45 | ";else $("secs").value="All | 180 | ";S=aiSecList();guess=" (Sections box khali tha, NEET 180 maan kar bhar diya - galat ho to badal ke phir AI OCR dabao)"}
+      if(!S.length)return false;
       var N=S[S.length-1].to,man=keyFrom($("key").value,false)||{},fin=[],raw=[];
       for(var i=1;i<=N;i++){fin.push(man[i]||0);raw.push(man[i]?"ABCD".charAt(man[i]-1):"")}
       R={stems:[],n:N,q:[],s:[],ans:fin,raw:raw,qh:null,sh:null,solOne:false};
@@ -7630,7 +7633,7 @@ function omDeFoot(out){
       PGH={q:{},s:{},qp:{},sp:{}};
       try{OMFill()}catch(e){}
       $("pn").max=N;$("pn").value=1;$("pv").hidden=false;try{jeeSync()}catch(e){}try{pv()}catch(e){}try{mfInit()}catch(e){}
-      $("st").textContent="PDF mein text nahi hai - AI-only mode: "+N+" questions ki jagah bani, manual page ranges use honge.";return true}
+      $("st").textContent="PDF se questions pehchane nahi gaye - AI-only mode: "+N+" questions ki jagah bani."+guess;return true}
     catch(e){console.warn("aiOnly",e);return false}};
   window.__aiAll=async function(){
     if(!R||!R.n)return;var keys=aiKeys();if(!keys.length){$("st").textContent="AI OCR: pehle \u2699 Settings mein Gemini API key daalo.";try{$("thGear").click()}catch(e){}return}
