@@ -7584,8 +7584,13 @@ function omDeFoot(out){
   async function sectionPdfB64(stp,from,to){
     var key=stp==="q"?"qp":"sp",src=stp==="q"?MQF:MSF,pg={},mn=1e9,mx=-1;
     if(!src)return null;
-    var mr=manRange(stp,from);
-    if(mr){mn=mr[0]-1;mx=mr[1]-1}
+    var mr=manRange(stp,from),fl=stp==="q"?QF:SOLF,SL=aiSecList(),six=-1;
+    SL.forEach(function(z,k){if(six<0&&from>=z.from&&from<=z.to)six=k});
+    /* one separate PDF per section (e.g. Physics.pdf, Chemistry.pdf, Biology.pdf): that section's AI gets its own file */
+    var own=(fl&&SL.length>1&&fl.length===SL.length&&six>=0)?fl[six]:null;
+    if(own){src=own;
+      if(mr){mn=mr[0]-1;mx=mr[1]-1}else{mn=0;mx=1e6}}
+    else if(mr){mn=mr[0]-1;mx=mr[1]-1}
     else{
     if(typeof PGH==="undefined"||!PGH[key])return null;
     for(var n=from;n<=to;n++){(PGH[key][n]||[]).forEach(function(pc){mn=Math.min(mn,pc.p);mx=Math.max(mx,pc.p)})}
@@ -7620,7 +7625,7 @@ function omDeFoot(out){
     var done=[];parseBlocks(out,"S",z.from,z.to).forEach(function(b){if(!(z.have&&z.have[b.n])&&applyS(b.n,b.t))done.push(b.n)});return done}
   /* scanned PDF with no text: build empty questions from the Sections box and send the manual page ranges to the AI */
   window.__aiOnlyInit=async function(fq,fs){
-    try{var S=aiSecList();if(!S.length||!manLines().length||!window.__aiOnlyOK)return false;
+    try{var S=aiSecList();if(!S.length||!(manLines().length||(QF.length>1&&QF.length===S.length))||!window.__aiOnlyOK)return false;
       var N=S[S.length-1].to,man=keyFrom($("key").value,false)||{},fin=[],raw=[];
       for(var i=1;i<=N;i++){fin.push(man[i]||0);raw.push(man[i]?"ABCD".charAt(man[i]-1):"")}
       R={stems:[],n:N,q:[],s:[],ans:fin,raw:raw,qh:null,sh:null,solOne:false};
