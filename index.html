@@ -498,6 +498,7 @@ if(typeof PDFLib==="undefined")document.write('<script src="https://cdn.jsdelivr
 window.__lowMem=!!((navigator.deviceMemory&&navigator.deviceMemory<=4)||/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent||""));var PXB=window.__lowMem?3000000:6000000,JQ=0.85; /* canvas pixel budget + JPEG quality (memory-safe) */
 try{pdfjsLib.GlobalWorkerOptions.workerSrc=window.PDFJS_WORKER}catch(e){}
 var ICP={"chevL":"<path d=\"m15 18-6-6 6-6\"/>","chevR":"<path d=\"m9 18 6-6-6-6\"/>","scissors":"<circle cx=\"6\" cy=\"6\" r=\"3\"/><circle cx=\"6\" cy=\"18\" r=\"3\"/><path d=\"M20 4 8.12 15.88\"/><path d=\"M14.47 14.48 20 20\"/><path d=\"M8.12 8.12 12 12\"/>","move":"<path d=\"m5 9-3 3 3 3\"/><path d=\"m9 5 3-3 3 3\"/><path d=\"m15 19-3 3-3-3\"/><path d=\"m19 9 3 3-3 3\"/><path d=\"M2 12h20M12 2v20\"/>","plus":"<path d=\"M12 5v14M5 12h14\"/>","full":"<path d=\"M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3\"/>","x":"<path d=\"M18 6 6 18M6 6l12 12\"/>","skip":"<path d=\"m5 4 10 8-10 8V4z\"/><path d=\"M19 5v14\"/>","undo":"<path d=\"M9 14 4 9l5-5\"/><path d=\"M4 9h10.5a5.5 5.5 0 0 1 0 11H11\"/>","trash":"<path d=\"M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6\"/><path d=\"M10 11v6M14 11v6\"/>","save":"<path d=\"M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z\"/><path d=\"M17 21v-8H7v8M7 3v5h8\"/>","doc":"<path d=\"M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z\"/><path d=\"M14 2v6h6M16 13H8M16 17H8M10 9H8\"/>","bulb":"<path d=\"M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5\"/><path d=\"M9 18h6M10 22h4\"/>","key":"<circle cx=\"7.5\" cy=\"15.5\" r=\"5.5\"/><path d=\"m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3\"/>","check":"<path d=\"M20 6 9 17l-5-5\"/>","warn":"<path d=\"m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3\"/><path d=\"M12 9v4M12 17h.01\"/>","stop":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m15 9-6 6M9 9l6 6\"/>","up":"<path d=\"m5 12 7-7 7 7M12 19V5\"/>","down":"<path d=\"M12 5v14M19 12l-7 7-7-7\"/>","right":"<path d=\"M5 12h14M12 5l7 7-7 7\"/>","play":"<polygon points=\"6 3 20 12 6 21 6 3\"/>","restart":"<path d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\"/><path d=\"M3 3v5h5\"/>","star":"<polygon points=\"12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2\"/>","repeat":"<path d=\"m17 2 4 4-4 4\"/><path d=\"M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4\"/><path d=\"M21 13v1a4 4 0 0 1-4 4H3\"/>","back":"<path d=\"M20 5H9l-7 7 7 7h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2z\"/><path d=\"m18 9-6 6M12 9l6 6\"/>"};function svgI(n,c){return '<svg class="ic'+(c?" "+c:"")+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+ICP[n]+"</svg>"}
+window.solFigTop=function(t){t=String(t==null?"":t);var m=/(?:\n[ \t]*\u2039fig:\d+\u203a[ \t]*)+\s*$/.exec(t);if(!m||!t.slice(0,m.index).trim())return t;return m[0].match(/\u2039fig:\d+\u203a/g).join("\n")+"\n"+t.slice(0,m.index)};
 var SC=3;var RS=5; /* final crop render scale (set from the Crop quality selector) */
 var MKS=/^\s*[*\u2217\u2606\u2020]?\s*(?:Q\.?\s*)?(\d{1,3})\s*[.)]\s*(.*)$/i;
 var MKR={exec:function(t){var q=/^\s*[*\u2217\u2606\u2020]?\s*(Q\.?\s*)?(\d{1,3})(\s*[.)]\s*|\s+)(.*)$/i.exec(t);if(!q)return null;if(/^\s*[*\u2217\u2606\u2020]?\s*Q\d/i.test(t)&&!/^\s*[*\u2217\u2606\u2020]?\s*Q\d{1,3}\s*[.)]/i.test(t)&&!/^[A-Z][a-z]{2,}/.test(q[4]))return null;
@@ -5556,7 +5557,7 @@ async function extractTasks(doc,tasks,label,p0,p1){
         var figsAll=[],tx=[],flAll=[],posAll=[];
         o.t.parts.forEach(function(q){if(!q)return;var off=figsAll.length;tx.push(q.t.replace(/‹fig:(\d+)›/g,function(m,k){return "‹fig:"+(+k+off)+"›"}));figsAll=figsAll.concat(q.f);posAll=posAll.concat(q.fp||[]);flAll=flAll.concat(q.fl)});
         var rr2=TXF.fixText(omStrip(tx.filter(Boolean).join("\n"),o.t.n,sol));rr2=hangMark(String(rr2||"")).replace(/\u0005/g,"\u00a0");if(!sol)rr2=letterOpts(rr2);
-        if(rr2||figsAll.length)out[o.t.n]=rr2||"";
+        if(sol)rr2=window.solFigTop(rr2);if(rr2||figsAll.length)out[o.t.n]=rr2||"";
         if(figsAll.length){FIG[o.t.n]=figsAll;POS[o.t.n]=posAll}
         if(flAll.length)FLG[o.t.n]=flAll;
         o.t.parts=null;
@@ -6796,7 +6797,7 @@ CHEMFIG.svg.__ct=1;CHEMFIG.svg.__mdFix=1;
     TX.figs.splice(k,1);if(TX.pos&&TX.pos.length>k)TX.pos.splice(k,1);else if(R.qfp&&R.qfp[i]&&R.qfp[i].length>k)R.qfp[i].splice(k,1);
     SF[i]=SF[i]||[];var idx=SF[i].length;SF[i].push(im);
     if(ps&&R.sfp){R.sfp[i]=R.sfp[i]||[];while(R.sfp[i].length<idx)R.sfp[i].push(null);R.sfp[i][idx]=ps}
-    var t=(!cur||cur===BLANK)?"":String(cur).trim();SA[i]=(t+" \u2039fig:"+idx+"\u203a").trim();
+    var t=(!cur||cur===BLANK)?"":String(cur).trim();SA[i]=("\u2039fig:"+idx+"\u203a\n"+t).trim();
     if(R.solOne&&R.sh){R.sh[i]=SA[i];if(R.sfh)R.sfh[i]=SF[i].slice()}
     figsHtml();pv2();try{mfPush(b)}catch(e){}
     say("Diagram Q"+MF.n+" ke Solution mein laga diya.")}catch(e){say("Sol mein nahi gaya: "+e.message,true)}}
@@ -7636,8 +7637,8 @@ CHEMFIG.svg.__ct=1;CHEMFIG.svg.__mdFix=1;
     var i=n-1;if(!R.s)return null;var old=R.s[i],L=lsplit(aiClean(out));if(L.hi&&!L.en){L.en=L.hi;L.hi=""}
     var txt=L.en.replace(/^\s*(?:Q\.?\s*)?\d{1,3}\s*[.)]\s*/i,"");if(!txt.trim())return null;
     var tk=(typeof old==="string"&&old!==BLANK&&!isImg(old))?(old.match(TKR)||[]).join(""):"";
-    txt=hangMark(txt+tk);R.s[i]=txt;
-    if(L.hi&&L.hi.trim()){needHi();R.solOne=false;R.sh[i]=hangMark(L.hi.replace(/^\s*(?:Q\.?\s*)?\d{1,3}\s*[.)]\s*/i,"")+tk);R.sfh[i]=((R.sf&&R.sf[i])||[]).slice()}
+    txt=hangMark(tk?tk.trim()+"\n"+txt:txt);R.s[i]=txt;
+    if(L.hi&&L.hi.trim()){needHi();R.solOne=false;var th=L.hi.replace(/^\s*(?:Q\.?\s*)?\d{1,3}\s*[.)]\s*/i,"");R.sh[i]=hangMark(tk?tk.trim()+"\n"+th:th);R.sfh[i]=((R.sf&&R.sf[i])||[]).slice()}
     else if(R.solOne&&R.sh)R.sh[i]=txt;
     return txt}
   window.__aiApply={q:function(n,t){return applyQ(n,t)},s:function(n,t){return applyS(n,t)}};
@@ -7882,7 +7883,7 @@ async function takeAI(b64pre,forceAll){
         TX.figs.push(svg);try{var _PA=MF.step==="q"?R.qfp:R.sfp;TX.pos=(TX.pos||((_PA&&_PA[MF.n-1])||[])).slice(0,TX.figs.length-1);while(TX.pos.length<TX.figs.length-1)TX.pos.push(null);TX.pos.push(_rc)}catch(e){}
         var k=TX.figs.length-1,tag="\u2039fig:"+k+"\u203a",t0=TX.tg;
         if(autoT){t0=autoT;TX.tg=autoT}
-        if(t0==="q"){var qe=$("mfTxQ");qe.value=onlyFigs(qe.value)?tag:(qe.value.trim()+"\n"+tag).trim()}
+        if(t0==="q"){var qe=$("mfTxQ");qe.value=onlyFigs(qe.value)?tag:(MF.step==="s"?tag+"\n"+qe.value.trim():qe.value.trim()+"\n"+tag).trim()}
         else{$("mfTxO"+t0).value=tag}
         MF.sel=null;mfSelDraw();pruneFigs();pv2();if(_two2){mfClearParts();mfParts()}
         if(MF.step==="q"&&t0!=="q"&&t0!=="4"){TX.tg=String(+t0+1);drawTg()}
@@ -7936,7 +7937,7 @@ async function takeAI(b64pre,forceAll){
     var t=compose();if(!t.replace(/\u2039fig:\d+\u203a|\s/g,"")&&!TX.figs.length)return false;
     var i=MF.n-1,A=arrs(),b=mfSnap(MF.n);
     if(!t.replace(/\s/g,""))t=TX.figs.map(function(_,k){return "\u2039fig:"+k+"\u203a"}).join("\n");
-    t=hangMark(t);A.a[i]=t;if(MF.step==="s"&&R.solOne&&R.sh)R.sh[i]=t;
+    if(MF.step==="s")t=window.solFigTop(t);t=hangMark(t);A.a[i]=t;if(MF.step==="s"&&R.solOne&&R.sh)R.sh[i]=t;
     if(A.f)A.f[i]=TX.figs.slice();syncLang(i,A);
     if(TX.pos){var PA3=MF.step==="q"?R.qfp:R.sfp;if(PA3)PA3[i]=TX.pos.slice();TX.pos=null}
     try{mfPush(b)}catch(e){}
@@ -7950,7 +7951,7 @@ async function takeAI(b64pre,forceAll){
     var t=compose();if(!t.replace(/\u2039fig:\d+\u203a|\s/g,"")&&!TX.figs.length){say("Pehle text select karo ya likho.",true);return}
     var i=MF.n-1,A=arrs(),b=mfSnap(MF.n);
     if(!t.replace(/\s/g,""))t=TX.figs.map(function(_,k){return "\u2039fig:"+k+"\u203a"}).join("\n");
-    _dirty=false;t=hangMark(t);A.a[i]=t;if(MF.step==="s"&&R.solOne&&R.sh)R.sh[i]=t;
+    _dirty=false;if(MF.step==="s")t=window.solFigTop(t);t=hangMark(t);A.a[i]=t;if(MF.step==="s"&&R.solOne&&R.sh)R.sh[i]=t;
     if(A.f)A.f[i]=TX.figs.slice();syncLang(i,A);
     if(TX.pos){var PA2=MF.step==="q"?R.qfp:R.sfp;if(PA2)PA2[i]=TX.pos.slice();TX.pos=null}
     try{mfPush(b)}catch(e){}
