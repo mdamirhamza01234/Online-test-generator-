@@ -180,7 +180,8 @@ function parse(src){
           cur=ring(cur,a.ang,a.len);st.prev=a.ang;st.out=null;continue;
         }
         var lab0=labelStart()?readLabel():null,ln0=L*a.len;
-        if(lab0!==null&&cur.label&&Math.abs(d[0])>0.5){var need=(lblW(cur.label)+lblW(lab0))/2+21;if(need/Math.abs(d[0])>ln0)ln0=need/Math.abs(d[0])}
+        var lobed=/\uE005[^\uE006]*=o/;if(lobed.test(cur.label||"")||lobed.test(lab0||""))ln0=L*a.len*1.6;/* atom with lone-pair lobes: same bond length in every direction */
+        else if(lab0!==null&&cur.label&&Math.abs(d[0])>0.5){var need=(lblW(cur.label)+lblW(lab0))/2+21;if(need/Math.abs(d[0])>ln0)ln0=need/Math.abs(d[0])}
         var n=node("",cur.x+ln0*d[0],cur.y+ln0*d[1]);
         if(lab0!==null){n.label=lab0;takeName(n)}
         edge(cur,n,b.t,null,a.ang);
@@ -347,7 +348,7 @@ function build(code){
       if(p.r.k==="lw"){var wlw=0;for(var zi=0;zi<p.r.t.length;zi++)wlw+=cw(p.r.t.charAt(zi));var lcx=ox+p.x0+cw(p.r.t.charAt(0))/2,lcy=n.py-0.02*FS;
         p.r.mk.forEach(function(m){var an=m.a*D2R,ux=Math.cos(an),uy=-Math.sin(an),R=0.7*FS,bx=lcx+R*ux,by2=lcy+R*uy,pr=0.075*FS;
           if(m.s==="o"){/* lone pair as an orbital lobe (balloon) with two dots */
-            var hx=ox+p.x0+wlw/2,hy=n.py,r0=1/Math.max(Math.abs(ux)/(wlw/2+0.06*FS),Math.abs(uy)/(0.46*FS)),L=1.05*FS,W=0.34*FS;
+            var hx=ox+p.x0+wlw/2,hy=n.py,r0=1/Math.max(Math.abs(ux)/(wlw/2+0.06*FS),Math.abs(uy)/(0.46*FS))+0.25*FS,L=1.05*FS,W=0.34*FS;
             var P=function(t,w){return r1(hx+ux*(r0+t*L)-uy*w*W)+" "+r1(hy+uy*(r0+t*L)+ux*w*W)};
             texts.push('<path d="M'+P(0,0)+"C"+P(0.25,0.3)+" "+P(0.42,1)+" "+P(0.7,1)+"C"+P(0.9,1)+" "+P(1,0.6)+" "+P(1,0)+"C"+P(1,-0.6)+" "+P(0.9,-1)+" "+P(0.7,-1)+"C"+P(0.42,-1)+" "+P(0.25,-0.3)+" "+P(0,0)+'Z" fill="none" stroke="currentColor" stroke-width="1.1"/>');
             [-0.4,0.4].forEach(function(w){var xy=P(0.7,w).split(" ");texts.push('<circle cx="'+xy[0]+'" cy="'+xy[1]+'" r="'+r1(pr)+'" fill="currentColor"/>')});
@@ -663,7 +664,7 @@ function fixCode(c){if(typeof c!=="string")return c;
     return '<svg xmlns="http://www.w3.org/2000/svg" data-code="'+encodeURIComponent(code)+'" viewBox="0 0 '+W+' '+H+'" width="'+W+'" style="max-width:100%;height:auto;overflow:hidden" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" font-family="Arial,sans-serif">'+s+'</svg>'}
 
 var svg0=svg,parse0=parse;svg=function(c){return typeof c==="string"&&c.indexOf("\u0001P")===0?polySvg(c):typeof c==="string"&&c.indexOf("\u0001G")===0?codeSvg(c.slice(2)):typeof c==="string"&&c.indexOf("\u0001S")===0?schemeSvg(c.slice(2)):svg0(fixCode(c))};parse=function(c){return parse0(fixCode(c))};
-g.CHEMFIG={svg:svg,parse:parse,split:split,fix:fixCode,version:"1.26"};
+g.CHEMFIG={svg:svg,parse:parse,split:split,fix:fixCode,version:"1.27"};
 })(typeof window!=="undefined"?window:this);
 if(typeof module!=="undefined")module.exports=(typeof window!=="undefined"?window:this).CHEMFIG;
 
