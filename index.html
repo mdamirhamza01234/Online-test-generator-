@@ -5406,7 +5406,7 @@ async function extractTasks(doc,tasks,label,p0,p1){
     var fewTextPage=its.length<4,gr={bars:[],els:[],bg:false};OM.setRads([]);
     if(!fewTextPage){gr=await OM.graphics(pg,vp)}
     var pageCv=async function(){if(!cvP){var v2=pg.getViewport({scale:RSx});cvP=document.createElement("canvas");cvP.width=Math.round(v2.width);cvP.height=Math.round(v2.height);
-        var cx=cvP.getContext("2d");cx.fillStyle="#fff";cx.fillRect(0,0,cvP.width,cvP.height);await pg.render({canvasContext:cx,viewport:v2}).promise;
+        var cx=cvP.getContext("2d",{willReadFrequently:!!window.__lowMem});cx.fillStyle="#fff";cx.fillRect(0,0,cvP.width,cvP.height);await pg.render({canvasContext:cx,viewport:v2}).promise;
         /* v29-37: the faint grey page watermark (PW logo) must not be copied into option / figure pictures: very light neutral grey -> white */
         try{var idt=cx.getImageData(0,0,cvP.width,cvP.height),dd=idt.data,ii,r0,g0,b0,mx0,mn0;
           for(ii=0;ii<dd.length;ii+=4){r0=dd[ii];g0=dd[ii+1];b0=dd[ii+2];if(r0>=205&&g0>=205&&b0>=205){mx0=Math.max(r0,g0,b0);mn0=Math.min(r0,g0,b0);if(mx0-mn0<=10){dd[ii]=dd[ii+1]=dd[ii+2]=255}}}
@@ -5562,8 +5562,9 @@ async function extractTasks(doc,tasks,label,p0,p1){
         o.t.parts=null;
       }
     }
-    if(cvP)cvP.width=cvP.height=0;try{pg.cleanup()}catch(e){}
-    done++;await new Promise(function(r){setTimeout(r,window.__lowMem?120:0)});
+    if(cvP)cvP.width=cvP.height=0;delete pg.__ol;try{pg.cleanup()}catch(e){}
+    done++;if(window.__lowMem&&done%4===0){try{await doc.cleanup()}catch(e){}}
+    await new Promise(function(r){setTimeout(r,window.__lowMem?400:0)});
     prog(p0+(p1-p0)*done/keys.length);st(label+": page "+done+"/"+keys.length);
   }
   omDeFoot(out);
