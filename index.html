@@ -7721,7 +7721,7 @@ CHEMFIG.svg.__ct=1;CHEMFIG.svg.__mdFix=1;
     async function phase(label,secFn,fn,flag){
       var tot=0,done=0,batchLeft=secs.length;secs.forEach(function(z){z.d=0;z.t=Math.max(0,z.to-z.from+1);z.m="PDF bhej diya";z.todo=null;tot+=z.t});
       function show(){$("st").textContent="AI OCR "+label+": "+secs.map(function(z){return z.name+" "+z.d+"/"+z.t+(z.m?" ("+z.m+")":"")}).join(" · ");$("bar").firstChild.style.width=Math.round(done/Math.max(1,tot)*100)+"%"}
-      var byKey={};secs.forEach(function(z){(byKey[z.k]=byKey[z.k]||[]).push(z)});
+      var byKey={};secs.forEach(function(z){var g=window.__lowMem?keys[0]:z.k;(byKey[g]=byKey[g]||[]).push(z)}); /* phone: ek time par ek hi section, warna RAM bhar jaati hai */
       show();
       function sleep(ms){return new Promise(function(r){setTimeout(r,ms)})}
       await Promise.all(Object.keys(byKey).map(async function(k){
@@ -7732,7 +7732,7 @@ CHEMFIG.svg.__ct=1;CHEMFIG.svg.__mdFix=1;
           for(var rd=0;rd<8&&bad<2;rd++){
             var fm=z.from;while(fm<=z.to&&got[fm])fm++;if(fm>z.to)break;
             var z2={name:z.name,from:fm,to:z.to,skip:fm-z.from,have:got},b4=Object.keys(got).length;
-            try{var dn=await secFn(z2,k,function(c){z.d=Math.min(z.t,b4+c);show()});(dn||[]).forEach(function(n){got[n]=1})}catch(e){console.warn("section",z.name,e);z.m="dobara try";show();await sleep(3000)}
+            try{var dn=await secFn(z2,z.k,function(c){z.d=Math.min(z.t,b4+c);show()});(dn||[]).forEach(function(n){got[n]=1})}catch(e){console.warn("section",z.name,e);z.m="dobara try";show();await sleep(3000)}
             if(Object.keys(got).length>b4){bad=0;z.m="baaki PDF dobara bheja";z.d=Object.keys(got).length;show()}else bad++}
           z.d=Object.keys(got).length;done+=z.d;z.todo=[];
           for(var n=z.from;n<=z.to;n++)if(!got[n])z.todo.push(n);
@@ -7743,7 +7743,7 @@ CHEMFIG.svg.__ct=1;CHEMFIG.svg.__mdFix=1;
           if(!item)for(a=secs.length-1;a>=0&&!item;a--)if(secs[a].todo&&secs[a].todo.length){item=secs[a].todo.pop();zz=secs[a]}
           if(!item){if(batchLeft>0){await sleep(800);continue}break}
           var ok=false;
-          for(var at2=0;at2<2&&!ok;at2++){try{ok=await fn(item,k)}catch(e){if(at2===0)await sleep(2500)}}
+          for(var at2=0;at2<2&&!ok;at2++){try{ok=await fn(item,window.__lowMem?zz.k:k)}catch(e){if(at2===0)await sleep(2500)}}
           if(!ok)fails.push(flag+item);zz.d++;done++;if(!zz.todo.length&&zz.d>=zz.t)zz.m="";show()}
       }));
     }
@@ -8244,7 +8244,8 @@ function solBest(pages,cols,from,after){
   function sig(){return JSON.stringify(fields())+JSON.stringify(rows("rules"))+JSON.stringify(rows("jeeRows"))+"#"+hs(R)+"#"+hs(TOV)+"#"+hs(OMX)+"#"+MF.n+MF.step+MF.lang+"#"+JSON.stringify(txDraft())+"#"+filesSig()+(MQF?MQF.size:0)}
   function snap(){return {t:Date.now(),sid:SID,f:fields(),rules:rows("rules"),jee:rows("jeeRows"),R:R,TOV:TOV,OMX:OMX,HOLES:HOLES,SYNL:SYNL,SUBJ:SUBJNAMES,
     mf:{n:MF.n,step:MF.step,lang:MF.lang,last:MF.last},tx:txDraft(),st:(document.getElementById("st")||{}).textContent||""}}
-  async function save(){if(paused||saving)return;var s=sig();if(s===lastSig)return;saving=true;
+  var lastAiSave=0;
+  async function save(){if(paused||saving)return;if(window.__lowMem&&window.__aiBusy){if(Date.now()-lastAiSave<30000)return;lastAiSave=Date.now()}var s=sig();if(s===lastSig)return;saving=true;
     try{
       var fs=filesSig();if(fs!==lastFiles){await put("qf",QF.slice());await put("sf",SOLF.slice());lastFiles=fs}
       if(MQF!==lastMq){await put("mq",MQF||null);lastMq=MQF}
