@@ -6857,6 +6857,23 @@ CHEMFIG.svg.__ct=1;CHEMFIG.svg.__mdFix=1;
     if(ps&&ps.parts&&ps.parts.length){var tl=[];for(var q=0;q<ps.parts.length;q++){var tq=await regionText(ps.parts[q]);if(tq)tl.push(tq)}txt=tl.join("\n")}else if(ps)txt=await regionText(ps);
     if(!txt&&figIsSvg(TX.figs[k]))txt=svgTextOnly(TX.figs[k]);
     if(!txt)throw new Error(ps?"is diagram ke area mein text nahi mila (PDF ka wo hissa scanned picture ho sakta hai)":"is diagram ki PDF position nahi mili aur SVG ke andar bhi text nahi hai");
+    figPutText(k,txt)}
+  /* AI button on a diagram card: send ONLY this picture; structures come back as chemfig code, everything else as copied text */
+  async function figAI(k,btn){
+    var im=TX.figs[k],n=MF.n,step=MF.step,lang=MF.lang;
+    if(btn.__busy)return;btn.__busy=true;btn.textContent="\u2026";say("AI ko image bhej raha hoon ...");
+    try{
+      var b64,mime="image/jpeg";
+      if(figIsSvg(im))b64=await svgToImg(im);
+      else{var m=/^data:([^;,]+);base64,(.*)$/.exec(String(im));if(m){mime=m[1];b64=m[2]}else b64=String(im)}
+      if(!m&&!figIsSvg(im)&&/^iVBOR/.test(b64))mime="image/png";
+      var out=await aiStream(b64,"Copy everything that is in this picture, and nothing else. Every chemical structure must be written as chemfig code (\\chemfig{...}), keeping its labels (I, II, III), marks such as * and lone pairs; write several structures one after another with their labels. Ordinary text, equations and tables must be copied exactly. Do not describe or solve anything. If the picture has something that cannot be written as text or chemfig (graph, circuit, apparatus, biology drawing), reply with exactly NOCODE. "+aiRule(0,true),function(){},mime);
+      var txt=aiClean(out);
+      if(!txt||/^\W*NOCODE\W*$/i.test(txt))throw new Error("is picture ko text/code mein nahi likh sakte, image hi rehne di");
+      if(MF.n!==n||MF.step!==step||MF.lang!==lang||TX.figs[k]!==im)throw new Error("aap dusre question/diagram par chale gaye, kuch nahi badla");
+      figPutText(k,txt);figsHtml();pv2();say("AI ne image ko text/code bana diya. Preview check karo, sahi ho tabhi Save text dabao.")
+    }catch(e){say("AI nahi badal paya: "+e.message,true);btn.__busy=false;btn.textContent="AI"}}
+  function figPutText(k,txt){
     var wh=figWhere(k)||"mfTxQ",e=$(wh),tag=new RegExp("\\u2039fig:"+k+"\\u203a");
     if(wh==="mfTxQ"){var v=e.value;e.value=tag.test(v)?v.replace(tag,"\n"+txt).replace(/^\n+/,"").trim():(v.trim()+"\n"+txt).trim()}
     else{var one=/(^|\n)\u00a6/.test(txt)?txt.replace(/^\(?\s*[1-4A-Da-d]\s*[).]\s*/,""):txt.replace(/\s*\n+\s*/g," ").replace(/^\(?\s*[1-4A-Da-d]\s*[).]\s*/,"");e.value=tag.test(e.value)?e.value.replace(tag,one).trim():one}
@@ -6886,6 +6903,8 @@ CHEMFIG.svg.__ct=1;CHEMFIG.svg.__mdFix=1;
       ["pointerdown","touchstart","mousedown"].forEach(function(ev){cb.addEventListener(ev,function(e){e.stopPropagation()})});cb.onclick=function(e){e.stopPropagation();codeDlg(k)};
       var sp=document.createElement("b");sp.className="swp";sp.style.right="48px";sp.style.background="#8a3ffc";sp.textContent="\u2702";sp.title="Lines se Question / 4 options mein todo";sp.setAttribute("aria-label","Split diagram");
       ["pointerdown","touchstart","mousedown"].forEach(function(ev){sp.addEventListener(ev,function(e){e.stopPropagation()})});sp.onclick=function(e){e.stopPropagation();splitFig(k)};d.appendChild(sp);
+      var ab=document.createElement("b");ab.className="swp";ab.style.right="74px";ab.style.background="#6d28d9";ab.style.fontSize="11px";ab.textContent="AI";ab.title="AI se copy / chemfig code";ab.setAttribute("aria-label","AI se copy karo");
+      ["pointerdown","touchstart","mousedown"].forEach(function(ev){ab.addEventListener(ev,function(e){e.stopPropagation()})});ab.onclick=function(e){e.stopPropagation();figAI(k,ab)};d.appendChild(ab);
       var sw=document.createElement("b");sw.className="swp";sw.textContent="\u21c4";sw.title="SVG / Img / Text badlo";sw.setAttribute("aria-label","Diagram type badlo");
       ["pointerdown","touchstart","mousedown"].forEach(function(ev){sw.addEventListener(ev,function(e){e.stopPropagation()})});sw.onclick=function(e){e.stopPropagation();figSwapMenu(d,k)};d.appendChild(sw);
       /* v23: har diagram ke neeche "kahan lagana hai" buttons: Question / Option 1-4 */
