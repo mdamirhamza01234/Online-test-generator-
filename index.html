@@ -9203,6 +9203,7 @@ document.getElementById("mfEpGo").onclick=function(){go(document.getElementById(
 <script>
 (function(){
  function ins(el,code){var v=el.value,a=el.selectionStart,b=el.selectionEnd;if(typeof a!=="number"||a>v.length){a=b=v.length}
+  var re=/\u2039fig:\d+\u203a/g,m;while((m=re.exec(v))){var s0=m.index,e0=re.lastIndex;if(a>s0&&a<e0)a=e0;if(b>s0&&b<e0)b=e0}if(b<a)b=a;
   el.value=v.slice(0,a)+code+v.slice(b);try{el.selectionStart=el.selectionEnd=a+code.length}catch(e){}
   el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}))}
  function openNameModal(){
@@ -9247,13 +9248,13 @@ document.getElementById("mfEpGo").onclick=function(){go(document.getElementById(
   btn.disabled=false;btn.textContent=old}
  function mkClr(el){var c=document.createElement("button");c.type="button";c.className="mfClr";c.textContent="\u2715 Clear";c.title="Is box ka text saaf karo";
   c.onclick=function(ev){ev.preventDefault();if(el.value&&el.value.trim()&&!confirm("Is box ka poora text hata dun?"))return;el.value="";el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}))};return c}
- function mkBtn(){var b=document.createElement("button");b.type="button";b.className="mfNmChem";b.textContent="\u2697 Naam";b.title="Molecule ka naam likho - AI chemfig code banayega";return b}
+ function mkBtn(){var b=document.createElement("button");b.type="button";b.className="mfNmChem";b.textContent="\u2697 Che\nam";b.style.whiteSpace="pre-line";b.title="Molecule ka naam likho - AI chemfig code banayega";return b}
  function MF_N(){return (typeof MF!=="undefined"&&MF.n)||0}
  function MF_L(){return (typeof MF!=="undefined"&&MF.lang)||"en"}
  function caps(){var N=MF_N(),L=MF_L(),map=(window.__cnStore?window.__cnStore():{});["q","1","2","3","4"].forEach(function(f){var el=document.getElementById(f==="q"?"mfTxQ":"mfTxO"+f);if(!el)return;var id="mfNmCap"+f,c=document.getElementById(id);var nm=map[N+"|"+L+"|"+f];
    if(!nm||!nm.length){if(c)c.remove();return}
    if(!c){c=document.createElement("div");c.id=id;c.style.cssText="font-size:12px;color:#0f766e;margin:2px 0 6px;font-weight:600";var rf=el.nextSibling;if(rf&&rf.classList&&rf.classList.contains("mfNmRow"))rf=rf.nextSibling;el.parentNode.insertBefore(c,rf)}
-   c.textContent="AI ne naam likha: "+nm.join("  |  ")+"  (\u2697 Naam se is naam ka code lo)"})}
+   c.textContent="AI ne naam likha: "+nm.join("  |  ")+"  (\u2697 Che-Nam button se is naam ka code lo)"})}
  function setup(){try{caps()}catch(e){}
   for(var n=1;n<=4;n++){var el=document.getElementById("mfTxO"+n);if(!el||el.parentNode.querySelector(".mfNmChem"))continue;
    var b=mkBtn();b.style.cssText="position:absolute;right:6px;top:40px;z-index:2;padding:4px 8px;border:0;border-radius:8px;background:#0f766e;color:#fff;font-weight:700;font-size:12px";
