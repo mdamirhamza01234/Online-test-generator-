@@ -2771,11 +2771,34 @@ $("fname").addEventListener("input",function(){FNAME_EDITED=!!this.value.trim()}
 $("title").addEventListener("input",syncFname);
 $("title").addEventListener("change",syncFname);
 $("pvBtn").onclick=function(){if(!tplOk())return;var b=new Blob(build(),{type:"text/html"});window.open(URL.createObjectURL(b),"_blank");};
-$("dl").onclick=function(){
-  if(!R)return;
+/* downloaded file only: re-encode embedded JPEG/PNG images as WebP, one at a time; keep the original when WebP is not smaller */
+async function webpParts(parts,progress){
+  var re=/(\/9j\/|iVBORw0KGgo)[A-Za-z0-9+\/]{200,}={0,2}/g,map=new Map(),i,m;
+  for(i=1;i<parts.length-1;i++){if(typeof parts[i]!=="string")continue;re.lastIndex=0;while((m=re.exec(parts[i])))map.set(m[0],m[0])}
+  if(!map.size)return parts;
+  var cv=document.createElement("canvas"),n=0,keys=Array.from(map.keys());
+  for(i=0;i<keys.length;i++){var b=keys[i],png=b.charAt(0)==="i";
+    try{var im=new Image();im.src="data:image/"+(png?"png":"jpeg")+";base64,"+b;await im.decode();
+      cv.width=im.naturalWidth;cv.height=im.naturalHeight;cv.getContext("2d").drawImage(im,0,0);
+      var u=cv.toDataURL("image/webp",png?1:0.85);im.src="";
+      if(u.indexOf("data:image/webp")!==0)break; /* this browser cannot write WebP */
+      u=u.slice(u.indexOf(",")+1);if(u.length<b.length)map.set(b,u)}catch(e){}
+    if(++n%10===0){if(progress)progress(n,keys.length);await new Promise(function(r){setTimeout(r,0)})}}
+  cv.width=cv.height=0;
+  return parts.map(function(p,k){if(!k||k===parts.length-1||typeof p!=="string")return p;
+    return p.replace(re,function(x){return map.get(x)||x}).replace(/data:image\/(?:jpeg|png);base64,UklGR/g,"data:image/webp;base64,UklGR")})}
+var DL_BUSY=false;
+$("dl").onclick=async function(){
+  if(!R||DL_BUSY)return;
   if(!tplOk())return;
   var name=cleanName($("fname").value)||cleanName($("title").value)||"mock-test";
-  var bl=new Blob(build(),{type:"text/html"}),mxm=+$("maxmb").value||0;if(mxm&&bl.size>mxm*1048576)st("Warning: the file is "+(Math.round(bl.size/104857.6)/10)+" MB, above the "+mxm+" MB limit. Lower the Crop image quality and process again.");
+  DL_BUSY=true;var bl;
+  try{var parts=build();st("Images ko WebP bana raha hoon ...");
+    try{parts=await webpParts(parts,function(d,t){st("Images ko WebP bana raha hoon "+d+"/"+t+" ...")})}catch(e){}
+    bl=new Blob(parts,{type:"text/html"});st("File taiyar: "+(Math.round(bl.size/104857.6)/10)+" MB")}
+  catch(e){alert("Download nahi hua: "+(e&&e.message||e));return}
+  finally{DL_BUSY=false}
+  var mxm=+$("maxmb").value||0;if(mxm&&bl.size>mxm*1048576)st("Warning: the file is "+(Math.round(bl.size/104857.6)/10)+" MB, above the "+mxm+" MB limit. Lower the Crop image quality and process again.");
   var a=document.createElement("a");a.href=URL.createObjectURL(bl);
   a.download=name+".html";document.body.appendChild(a);a.click();a.remove();
 };
