@@ -296,6 +296,17 @@ function build(code){
     if(!seen[e.b.id])return null;var pts=[],n2=e.b,g=0;while(n2&&g++<12){pts.push(n2);if(n2===e.a)break;n2=prev[n2.id]}
     if(pts.length<3||pts.length>8||pts[pts.length-1]!==e.a)return null;
     var sx=0,sy=0;pts.forEach(function(p){sx+=p.px;sy+=p.py});return [sx/pts.length,sy/pts.length]}
+  var side=0;
+  function chainSide(e,nx,ny){ /* both ends bare carbons that carry other bonds: +1 / -1 = side with more neighbours; 0 = keep the centred pair (C=O, =CH2, C=C=C) */
+    if(e.a.lay||e.b.lay)return 0;
+    var na=0,nb=0,sum=0,up=0,cumul=false;
+    G.edges.forEach(function(q){if(q===e)return;
+      [e.a,e.b].forEach(function(n){var o=q.a===n?q.b:(q.b===n?q.a:null);if(!o)return;
+        if(n===e.a)na++;else nb++;if(q.t.charAt(0)==="=")cumul=true;
+        var c=(o.px-n.px)*nx+(o.py-n.py)*ny;sum+=c>0.5?1:(c<-0.5?-1:0)})});
+    if(!na||!nb||cumul)return 0;
+    if(sum)return sum>0?1:-1;
+    up=ny<-0.05||(Math.abs(ny)<=0.05&&nx>0);return up?1:-1} /* trans: one neighbour each side, draw above */
   G.edges.forEach(function(e){
     var a=e.a,b=e.b,dx=b.px-a.px,dy=b.py-a.py,len=Math.hypot(dx,dy);
     if(len<1)return;
@@ -320,6 +331,9 @@ function build(code){
       }else if(t.charAt(1)==="_"||t.charAt(1)==="^"){ /* =_ : second line below, =^ : above (chemfig) */
         var sd=t.charAt(1)==="_"?1:-1,o2=4.6,shr=0.12*len;line(x1,y1,x2,y2);
         line(x1+ux*shr+nx*sd*o2,y1+uy*shr+ny*sd*o2,x2-ux*shr+nx*sd*o2,y2-uy*shr+ny*sd*o2);
+      }else if(t.length===1&&(side=chainSide(e,nx,ny))){ /* C=C inside a carbon chain (book style): main line joins the atoms, second line shorter, on the side of the chain */
+        var sh3=0.13*len;line(x1,y1,x2,y2);
+        line(x1+ux*sh3+nx*side*5.2,y1+uy*sh3+ny*side*5.2,x2-ux*sh3+nx*side*5.2,y2-uy*sh3+ny*side*5.2);
       }else{
         var o=2.6;line(x1+nx*o,y1+ny*o,x2+nx*o,y2+ny*o);line(x1-nx*o,y1-ny*o,x2-nx*o,y2-ny*o);
       }
@@ -664,7 +678,7 @@ function fixCode(c){if(typeof c!=="string")return c;
     return '<svg xmlns="http://www.w3.org/2000/svg" data-code="'+encodeURIComponent(code)+'" viewBox="0 0 '+W+' '+H+'" width="'+W+'" style="max-width:100%;height:auto;overflow:hidden" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" font-family="Arial,sans-serif">'+s+'</svg>'}
 
 var svg0=svg,parse0=parse;svg=function(c){return typeof c==="string"&&c.indexOf("\u0001P")===0?polySvg(c):typeof c==="string"&&c.indexOf("\u0001G")===0?codeSvg(c.slice(2)):typeof c==="string"&&c.indexOf("\u0001S")===0?schemeSvg(c.slice(2)):svg0(fixCode(c))};parse=function(c){return parse0(fixCode(c))};
-g.CHEMFIG={svg:svg,parse:parse,split:split,fix:fixCode,version:"1.27"};
+g.CHEMFIG={svg:svg,parse:parse,split:split,fix:fixCode,version:"1.28"};
 })(typeof window!=="undefined"?window:this);
 if(typeof module!=="undefined")module.exports=(typeof window!=="undefined"?window:this).CHEMFIG;
 
