@@ -46,7 +46,7 @@ table{border-collapse:collapse;font-size:13.5px;width:100%}td{border:1px solid #
 <script id="cfjs">
 /* ChemFig-lite engine: chemfig-style code -> inline SVG.  No dependencies.  window.CHEMFIG.svg(code) */
 (function(g){
-var FS=16,L=34,D2R=Math.PI/180;
+var FS=16,L=34,VIS=17,D2R=Math.PI/180;
 function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}
 function r1(x){return Math.round(x*10)/10}
 
@@ -55,6 +55,9 @@ function parse(src){
   var s=String(src).replace(/\r/g,""),i=0,nodes=[],edges=[],rings=[],moves=[],lastName=null,marks=[];
   function err(m){throw new Error(m+" (pos "+i+")")}
   function lblW(l){l=String(l||"");var w=0,k=0;while(k<l.length){var c=l.charAt(k);if(c==="_"||c==="^"){k++;if(l.charAt(k)==="{"){var e=l.indexOf("}",k);w+=.35*FS*Math.max(1,e-k-1);k=e+1}else{w+=.35*FS;k++}continue}if(c==="{"||c==="}"||c==="\\"){k++;continue}w+=/[A-Z]/.test(c)?.68*FS:/[a-z]/.test(c)?.55*FS:.5*FS;k++}return w}
+  function clipLen(l,ux,uy){ /* how much of a bond the atom label hides, same rule as endPt() in build() */
+    if(Math.abs(uy)<=0.36*Math.abs(ux)){var y=layoutLabel(l);return ((ux>0?y.lx1:-y.lx0)+2.5)/Math.abs(ux)}
+    return 0.62*FS+(Math.abs(uy)>0.9?0.12*FS:0)}
   function node(label,x,y){var n={id:nodes.length,label:label||"",x:x,y:y};nodes.push(n);return n}
   function ws(){while(i<s.length&&/\s/.test(s.charAt(i)))i++}
   function dirv(a){return [Math.cos(a*D2R),Math.sin(a*D2R)]}
@@ -181,7 +184,9 @@ function parse(src){
         }
         var lab0=labelStart()?readLabel():null,ln0=L*a.len;
         var lobed=/\uE005[^\uE006]*=o/;if(lobed.test(cur.label||"")||lobed.test(lab0||""))ln0=L*a.len*1.6;/* atom with lone-pair lobes: same bond length in every direction */
-        else if(lab0!==null&&cur.label&&Math.abs(d[0])>0.5){var need=(lblW(cur.label)+lblW(lab0))/2+21;if(need/Math.abs(d[0])>ln0)ln0=need/Math.abs(d[0])}
+        else if(lab0!==null&&cur.label){ /* atom to atom: the visible line is equally long in every direction (only a ",2" in the code makes it longer) */
+          var lone=!edges.some(function(q){return q.a===cur||q.b===cur});
+          ln0=a.len*(VIS+clipLen(lone&&d[0]>0.35?revLabel(cur.label):cur.label,d[0],d[1])+clipLen(d[0]<-0.35?revLabel(lab0):lab0,-d[0],-d[1]))}
         var n=node("",cur.x+ln0*d[0],cur.y+ln0*d[1]);
         if(lab0!==null){n.label=lab0;takeName(n)}
         edge(cur,n,b.t,null,a.ang);
@@ -727,7 +732,7 @@ function fixCode(c){if(typeof c!=="string")return c;
     return '<svg xmlns="http://www.w3.org/2000/svg" data-code="'+encodeURIComponent(code)+'" viewBox="0 0 '+W+' '+H+'" width="'+W+'" style="max-width:100%;height:auto;overflow:hidden" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" font-family="Arial,sans-serif">'+s+'</svg>'}
 
 var svg0=svg,parse0=parse;svg=function(c){return typeof c==="string"&&c.indexOf("\u0001P")===0?polySvg(c):typeof c==="string"&&c.indexOf("\u0001G")===0?codeSvg(c.slice(2)):typeof c==="string"&&c.indexOf("\u0001S")===0?schemeSvg(c.slice(2)):svg0(fixCode(c))};parse=function(c){return parse0(fixCode(c))};
-g.CHEMFIG={svg:svg,parse:parse,split:split,fix:fixCode,version:"1.30"};
+g.CHEMFIG={svg:svg,parse:parse,split:split,fix:fixCode,version:"1.31"};
 })(typeof window!=="undefined"?window:this);
 if(typeof module!=="undefined")module.exports=(typeof window!=="undefined"?window:this).CHEMFIG;
 
