@@ -522,8 +522,23 @@ function normScheme(t){t=String(t);if(t.indexOf("\\chemscheme")<0)return t;
     o+=pre+"\\chemscheme{"+body+"}";t=post;RX.lastIndex=0;p=0;
     o+="";var rest=normScheme(t);return o+rest}
   return o+t.slice(p)}
+function arrowMol(t){ /* \xrightarrow[below]{...\chemfig{..}...} is beyond KaTeX: draw that arrow as a one-step scheme */
+  if(t.indexOf("\\xrightarrow")<0||t.indexOf("\\chemfig")<0||t.indexOf("\\chemscheme")>=0)return t;
+  function close(i,o,c){var d=0,k;for(k=i;k<t.length;k++){var ch=t.charAt(k);if(ch===o)d++;else if(ch===c){d--;if(!d)return k}}return -1}
+  var p=0,k;
+  while((k=t.indexOf("\\xrightarrow",p))>=0){
+    var j=k+12,below="",above="",e;p=j;while(t.charAt(j)===" ")j++;
+    if(t.charAt(j)==="["){e=close(j,"[","]");if(e<0)continue;below=t.slice(j+1,e);j=e+1}
+    while(t.charAt(j)===" ")j++;
+    if(t.charAt(j)!=="{")continue;e=close(j,"{","}");if(e<0)continue;above=t.slice(j+1,e);
+    if((above+below).indexOf("\\chemfig")<0)continue;
+    function plain(x){return x.replace(/\\(?:text|textrm|mathrm|mathbf|textbf)\s*\{([^{}]*)\}/g,"$1").replace(/\$/g,"")}
+    var pre=t.slice(0,k),post=t.slice(e+1),ins="\\chemscheme{ ## "+[plain(above),plain(below)].filter(function(v){return v.trim()}).join(" \\\\ ")+" >> }";
+    if((pre.replace(/\\\$/g,"").split("$").length-1)%2){ins="$"+ins+"$"} /* we were inside $...$: close it before and reopen after */
+    t=pre+ins+post;p=pre.length+ins.length}
+  return t.replace(/\$\s*\$/g," ")}
 function split(text){
-  var out=[],s=unMath(normNewman(normScheme(String(text)))),p=0,k;
+  var out=[],s=unMath(normNewman(normScheme(arrowMol(String(text))))),p=0,k;
   s=s.replace(/\\chemscheme\s*\{/g,"\\chemfig{\u0001S");s=s.replace(/\\graph\s*\{([^{}]*)\}/g,function(m,b){return "\\chemfig{\u0001G"+b.replace(/;/g,"\n")+"}"});
   while((k=s.indexOf("\\chemfig",p))>=0){
     var j=k+8;while(s.charAt(j)===" ")j++;
@@ -611,21 +626,40 @@ function schemeSvg(body){
         if(vb){var q=vb[1].trim().split(/\s+/).map(Number),inner=sv.replace(/^<svg[^>]*>/,"").replace(/<\/svg>$/,""),tl=tail?schText(tail,FSZ):null;
           return {w:Math.max(q[2],tl?tl.w:0),h:q[3]+(tl?tl.h+4:0),draw:function(x,y){var ox=x+(Math.max(q[2],tl?tl.w:0)-q[2])/2;return '<g transform="translate('+r1(ox-q[0])+" "+r1(y-q[1])+')">'+inner+'</g>'+(tl?'<text x="'+r1(x+(Math.max(q[2],tl.w)-tl.w)/2)+'" y="'+r1(y+q[3]+tl.h)+'" font-size="'+FSZ+'" font-family="Times New Roman,serif" fill="currentColor">'+tl.tsp+'</text>':'')}}}}}
     var tx=schText(str,FSZ);return {w:tx.w,h:tx.h,draw:function(x,y){return '<text x="'+r1(x)+'" y="'+r1(y+tx.h/2+FSZ*0.32)+'" font-size="'+FSZ+'" font-family="Times New Roman,serif" fill="currentColor">'+tx.tsp+'</text>'}}}
-  function arrowOf(str){var ln=str.split("\\\\").map(function(x){return x.trim()}).filter(Boolean),na=Math.ceil(ln.length/2),nb=ln.length-na,LH=14.5,tx=ln.map(function(x){return schText(x,12.5)}),L=64;
-    tx.forEach(function(t){L=Math.max(L,t.w+16)});
-    return {w:L,h:Math.max(20,(na+nb)*LH+8),draw:function(x,yc){var o='<path d="M'+r1(x)+' '+r1(yc)+'H'+r1(x+L-1)+'" stroke="currentColor" stroke-width="1.4" fill="none"/><path d="M'+r1(x+L)+' '+r1(yc)+'l-8 -3.6v7.2z" fill="currentColor"/>';
-      tx.forEach(function(t,k){var yy=k<na?yc-5-(na-1-k)*LH:yc+14+(k-na)*LH;o+='<text x="'+r1(x+(L-t.w)/2)+'" y="'+r1(yy)+'" font-size="12.5" font-family="Times New Roman,serif" fill="currentColor">'+t.tsp+'</text>'});return o}}}
+  function labelOf(str){ /* one line of arrow text; a \chemfig{...} in it is drawn as a structure (a bit smaller, like a reagent) */
+    var m0=/\\chemfig\s*(?:\[[^\]]*\])?\s*\{/.exec(str);
+    if(m0){var o0=m0.index+m0[0].length-1,d=0,e=-1,z;for(z=o0;z<str.length;z++){var cc=str.charAt(z);if(cc==="{")d++;else if(cc==="}"){d--;if(!d){e=z;break}}}
+      var sv=e>0?svg(str.slice(o0+1,e)):null,vb=/viewBox="([-\d.\s]+)"/.exec(sv||"");
+      if(vb){var q=vb[1].trim().split(/\s+/).map(Number),S=0.8,mw=q[2]*S,mh=q[3]*S,inner=sv.replace(/^<svg[^>]*>/,"").replace(/<\/svg>$/,""),
+          pre=str.slice(0,m0.index).trim(),post=str.slice(e+1).trim(),A=pre?labelOf(pre):null,B=post?labelOf(post):null,aw=A?A.w+3:0,w=aw+mw+(B?B.w+3:0);
+        return {mol:1,w:w,h:mh,draw:function(x,top){var o="";if(A)o+=A.draw(x,A.mol?top:top+mh/2+4);
+          o+='<g transform="translate('+r1(x+aw-q[0]*S)+" "+r1(top-q[1]*S)+') scale('+S+')">'+inner+'</g>';
+          if(B)o+=B.draw(x+aw+mw+3,B.mol?top:top+mh/2+4);return o}}}}
+    var t=schText(str,12.5);return {w:t.w,h:14.5,draw:function(x,base){return '<text x="'+r1(x)+'" y="'+r1(base)+'" font-size="12.5" font-family="Times New Roman,serif" fill="currentColor">'+t.tsp+'</text>'}}}
+  function arrowOf(str){var ln=str.split("\\\\").map(function(x){return x.trim()}).filter(Boolean),it=ln.map(labelOf),LH=14.5,L=64,
+      na=it.length>1&&it[0].mol?1:Math.ceil(ln.length/2),nb=ln.length-na,up=0,dn=0,anyMol=false;
+    it.forEach(function(t,k){L=Math.max(L,t.w+16);if(t.mol)anyMol=true;var hh=t.mol?t.h+6:LH;if(k<na)up+=hh;else dn+=hh});
+    var plain=Math.max(20,(na+nb)*LH+8),U=anyMol?Math.max(up+6,22):plain/2,D=anyMol?Math.max(dn+6,22):plain/2;
+    return {w:L,u:U,d:D,h:U+D,draw:function(x,yc){var o='<path d="M'+r1(x)+' '+r1(yc)+'H'+r1(x+L-1)+'" stroke="currentColor" stroke-width="1.4" fill="none"/><path d="M'+r1(x+L)+' '+r1(yc)+'l-8 -3.6v7.2z" fill="currentColor"/>';
+      var cur=yc,k,t;
+      for(k=na-1;k>=0;k--){t=it[k];if(t.mol){cur-=t.h+6;o+=t.draw(x+(L-t.w)/2,cur+1)}else{o+=t.draw(x+(L-t.w)/2,cur-5);cur-=LH}}
+      cur=yc;for(k=na;k<it.length;k++){t=it[k];if(t.mol){o+=t.draw(x+(L-t.w)/2,cur+5);cur+=t.h+6}else{o+=t.draw(x+(L-t.w)/2,cur+14);cur+=LH}}
+      return o}}}
   var start=nodeOf(items[0]),rows=items.slice(1).filter(function(x){return x}).map(function(b){
-    var seq=b.split(">>").map(function(x){return x.trim()}),els=[],h=0,w=0;
-    seq.forEach(function(sg,k){var e=k%2===0?arrowOf(sg):nodeOf(sg);els.push(e);w+=e.w+GAP;h=Math.max(h,e.h)});
-    return {els:els,w:w,h:Math.max(h,44)}});
-  if(!rows.length)rows=[{els:[],w:0,h:start.h}];
+    var seq=b.split(">>").map(function(x){return x.trim()}),els=[],U=22,D=22,w=0;
+    seq.forEach(function(sg,k){var e=k%2===0?arrowOf(sg):nodeOf(sg);els.push(e);w+=e.w+GAP;U=Math.max(U,e.u==null?e.h/2:e.u);D=Math.max(D,e.d==null?e.h/2:e.d)});
+    return {els:els,w:w,u:U,h:U+D}});
+  if(!rows.length)rows=[{els:[],w:0,u:start.h/2,h:start.h}];
+  if(rows.length===1&&!items[0]){var r1u=rows[0],m2=Math.max(r1u.u,r1u.h-r1u.u);r1u.u=m2;r1u.h=2*m2} /* lone arrow between two bits of normal text: keep the arrow in the middle of the picture */
+  else if(rows.length===1){var r0=rows[0],D0=Math.max(r0.h-r0.u,start.h/2);r0.u=Math.max(r0.u,start.h/2);r0.h=r0.u+D0} /* one line: no empty space under the arrow */
   var ROWGAP=12,totalH=0;rows.forEach(function(r){totalH+=r.h+ROWGAP});totalH-=ROWGAP;
-  var H=Math.max(totalH,start.h)+16,W0=start.w+GAP+(rows.length>1?16:0),maxW=0;rows.forEach(function(r){maxW=Math.max(maxW,r.w)});
+  var H=(rows.length===1?totalH:Math.max(totalH,start.h))+16,W0=start.w+GAP+(rows.length>1?16:0),maxW=0;rows.forEach(function(r){maxW=Math.max(maxW,r.w)});
   var W=W0+maxW+10,cy=H/2,out="";
-  out+=start.draw(4,cy-start.h/2);
+  
   var y=(H-totalH)/2,ys=[],forkX=4+start.w+GAP;
-  rows.forEach(function(r){ys.push(y+r.h/2);y+=r.h+ROWGAP});
+  rows.forEach(function(r){ys.push(y+r.u);y+=r.h+ROWGAP});
+  if(rows.length===1)cy=ys[0];
+  out+=start.draw(4,cy-start.h/2);
   if(rows.length>1){out+='<path d="M'+r1(4+start.w+2)+' '+r1(cy)+'H'+r1(forkX+8)+'M'+r1(forkX+8)+' '+r1(ys[0])+'V'+r1(ys[ys.length-1])+'" stroke="currentColor" stroke-width="1.4" fill="none"/>'}
   var x0=forkX+(rows.length>1?8:0);
   rows.forEach(function(r,ri){var x=x0,yc=ys[ri];r.els.forEach(function(e,k){if(k%2===0)out+=e.draw(x,yc);else out+=e.draw(x,yc-e.h/2);x+=e.w+GAP})});
@@ -678,7 +712,7 @@ function fixCode(c){if(typeof c!=="string")return c;
     return '<svg xmlns="http://www.w3.org/2000/svg" data-code="'+encodeURIComponent(code)+'" viewBox="0 0 '+W+' '+H+'" width="'+W+'" style="max-width:100%;height:auto;overflow:hidden" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" font-family="Arial,sans-serif">'+s+'</svg>'}
 
 var svg0=svg,parse0=parse;svg=function(c){return typeof c==="string"&&c.indexOf("\u0001P")===0?polySvg(c):typeof c==="string"&&c.indexOf("\u0001G")===0?codeSvg(c.slice(2)):typeof c==="string"&&c.indexOf("\u0001S")===0?schemeSvg(c.slice(2)):svg0(fixCode(c))};parse=function(c){return parse0(fixCode(c))};
-g.CHEMFIG={svg:svg,parse:parse,split:split,fix:fixCode,version:"1.28"};
+g.CHEMFIG={svg:svg,parse:parse,split:split,fix:fixCode,version:"1.29"};
 })(typeof window!=="undefined"?window:this);
 if(typeof module!=="undefined")module.exports=(typeof window!=="undefined"?window:this).CHEMFIG;
 
