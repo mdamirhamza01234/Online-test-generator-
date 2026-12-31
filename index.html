@@ -7144,20 +7144,17 @@ return function(svgText){
       if(MF.n!==n||MF.step!==step||MF.lang!==lang||TX.figs[k]!==im)throw new Error("aap dusre question/diagram par chale gaye, kuch nahi badla");
       figPutText(k,txt);figsHtml();pv2();say("AI ne image ko text/code bana diya. Preview check karo, sahi ho tabhi Save text dabao.")
     }catch(e){say("AI nahi badal paya: "+e.message,true);btn.__busy=false;btn.textContent="AI"}}
-  /* </> button: structure picture -> chemfig code, offline (no AI). Tries the SVG itself, then the PDF's own lines under the same crop. */
+  /* </> button: structure -> chemfig code. A clean line drawing (vector SVG, straight lines) is converted on the phone; a picture / photo / unclear drawing goes to the AI.
+     Only the card's own drawing is read: never another area of the PDF. */
+  function cfOffline(im){
+    if(!figIsSvg(im)||/<image[\s>]/i.test(im)||/\sd="[^"]*[CQSTA]/.test(im))return "";
+    var c="";try{c=SVG2CF(im)}catch(e){console.warn("svg2cf",e);return ""}
+    return c.split("\\chemfig{").length===2?c:""} /* more than one separate piece = something was missed */
   async function figCF(k,btn){
-    var im=TX.figs[k],n=MF.n,step=MF.step,lang=MF.lang,code="";
-    if(btn.__busy)return;btn.__busy=true;
-    try{
-      if(figIsSvg(im))try{code=SVG2CF(im)}catch(e){console.warn("svg2cf",e)}
-      if(!code){var ps=figPos(k),sv=null;
-        if(ps&&!ps.parts)try{sv=await svgBox(ps.p+1,ps,false)}catch(e){console.warn("svg2cf",e)}
-        if(sv)try{code=SVG2CF(sv)}catch(e){console.warn("svg2cf",e)}}
-      if(!code)throw new Error("is image mein bond ki lines nahi mili (ye photo/picture hai). AI button dabao.");
-      if(MF.n!==n||MF.step!==step||MF.lang!==lang||TX.figs[k]!==im)throw new Error("aap dusre question/diagram par chale gaye, kuch nahi badla");
-      figPutText(k,code);figsHtml();pv2();say("Chemfig code likh diya. Preview se structure milao, sahi ho tabhi Save text dabao.")
-    }catch(e){say("Chemfig nahi bana: "+e.message,true)}
-    btn.__busy=false}
+    if(btn.__busy)return;
+    var code=cfOffline(TX.figs[k]);
+    if(!code){await figAI(k,btn);btn.textContent="</>";return}
+    figPutText(k,code);figsHtml();pv2();say("Chemfig code likh diya. Preview se structure milao, sahi ho tabhi Save text dabao.")}
   function figPutText(k,txt){
     var wh=figWhere(k)||"mfTxQ",e=$(wh),tag=new RegExp("\\u2039fig:"+k+"\\u203a");
     if(wh==="mfTxQ"){var v=e.value;e.value=tag.test(v)?v.replace(tag,"\n"+txt).replace(/^\n+/,"").trim():(v.trim()+"\n"+txt).trim()}
