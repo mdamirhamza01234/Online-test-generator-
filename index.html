@@ -844,7 +844,7 @@ function stripFooters(pages){
   var isFoot=function(pi,l){var k=nk(l),seen={},n=0;
     foot.forEach(function(f){if(f.k===k&&Math.abs(f.t-l.top)<=3&&!seen[f.p]){seen[f.p]=1;n++}});return n>=need};
   pages.forEach(function(pg,pi){pg.cl.forEach(function(L,c){pg.cl[c]=L.filter(function(l){
-    if((l.top>pg.H*0.78||l.top<pg.H*0.12)&&!isLabel(l.text)&&isFoot(pi,l)){if(l.top>pg.H*0.5)pg.foot=Math.min(pg.foot,l.top-8.5);else if(l.top<pg.H*0.12&&pg.head!=null)pg.head=Math.max(pg.head,l.top+8.5);return false}
+    if((l.top>pg.H*0.78||l.top<pg.H*0.12)&&!isLabel(l.text)&&isFoot(pi,l)){if(l.top>pg.H*0.5)pg.foot=Math.min(pg.foot,l.top-2.5);/* v40: was 8.5 - cut the last line standing just above the page number */else if(l.top<pg.H*0.12&&pg.head!=null)pg.head=Math.max(pg.head,l.top+8.5);return false}
     return true})})});
 }
 function later(l,a){return l.p>a.p||(l.p===a.p&&(l.c>a.c||(l.c===a.c&&l.top>a.top)))}
@@ -3535,7 +3535,7 @@ var TXF=(function(){
 window.__figTxtOk=function(z){var t=z.s.trim();
   /* v28-5: only plain labels (words, numbers, + - = . , : % ( ) units, Greek letters) go into the SVG. Anything that is part of an equation
      (brackets [ ] { }, root sign, ^ _ , superscript/subscript glyphs, symbol-font glyphs) stays in the text so power / sqrt / sub / brackets are not lost */
-  return t.length<=14&&/^[A-Za-z0-9 .,:;'"%+\-=\/()\u2212\u2013\u00b0\u0394\u03a9\u03b1-\u03c9]+$/.test(t)};
+  return t.length<=14&&/^[A-Za-z0-9 .,:;'"%+\-=\/()\u2212\u2013\u00b0\u0394\u03a9\u2126\u2113\u03b1-\u03c9]+$/.test(t)};
 /* v29-6 bold: pdf.js text items lose the font weight. Read the real font (name / bold flag) of each item so bold words (Assertion A:, Reason R: ...) stay bold in the mock */
 var FBOLD=(function(){
   var cache=new WeakMap();
@@ -5471,7 +5471,8 @@ async function extractTasks(doc,tasks,label,p0,p1){
           return up&&dn})})}
       /* v12: graphs / diagrams standing beside the option markers (1)..(4) belong to THAT option (split when merged) */
       var SB=null;if(useFig&&!fewTextPage&&!gr.bg&&lastM[1]&&lastM[2]&&lastM[3]&&lastM[4]){try{SB=structBands(elsF,pc,lastM,mine,figs)}catch(e){console.warn("structBands",e)}}
-      if(SB)figs=SB;else if(figs.length&&lastM[1]&&lastM[2]&&lastM[3]&&lastM[4]){try{figs=optFigPass(figs,lastM,mine,elsF)}catch(e){console.warn("optfig",e)}}
+      var GO=null;if(useFig&&!fewTextPage&&!gr.bg&&lastM[1]&&lastM[2]&&lastM[3]&&lastM[4]){try{GO=gridOptFigs(figs,lastM,mine,elsF,pc)}catch(e){console.warn("gridopt",e)}}
+      if(GO)figs=GO;else if(SB)figs=SB;else if(figs.length&&lastM[1]&&lastM[2]&&lastM[3]&&lastM[4]){try{figs=optFigPass(figs,lastM,mine,elsF)}catch(e){console.warn("optfig",e)}}
       if(optTop<1e9&&figs.length)figs=figs.filter(function(g){
         if(g.opt||g.y0>=optTop)return true;
         if(g.y1>optTop&&([1,2,3,4].some(function(n){return lastM[n].x>=g.x0-1&&lastM[n].x<=g.x1+1})||mine.some(function(z){return !/^\(\s*[1-4A-Da-d]\s*\)/.test(z.s.trim())&&z.base>=optTop+0.5*z.fs&&z.base<=g.y1+z.fs&&z.x+z.w>g.x0+2&&z.x<g.x1-2})))g.y1=optTop-1;
@@ -5485,7 +5486,7 @@ async function extractTasks(doc,tasks,label,p0,p1){
         if(g.opt)return true;
         var gw=g.x1-g.x0,gh=g.y1-g.y0,ins=mine.filter(function(z){var cx=z.x+z.w/2,cy=z.base-0.3*z.fs;return cx>=g.x0-2&&cx<=g.x1+2&&cy>=g.y0-3&&cy<=g.y1+3});
         if(!ins.length)return true;
-        var chars=0,sw=0,fsA=[];ins.forEach(function(z){chars+=z.s.replace(/\s+/g,"").length;sw+=Math.min(z.w,gw);fsA.push(z.fs)});
+        var chars=0,sw=0,fsA=[];ins.forEach(function(z){chars+=z.s.replace(/[\s+\-\u2013\u2212]+/g,"").length; /* v40: a column of + and - (charged plates) is not a sentence */sw+=Math.min(z.w,gw);fsA.push(z.fs)});
         fsA.sort(function(a,b){return a-b});var fm=fsA[fsA.length>>1]||10;
         var rows={};ins.forEach(function(z){rows[Math.round(z.base/(0.6*fm))]=1});var nr=Object.keys(rows).length;
         var cover=sw/(gw*Math.max(1,nr));
@@ -5501,8 +5502,15 @@ async function extractTasks(doc,tasks,label,p0,p1){
       figs.forEach(function(g){if(g.opt||g.img||g.chained)return;
         mine.forEach(function(z){var t=z.s.trim();if(!/^\(\s*(?:I{1,3}|IV|VI{0,3}|IX|X|i{1,3}|iv|vi{0,3}|[A-Ha-h])\s*\)$/.test(t))return;
           if(z.base>=g.y0-2&&z.base-0.7*z.fs<=g.y1+2&&z.x+z.w<=g.x0+3&&g.x0-(z.x+z.w)<=70){g.x0=Math.min(g.x0,z.x-1)}})});
+      /* v40: short labels hanging just under / beside a circuit or diagram (A, B, l1, 100 - l1) are part of the picture, not of the question text */
+      if(figs.length&&useFig){figs.forEach(function(g){if(g.opt||g.img||g.chained||g.y1-g.y0<4*11)return;
+        var rowLen=function(b){return mine.reduce(function(a,z){return Math.abs(z.base-b)<=4?a+z.s.replace(/\s+/g,"").length:a},0)};
+        for(var it=0;it<2;it++)mine.forEach(function(z){var t=z.s.trim();if(!t||t.length>8||/^\(|^\d+\.$/.test(t)||z.base>=optTop)return;
+          var x1=z.x+(z.w||0),y0=z.base-0.8*z.fs;
+          if(x1>=g.x0-z.fs&&z.x<=g.x1+z.fs&&y0<=g.y1+1.2*z.fs&&z.base>g.y1&&rowLen(z.base)<=16){g.y1=Math.max(g.y1,z.base+0.25*z.fs);g.x0=Math.min(g.x0,z.x-1);g.x1=Math.max(g.x1,x1+1)}})})}
       if(figs.length){var inF=function(z){return figs.some(function(g){return z.x>=g.x0-1&&z.x<=g.x1+1&&z.base>=g.y0-1&&z.base<=g.y1+1})};
-        mine=mine.filter(function(z){return !(inF(z)&&window.__figTxtOk(z))})}
+        var inG=function(z){return !!GO&&GO.some(function(g){return g.opt&&z.x>=g.x0-1&&z.x<=g.x1+1&&z.base>=g.y0-1&&z.base<=g.y1+3&&z.s.trim().length<=8&&!/^\(\s*[1-4]\s*\)/.test(z.s.trim())})};
+        mine=mine.filter(function(z){return !(inG(z)||inF(z)&&window.__figTxtOk(z))})}
       var TF=[];
       if(tbls.length&&useFig&&!fewTextPage&&!gr.bg){try{
         tbls.sort(function(a,b){return a.y0-b.y0});
@@ -5682,6 +5690,9 @@ function structBands(elsF,pc,lastM,mine,figsIn){
     var u={x0:1e9,y0:1e9,x1:-1e9,y1:-1e9,n:0,opt:i+1};opt[i].forEach(function(e){u.x0=Math.min(u.x0,e.x0);u.x1=Math.max(u.x1,e.x1);u.y0=Math.min(u.y0,e.y0);u.y1=Math.max(u.y1,e.y1);u.n+=(e.n||1)});
     u.x0=Math.max(u.x0,mx);u.x1=Math.min(u.x1,pc.x1);u.y0=Math.max(u.y0,pc.y0);u.y1=Math.min(u.y1,pc.y1);
     out.push(u)}
+  /* v40: one option's picture must stop where the next one below begins (option (1) also showed the drawing of option (2)) */
+  out.forEach(function(g){if(!g.opt)return;var nx=out.filter(function(o){return o.opt===g.opt+1})[0];
+    if(nx&&nx.y0-g.y0>=2*fs&&g.y1>nx.y0-1&&nx.y0-g.y0>=14)g.y1=nx.y0-5});
   out.sort(function(a,b){return a.y0-b.y0});
   return out}
 
@@ -5701,6 +5712,34 @@ function mergeRowFigs(figs,els,mine){
     (mine||[]).forEach(function(z){var t=z.s.trim();if(t&&t.length<=8&&z.base>u.y1&&z.base-0.8*z.fs<=u.y1+14&&z.x>=u.x0-4&&z.x<=u.x1+4&&!/^\(\s*[1-4]\s*\)$/.test(t))y1=Math.max(y1,z.base+2)});
     u.y1=y1;out.push(u)});
   out.sort(function(a,b){return a.y0-b.y0});return out}
+/* v40: graph / circuit options printed 2 x 2. Each cell (marker -> next marker, half a row gap up and down) that holds a drawing becomes ONE picture of that option,
+   together with its axis labels (E, O, R, r). Before this the graphs went up into the question and the options got thin cut strips. Returns null when it is not such a grid. */
+function gridOptFigs(figs,lastM,mine,els,pc){
+  var M=[1,2,3,4].map(function(n){return lastM[n]}),fs=0,i;M.forEach(function(m){fs=Math.max(fs,m.fs||10)});
+  var same=function(a,b){return Math.abs(a.base-b.base)<=0.8*fs};
+  var grid=same(M[0],M[1])&&same(M[2],M[3])&&M[1].x-M[0].x>4*fs&&Math.abs(M[2].x-M[0].x)<=2*fs&&Math.abs(M[3].x-M[1].x)<=2*fs;
+  /* also four graphs one under another */
+  var col=!grid&&[1,2,3].every(function(k){return Math.abs(M[k].x-M[0].x)<=2*fs&&M[k].base-M[k-1].base>=3.5*fs&&M[k].base-M[k-1].base<=16*fs});
+  if(!grid&&!col)return null;
+  var D=grid?M[2].base-M[0].base:(M[3].base-M[0].base)/3;if(D<3.5*fs||D>16*fs)return null;
+  var isMk=function(z){return /^\(\s*[1-4]\s*\)/.test(z.s.trim())},W=pc.x1-pc.x0,out=[];
+  for(i=0;i<4;i++){
+    var m=M[i],x0=m.x+(m.w&&m.w<2.5*fs?m.w:fs*1.3)-2,x1=(grid&&i%2===0)?M[i+1].x-2:pc.x1,y0=m.base-0.3*fs-D/2,y1=m.base-0.3*fs+D/2;
+    var E=els.filter(function(e){var cx=(e.x0+e.x1)/2,cy=(e.y0+e.y1)/2;return !e.lt&&e.x1-e.x0<0.6*W&&cx>=x0&&cx<=x1&&cy>=y0&&cy<=y1});
+    /* a graph / circuit has a long upright line AND a long level line - tall fractions and roots do not */
+    if(!E.some(function(e){return e.y1-e.y0>=3*fs&&e.x1-e.x0>=3.5*fs})&&!(E.some(function(e){return e.y1-e.y0>=3*fs})&&E.some(function(e){return e.x1-e.x0>=3.5*fs&&e.y1-e.y0<=2})))return null;
+    var b={x0:1e9,y0:1e9,x1:-1e9,y1:-1e9,n:0,img:E.some(function(e){return e.img}),opt:i+1};
+    E.forEach(function(e){b.x0=Math.min(b.x0,e.x0);b.y0=Math.min(b.y0,e.y0);b.x1=Math.max(b.x1,e.x1);b.y1=Math.max(b.y1,e.y1);b.n+=e.n||1});
+    if(b.x1-b.x0<3*fs||b.y1-b.y0<2.5*fs)return null;
+    var txt=0;mine.forEach(function(z){if(isMk(z))return;var t=z.s.trim(),cx=z.x+(z.w||0)/2,cy=z.base-0.3*z.fs;
+      if(!t||cx<x0-4||cx>x1||cy<y0||cy>y1)return;
+      if(t.length>8){txt++;return}
+      b.x0=Math.min(b.x0,z.x-1);b.x1=Math.max(b.x1,z.x+z.w+1);b.y0=Math.min(b.y0,z.base-0.9*z.fs);b.y1=Math.max(b.y1,z.base+0.25*z.fs)});
+    if(txt)return null;
+    b.x0=Math.max(b.x0,pc.x0);b.x1=Math.min(b.x1,pc.x1);out.push(b)}
+  var gx0=M[0].x,gy0=Math.min.apply(null,out.map(function(b){return b.y0})),gy1=Math.max.apply(null,out.map(function(b){return b.y1}));
+  var rest=figs.filter(function(g){var cx=(g.x0+g.x1)/2,cy=(g.y0+g.y1)/2;return !(cx>=gx0&&cy>=gy0&&cy<=gy1)});
+  return rest.concat(out).sort(function(a,b){return a.y0-b.y0})}
 function optFigPass(figs,lastM,mine,els){
   var M=[1,2,3,4].map(function(n){return lastM[n]}),fs=0,i;M.forEach(function(m){fs=Math.max(fs,m.fs||10)});
   var vert=true;for(i=1;i<4;i++)if(M[i].base-M[i-1].base<1.5*fs)vert=false;
@@ -5822,7 +5861,7 @@ function szFig(im,wPt,hPt,fs){
 function optEqGrid(txt,pf,pfp,pfi,lastM,mine,bars,els,figs,pc,crop,p,mode){
   var M=[1,2,3,4].map(function(n){return lastM[n]}),fs=0,i,L=txt.split("\n");M.forEach(function(m){fs=Math.max(fs,m.fs||10)});
   var s0=-1;for(i=0;i<L.length;i++)if(/^\s*\(\s*1\s*\)/.test(L[i])){s0=i;break}
-  if(s0<0)return txt;
+  if(s0<0||figs.filter(function(g){return g.opt}).length>=4)return txt;
   var joined=L.slice(s0).join(" "),hasSq=/\\sqrt/.test(joined);
   /* text of every option separately (a grid prints "(1) a (2) b" on one line) */
   var part={},mk=/\(\s*([1-4])\s*\)/g,mm,lastN=0,lastI=0;
@@ -5861,17 +5900,21 @@ function optEqGrid(txt,pf,pfp,pfi,lastM,mine,bars,els,figs,pc,crop,p,mode){
     if(c.ee.length&&!NOSQ_OK.test(t)&&c.ee.some(function(q){return radLike(q,fs)}))return true; /* v22-sqrt: lost root next to a fraction */
     if(c.bb.length&&!/\\frac|\\sqrt|\\overline|\\bar|\\vec|\\hat|\\underline|\|/.test(t))return true;
     if(/\\sqrt\{\s*\}|\{\s*\}\s*\{\s*\}/.test(t))return true;
+    if(/\^\{\d{2,}\/\d+\}/.test(t))return true; /* v40: power and its outer power glued together: I2^{21/2} */
     if(!c.its.length&&(c.ee.length||c.rr.length||c.bb.length))return true;
     if(c.ee.length&&!/\\vec|\\hat|\\overrightarrow|\\overline|\\bar|\\dot|\\tilde|\\frac|\\sqrt/.test(t)&&c.ee.some(function(q){
       if((q.x1-q.x0)>3*fs||(q.y1-q.y0)>1.6*fs)return false;
       return c.its.some(function(z){return z.x<=q.x1&&z.x+z.w>=q.x0&&q.y1<=z.base-0.95*z.fs+0.6*fs})}))return true;
-    if(t&&c.its.length&&!verOK(t,optEv(c.its,c.bb.length,(c.rad?1:0)+c.rr.length,0,fs)))return true;
+    /* v40: plain option (no root / bar / drawing near it) stays TEXT - stray labels of a circuit above used to turn "15 ohm" into a cut picture */
+    if(t&&(c.ee.length||c.bb.length||c.rr.length||c.rad)&&c.its.some(function(z){return /\S/.test(z.s)})&&!verOK(t,optEv(c.its,c.bb.length,(c.rad?1:0)+c.rr.length,0,fs)))return true;
     return false};
   if(mode==="all")bad=cells.some(function(c){return c.ee.length||c.bb.length});
   else bad=cells.some(badTxt);
   if(!bad)return txt;
   var imgs=[];
   for(i=0;i<4;i++){var c=cells[i],b={x0:1e9,y0:1e9,x1:-1e9,y1:-1e9};
+    /* v40: only the broken option becomes a picture; the good ones keep their text (one empty cell used to cancel the whole grid, so a lost root stayed lost) */
+    if(mode!=="all"&&!badTxt(c)&&(part[c.n]||"").trim()){imgs.push({t:(part[c.n]||"").trim()});continue}
     c.its.forEach(function(z){b.x0=Math.min(b.x0,z.x);b.x1=Math.max(b.x1,z.x+z.w);b.y0=Math.min(b.y0,z.base-0.95*z.fs);b.y1=Math.max(b.y1,z.base+0.3*z.fs)});
     c.bb.forEach(function(q){b.x0=Math.min(b.x0,q.x0);b.x1=Math.max(b.x1,q.x1);b.y0=Math.min(b.y0,q.y-2);b.y1=Math.max(b.y1,q.y+2)});
     c.ee.forEach(function(q){b.x0=Math.min(b.x0,q.x0);b.x1=Math.max(b.x1,q.x1);b.y0=Math.min(b.y0,q.y0);b.y1=Math.max(b.y1,q.y1)});
@@ -5879,7 +5922,7 @@ function optEqGrid(txt,pf,pfp,pfi,lastM,mine,bars,els,figs,pc,crop,p,mode){
     if(b.x1<b.x0)return txt;
     b.x0=Math.max(pc.x0,c.x0,b.x0-4);b.y0=Math.max(pc.y0,c.lo-(c.n>2?0.9*fs:0),b.y0-(c.n>2?6:3),qb.length?Math.max.apply(null,qb)+0.5*fs:-1e9);b.x1=Math.min(pc.x1,c.x1,b.x1+5);b.y1=Math.min(pc.y1,c.hi+(c.n<3?0.9*fs:0),b.y1+5);
     var im=crop(b.x0,b.y0,b.x1,b.y1);if(!im)return txt;imgs.push({im:szFig(im,b.x1-b.x0,b.y1-b.y0,fs),b:b})}
-  var nl=[];imgs.forEach(function(o,k){var K=pf.length;pf.push(o.im);pfp.push({p:p,x0:o.b.x0,y0:o.b.y0,x1:o.b.x1,y1:o.b.y1});pfi.push(-1);nl.push("("+(k+1)+") \u2039fig:"+K+"\u203a")});
+  var nl=[];imgs.forEach(function(o,k){if(o.t){nl.push("("+(k+1)+") "+o.t);return}var K=pf.length;pf.push(o.im);pfp.push({p:p,x0:o.b.x0,y0:o.b.y0,x1:o.b.x1,y1:o.b.y1});pfi.push(-1);nl.push("("+(k+1)+") \u2039fig:"+K+"\u203a")});
   return L.slice(0,s0).concat(nl).join("\n")}
 function optEqPass(txt,pf,pfp,pfi,lastM,mine,bars,els,figs,pc,crop,p,mode){
   var M=[1,2,3,4].map(function(n){return lastM[n]}),fs=0,i;M.forEach(function(m){fs=Math.max(fs,m.fs||10)});
